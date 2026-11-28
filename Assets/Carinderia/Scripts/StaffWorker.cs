@@ -29,12 +29,15 @@ namespace Carinderia
         Action job;
         Func<bool> stillNeeded;
         float workLeft;
+        CharacterAnimator anim;
 
         public void Init(StaffRole role, Vector3 homePos, Transform visualRoot)
         {
             Role = role;
             home = homePos;
             visual = visualRoot;
+            if (visual != null && visual.childCount > 0)
+                anim = CharacterAnimator.Attach(visual.GetChild(0).gameObject, "Staff_" + role);
             transform.position = home;
             state = State.Idle;
         }
@@ -68,9 +71,11 @@ namespace Carinderia
                     break;
             }
 
-            if (visual != null)
+            bool walking = (state == State.Walking || state == State.Returning) && (transform.position - (state == State.Walking ? target : home)).sqrMagnitude > 0.001f;
+            if (anim != null)
+                anim.Play(state == State.Working ? "Work" : walking ? "Walk" : "Idle");
+            else if (visual != null)
             {
-                bool walking = (state == State.Walking || state == State.Returning) && (transform.position - (state == State.Walking ? target : home)).sqrMagnitude > 0.001f;
                 visual.localPosition = new Vector3(0f, walking ? Mathf.Abs(Mathf.Sin(Time.time * 12f)) * 0.06f : 0f, 0f);
             }
         }

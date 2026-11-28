@@ -47,6 +47,9 @@ namespace Carinderia
         string modelName;
         Transform visual;     // standing model child (bobs while walking)
         GameObject seatedVisual;
+        CharacterAnimator anim;   // rigged model: real walk/sit/eat clips instead of the bob + seated-model swap
+        float cheerUntil;
+        public CharacterAnimator Anim => anim;
         float feetOffset;     // distance from pivot down to the feet
         readonly Queue<Vector3> path = new Queue<Vector3>();
         Seat seat;
@@ -66,6 +69,7 @@ namespace Carinderia
             State = CustomerState.Walking;
             isModel = model;
             visual = model && transform.childCount > 0 ? transform.GetChild(0) : null;
+            if (visual != null) anim = CharacterAnimator.Attach(visual.gameObject, modelName, "Walk");
             feetOffset = model ? 0f : 0.9f;
             CollectMaterials();
             baseColor = model ? Color.white : Random.ColorHSV(0f, 1f, 0.35f, 0.6f, 0.6f, 0.9f);
@@ -137,6 +141,7 @@ namespace Carinderia
             State = CustomerState.Leaving;
             path.Clear();
             target = exitPoint;
+            if (happy) cheerUntil = Time.time + 0.9f;   // a little cheer before walking off
             SetTint(happy ? Color.Lerp(baseColor, Color.green, isModel ? 0.25f : 0.4f) : Color.Lerp(baseColor, Color.red, isModel ? 0.3f : 0.5f));
         }
 
@@ -155,7 +160,7 @@ namespace Carinderia
             var gm = GameManager.Instance;
             transform.position = seat.position;
             transform.rotation = Quaternion.Euler(0f, seat.yaw, 0f);
-            if (seatedVisual == null && !string.IsNullOrEmpty(modelName))
+            if (anim == null && seatedVisual == null && !string.IsNullOrEmpty(modelName))
             {
                 seatedVisual = ModelLibrary.Spawn(modelName + "_Seated", transform, Vector3.zero, 0f, Vector3.one);
                 CollectMaterials();
@@ -226,6 +231,7 @@ namespace Carinderia
                     break;
 
                 case CustomerState.Leaving:
+                    if (anim != null && Time.time < cheerUntil) break;     // cheering in place first
                     if (MoveToTarget() && !NextWaypoint()) Destroy(gameObject);
                     break;
             }
@@ -233,12 +239,22 @@ namespace Carinderia
             if (InLine || State == CustomerState.Queued)
                 SetTint(Time.time < frownUntil ? Color.Lerp(baseColor, Color.red, 0.6f) : baseColor);
 
-            if (visual != null)
+            bool walking = State == CustomerState.Walking || State == CustomerState.Leaving || State == CustomerState.GoingToSeat;
+            if (anim != null)
+                anim.Play(AnimFor(walking));
+            else if (visual != null)
             {
-                bool walking = State == CustomerState.Walking || State == CustomerState.Leaving || State == CustomerState.GoingToSeat;
                 float bob = walking ? Mathf.Abs(Mathf.Sin(Time.time * 12f)) * 0.06f : 0f;
                 visual.localPosition = new Vector3(0f, bob, 0f);
             }
+        }
+
+        string AnimFor(bool walking)
+        {
+            if (State == CustomerState.Eating) return eatTime > eatTotal - 1.2f ? "Sit" : "Eat";
+            if (State == CustomerState.Leaving && Time.time < cheerUntil) return "Cheer";
+            if (walking && (transform.position - target).sqrMagnitude > 0.0004f) return "Walk";
+            return "Idle";
         }
 
         bool MoveToTarget()

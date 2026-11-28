@@ -807,6 +807,31 @@ namespace Carinderia.Tests
 
         // ---------------------------------------------------------------- 13. Full day (soak)
         [UnityTest]
+        public IEnumerator T32_Characters_PlayRealAnimations()
+        {
+            if (CharacterAnimator.ClipsFor("Customer_Worker") == null || CharacterAnimator.ClipsFor("Customer_Worker").Count == 0)
+                Assert.Ignore("rigged models not imported");
+            var clips = CharacterAnimator.ClipsFor("Customer_Worker");
+            foreach (var n in new[] { "Idle", "Walk", "Carry", "Sit", "Eat", "Cheer", "Work" })
+                Assert.IsTrue(clips.ContainsKey(n), "clip " + n);
+
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            var c = gm.Spawner.Test_Spawn(Order(("adobo", 1)));
+            Assert.IsNotNull(c.Anim, "customer model gets an animator");
+            Assert.AreEqual("Walk", c.Anim.Current, "walks in");
+            Time.timeScale = 5f;
+            yield return WaitFor(() => c.State == CustomerState.Waiting, 10f, "customer to reach the counter");
+            yield return null;
+            Time.timeScale = 1f;
+            Assert.AreEqual("Idle", c.Anim.Current, "stands idle at the counter");
+            c.Leave(true);
+            yield return null;
+            Assert.AreEqual("Cheer", c.Anim.Current, "happy customers cheer");
+        }
+
+        [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
         {
             gm.Test_GoToStall();

@@ -20,6 +20,7 @@ namespace Carinderia
         public bool Dropped { get; private set; }
 
         Transform bike, seatedRider, walker, walkerVisual, carried;
+        CharacterAnimator anim;
         Vector3 bikeStart, bikePark;
         List<Vector3> walkIn, walkOut;
         int waypoint;
@@ -30,6 +31,8 @@ namespace Carinderia
                          Vector3 start, Vector3 park, List<Vector3> pathIn)
         {
             bike = bikeT; seatedRider = seatedRiderT; walker = walkerT; walkerVisual = walkerVisualT; carried = carriedBox;
+            if (walkerVisual != null && walkerVisual.childCount > 0)
+                anim = CharacterAnimator.Attach(walkerVisual.GetChild(0).gameObject, "Rider", "Carry");
             bikeStart = start; bikePark = park;
             walkIn = pathIn;
             walkOut = new List<Vector3>(pathIn);
@@ -105,7 +108,9 @@ namespace Carinderia
         {
             if (waypoint >= path.Count) return true;
             bool reached = Move(walker, path[waypoint], WalkSpeed * dt, true);
-            if (walkerVisual != null)
+            if (anim != null)
+                anim.Play(carried != null && carried.gameObject.activeSelf ? "Carry" : "Walk");
+            else if (walkerVisual != null)
                 walkerVisual.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Sin(Time.time * 12f)) * 0.06f, 0f);
             if (reached) waypoint++;
             return waypoint >= path.Count;

@@ -161,6 +161,9 @@ class Part:
     def __init__(self):
         self.bm = bmesh.new()
         self.col = self.bm.faces.layers.int.new("pal")
+        self.deform = self.bm.verts.layers.deform.verify()
+        self.bone = 0          # index into BONES; every new part is weighted 100% to it (rigid skinning)
+        self.rigged = False
 
     @staticmethod
     def _mat(loc, rot, scale):
@@ -170,7 +173,18 @@ class Part:
         bmesh.ops.transform(self.bm, matrix=self._mat(loc, rot, scale), verts=verts)
         for f in {f for v in verts for f in v.link_faces}:
             f[self.col] = ci
+        if self.rigged:
+            for v in verts:
+                dv = v[self.deform]
+                dv.clear()
+                dv[self.bone] = 1.0
         return verts
+
+    def on(self, bone_name):
+        """Following parts are skinned to this bone."""
+        self.rigged = True
+        self.bone = BONES.index(bone_name)
+        return self
 
     def box(self, size, loc, ci, rot=(0, 0, 0)):
         verts = bmesh.ops.create_cube(self.bm, size=1.0)["verts"]
@@ -232,6 +246,9 @@ class Part:
         (coll or bpy.context.scene.collection).objects.link(ob)
         if parent:
             ob.parent = parent
+        if self.rigged:
+            for bn in BONES:   # vertex groups in BONES order = the deform-layer indices
+                ob.vertex_groups.new(name=bn)
         if SOFT_BEVEL > 0:   # rounded, toy-like edges on every hard corner (applied on export)
             bv = ob.modifiers.new("Soft", "BEVEL")
             bv.width = SOFT_BEVEL
@@ -539,21 +556,34 @@ TORSO_C = 0.66         # body centre (standing)
 TORSO_H = 0.40         # body height
 SEAT_DROP = 0.02       # seated: body sits this much lower (chibi legs are short already)
 
+# Shared skeleton for every person (Unity plays the same clips on all of them).
+BONES = ["Hips", "Spine", "Head", "Arm.L", "Arm.R", "Thigh.L", "Shin.L", "Thigh.R", "Shin.R"]
+BONE_DEF = {  # name: (head, tail, parent)
+    "Hips":    ((0, 0, 0.46), (0, 0, 0.56), None),
+    "Spine":   ((0, 0, 0.56), (0, 0, 0.86), "Hips"),
+    "Head":    ((0, 0, 0.86), (0, 0, 1.38), "Spine"),
+    "Arm.L":   ((0.23, 0, 0.82), (0.27, 0, 0.50), "Spine"),
+    "Arm.R":   ((-0.23, 0, 0.82), (-0.27, 0, 0.50), "Spine"),
+    "Thigh.L": ((0.09, 0, 0.48), (0.09, 0, 0.27), "Hips"),
+    "Shin.L":  ((0.09, 0, 0.27), (0.09, 0, 0.0), "Thigh.L"),
+    "Thigh.R": ((-0.09, 0, 0.48), (-0.09, 0, 0.27), "Hips"),
+    "Shin.R":  ((-0.09, 0, 0.27), (-0.09, 0, 0.0), "Thigh.R"),
+}
+
 
 def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=False):
     """Chibi person. Standing: origin at the feet, facing -Y. Seated: origin at the chair's floor
     point, hands resting on a table top at ~0.75 m. Returns the seated drop d."""
     d = SEAT_DROP if seated else 0.0
     if not seated:
-        if skirt is None:
-            for sx in (-1, 1):
-                p.box((0.15, 0.16, 0.40), (sx * 0.09, 0, 0.28), pants)
-        else:
-            for sx in (-1, 1):
-                p.box((0.11, 0.12, 0.30), (sx * 0.08, 0, 0.22), skin)
-            p.cyl(0.25, 0.30, (0, 0, 0.50), skirt, seg=14, r_top=0.20)
-        for sx in (-1, 1):
+        for sx, side in ((1, "L"), (-1, "R")):
+            leg = pants if skirt is None else skin
+            w = 0.15 if skirt is None else 0.11
+            p.on("Thigh." + side).box((w, w + 0.01, 0.23), (sx * 0.09, 0, 0.375), leg)          # 0.26 - 0.49
+            p.on("Shin." + side).box((w - 0.01, w, 0.21), (sx * 0.09, 0, 0.175), leg)           # 0.07 - 0.28
             p.box((0.15, 0.23, 0.09), (sx * 0.09, -0.03, 0.045), C["shoe"])
+        if skirt is not None:
+            p.on("Hips").cyl(0.25, 0.30, (0, 0, 0.50), skirt, seg=14, r_top=0.20)
     else:
         leg = pants if skirt is None else skin
         for sx in (-1, 1):
@@ -564,17 +594,17 @@ def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=F
             p.box((0.42, 0.44, 0.14), (0, -0.12, 0.57), skirt)
 
     tz = TORSO_C - d
-    p.cyl(0.21, TORSO_H, (0, 0, tz), shirt, seg=16, r_top=0.18)          # bean body
-    for sx in (-1, 1):
+    p.on("Spine").cyl(0.21, TORSO_H, (0, 0, tz), shirt, seg=16, r_top=0.18)          # bean body
+    for sx, side in ((1, "L"), (-1, "R")):
         if not seated:
-            p.box((0.10, 0.11, 0.28), (sx * 0.245, 0, tz - 0.02), shirt, rot=(0, sx * 0.18, 0))
+            p.on("Arm." + side).box((0.10, 0.11, 0.28), (sx * 0.245, 0, tz - 0.02), shirt, rot=(0, sx * 0.18, 0))
             p.sphere(0.065, (sx * 0.27, 0, tz - 0.18), skin, seg=8, rings=6)
         else:
             p.box((0.10, 0.11, 0.30), (sx * 0.22, -0.17, tz + 0.03), shirt, rot=(-1.1, 0, 0))
             p.sphere(0.065, (sx * 0.20, -0.34, 0.78), skin, seg=8, rings=6)
 
     hz = HEAD_Z - d
-    p.sphere(HEAD_R, (0, 0, hz), skin, scale=(1.06, 1.0, 0.95), seg=18, rings=12)
+    p.on("Head").sphere(HEAD_R, (0, 0, hz), skin, scale=(1.06, 1.0, 0.95), seg=18, rings=12)
     face = -HEAD_R * 0.93
     for sx in (-1, 1):
         p.sphere(0.043, (sx * 0.095, face, hz - 0.01), C["eye"], scale=(0.8, 0.5, 1.15), seg=10, rings=6)
@@ -597,9 +627,9 @@ def build_customer_worker(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_tan"], C["gray_shirt"], C["denim"], C["hair_black"], seated=seated)
     tz, hz = TORSO_C - d, HEAD_Z - d
-    p.cyl(0.222, 0.26, (0, 0, tz + 0.03), C["vest_orange"], seg=16, r_top=0.195)              # safety vest
+    p.on("Spine").cyl(0.222, 0.26, (0, 0, tz + 0.03), C["vest_orange"], seg=16, r_top=0.195)    # safety vest
     p.cyl(0.224, 0.04, (0, 0, tz + 0.0), C["butter"], seg=16)                                  # reflective band
-    p.sphere(HEAD_R * 1.1, (0, 0, hz + 0.06), C["hardhat"], scale=(1.05, 1.05, 0.82), seg=16, rings=8, half=True)
+    p.on("Head").sphere(HEAD_R * 1.1, (0, 0, hz + 0.06), C["hardhat"], scale=(1.05, 1.05, 0.82), seg=16, rings=8, half=True)
     p.cyl(0.33, 0.025, (0, -0.03, hz + 0.06), C["hardhat"], seg=16)
     return p.to_object("Customer_Worker" + ("_Seated" if seated else ""), mat, coll=coll)
 
@@ -608,7 +638,7 @@ def build_customer_student(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_light"], C["white"], C["navy"], C["hair_black"], seated=seated)
     tz = TORSO_C - d
-    p.box((0.32, 0.14, 0.34), (0, 0.25, tz + 0.04), C["sky"])                                 # backpack
+    p.on("Spine").box((0.32, 0.14, 0.34), (0, 0.25, tz + 0.04), C["sky"])                     # backpack
     for sx in (-1, 1):
         p.box((0.035, 0.03, 0.34), (sx * 0.12, -0.2, tz + 0.03), C["sky"])
     return p.to_object("Customer_Student" + ("_Seated" if seated else ""), mat, coll=coll)
@@ -620,8 +650,8 @@ def build_customer_tita(mat, coll, seated=False):
     if seated:
         p.box((0.16, 0.08, 0.13), (0.33, 0.05, 0.62), C["red"])                               # bag beside her
     else:
-        p.box((0.16, 0.08, 0.13), (0.33, 0, 0.42), C["red"])
-        p.box((0.02, 0.02, 0.22), (0.30, 0, 0.58), C["red"], rot=(0, 0.3, 0))
+        p.on("Arm.L").box((0.16, 0.08, 0.13), (0.33, 0, 0.42), C["red"])                       # handbag
+        p.box((0.02, 0.02, 0.22), (0.30, 0, 0.55), C["red"], rot=(0, 0.3, 0))
     return p.to_object("Customer_Tita" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
@@ -629,7 +659,7 @@ def build_customer_office(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_light"], C["blue"], C["khaki"], C["hair_black"], seated=seated)
     tz = TORSO_C - d
-    p.box((0.16, 0.03, 0.05), (0, -0.19, tz + 0.18), C["white"])                              # collar
+    p.on("Spine").box((0.16, 0.03, 0.05), (0, -0.19, tz + 0.18), C["white"])                  # collar
     p.box((0.05, 0.012, 0.24), (0, -0.21, tz + 0.03), C["navy"])                              # tie
     return p.to_object("Customer_Office" + ("_Seated" if seated else ""), mat, coll=coll)
 
@@ -638,12 +668,12 @@ def build_customer_vlogger(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_mid"], C["lavender"], C["denim"], C["hair_brown"], hair_style="long", seated=seated)
     tz, hz = TORSO_C - d, HEAD_Z - d
-    p.sphere(HEAD_R * 1.09, (0, 0.0, hz + 0.05), C["navy"], scale=(1.03, 1.03, 0.75), seg=16, rings=8, half=True)   # cap
+    p.on("Head").sphere(HEAD_R * 1.09, (0, 0.0, hz + 0.05), C["navy"], scale=(1.03, 1.03, 0.75), seg=16, rings=8, half=True)   # cap
     p.box((0.26, 0.18, 0.025), (0, -0.27, hz + 0.06), C["navy"])                                                    # cap visor
     if seated:
         p.box((0.075, 0.012, 0.14), (0.2, -0.36, 0.95), C["phone"], rot=(0.5, 0, 0))             # filming the food
     else:
-        p.box((0.075, 0.012, 0.14), (0.27, -0.13, tz - 0.08), C["phone"], rot=(0.3, 0, 0))
+        p.on("Arm.L").box((0.075, 0.012, 0.14), (0.27, -0.13, tz - 0.08), C["phone"], rot=(0.3, 0, 0))
     return p.to_object("Customer_Vlogger" + ("_Seated" if seated else ""), mat, coll=coll)
 
 def build_motorbike(mat, coll):
@@ -671,10 +701,10 @@ def build_rider(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_mid"], C["lpg_orange"], C["navy"], C["hair_black"], hair_style="none", seated=seated)
     tz, hz = TORSO_C - d, HEAD_Z - d
-    p.sphere(HEAD_R * 1.13, (0, 0.01, hz + 0.0), C["red"], scale=(1.04, 1.06, 1.06), seg=16, rings=8, half=True)   # helmet
+    p.on("Head").sphere(HEAD_R * 1.13, (0, 0.01, hz + 0.0), C["red"], scale=(1.04, 1.06, 1.06), seg=16, rings=8, half=True)   # helmet
     p.cyl(HEAD_R * 1.13, 0.06, (0, 0.01, hz - 0.01), C["red"], seg=16)
     p.box((0.30, 0.04, 0.07), (0, -HEAD_R * 1.08, hz + 0.1), C["black"])                                           # visor (up)
-    p.cyl(0.215, 0.06, (0, 0, tz + 0.08), C["cream_white"], seg=16)                                                # jacket stripe
+    p.on("Spine").cyl(0.215, 0.06, (0, 0, tz + 0.08), C["cream_white"], seg=16)                                    # jacket stripe
     return p.to_object("Rider" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
@@ -688,18 +718,149 @@ def build_staff(mat, coll, role):
     p = Part()
     person(p, skin, shirt, C["navy"], hair, hair_style="short")
     tz, hz = TORSO_C, HEAD_Z
-    p.box((0.30, 0.03, 0.42), (0, -0.205, tz - 0.08), C["cream_white"])               # apron
+    p.on("Spine").box((0.30, 0.03, 0.40), (0, -0.205, tz - 0.06), C["cream_white"])   # apron
     p.box((0.34, 0.02, 0.035), (0, -0.19, tz + 0.12), C["steel_dark"])                # apron tie
-    p.cyl(0.21, 0.10, (0, 0.0, hz + HEAD_R * 0.86), cap, seg=16)                      # cap
+    p.on("Head").cyl(0.21, 0.10, (0, 0.0, hz + HEAD_R * 0.86), cap, seg=16)          # cap
     p.box((0.22, 0.13, 0.025), (0, -0.21, hz + HEAD_R * 0.8), cap)                    # cap visor
     if role == "Cleaner":
-        p.cyl(0.018, 0.92, (0.33, -0.05, 0.52), C["wood"], seg=6)                     # broom handle
+        p.on("Arm.L").cyl(0.018, 0.92, (0.33, -0.05, 0.52), C["wood"], seg=6)         # broom handle
         p.box((0.24, 0.07, 0.11), (0.33, -0.05, 0.07), C["butter"])                   # broom head
     elif role == "Stocker":
-        p.box((0.13, 0.02, 0.17), (-0.13, -0.22, tz - 0.04), C["steel"])              # clipboard
+        p.on("Arm.R").box((0.13, 0.02, 0.17), (-0.25, -0.12, tz - 0.12), C["steel"])  # clipboard
     else:
-        p.box((0.035, 0.035, 0.30), (0.28, -0.1, tz - 0.12), C["wood"], rot=(0.4, 0, 0))   # sandok
+        p.on("Arm.L").box((0.035, 0.035, 0.30), (0.28, -0.1, tz - 0.12), C["wood"], rot=(0.4, 0, 0))   # sandok
     return p.to_object("Staff_" + role, mat, coll=coll)
+
+
+# --------------------------------------------------------------------------------------
+# Skeleton + animation clips (shared by every person)
+# --------------------------------------------------------------------------------------
+RIGGED = {"Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger",
+          "Rider", "Staff_Cleaner", "Staff_Stocker", "Staff_Cook"}
+FPS = 30
+
+
+def make_armature(name, coll):
+    data = bpy.data.armatures.new(name)
+    arm = bpy.data.objects.new(name, data)
+    coll.objects.link(arm)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bn in BONES:
+        head, tail, parent = BONE_DEF[bn]
+        eb = data.edit_bones.new(bn)
+        eb.head, eb.tail, eb.roll = head, tail, 0.0
+        if parent:
+            eb.parent = data.edit_bones[parent]
+            eb.use_connect = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "XYZ"
+    return arm
+
+
+def rig_character(mesh_ob, coll):
+    """Parent a person mesh to its own copy of the skeleton (rigid skinning by vertex groups)."""
+    name = mesh_ob.name
+    mesh_ob.name = name + "_Body"
+    arm = make_armature(name, coll)      # the root keeps the character name (FBX file name, showcase lookup)
+    mesh_ob.parent = arm
+    mod = mesh_ob.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    return arm
+
+
+def build_actions(coll):
+    """Keyframes the clips on a template rig. Every clip keys every bone, so clips never leak into each other.
+    Angles are degrees of forward swing (negative = backward); hips_up lifts the whole body."""
+    tmpl = make_armature("RigTemplate", coll)
+    # Which way does +X rotation swing each bone? Forward = the tail moves toward -Y (the face side).
+    sign = {}
+    for bn in BONES:
+        pb = tmpl.pose.bones[bn]
+        bpy.context.view_layer.update()
+        before = (tmpl.matrix_world @ pb.tail).y
+        pb.rotation_euler = (0.3, 0, 0)
+        bpy.context.view_layer.update()
+        after = (tmpl.matrix_world @ pb.tail).y
+        sign[bn] = 1.0 if after < before else -1.0
+        pb.rotation_euler = (0, 0, 0)
+
+    def key(frame, rots, hips_up=0.0):
+        for bn in BONES:
+            pb = tmpl.pose.bones[bn]
+            pb.rotation_euler = (math.radians(rots.get(bn, 0.0)) * sign[bn], 0, 0)
+            pb.keyframe_insert("rotation_euler", frame=frame)
+        hp = tmpl.pose.bones["Hips"]
+        hp.location = (0, hips_up, 0)          # Hips points up: local Y is world up
+        hp.keyframe_insert("location", frame=frame)
+
+    def clip(name, keys):
+        act = bpy.data.actions.new(name)
+        act.use_fake_user = True
+        tmpl.animation_data_create()
+        tmpl.animation_data.action = act
+        for frame, rots, up in keys:
+            key(frame, rots, up)
+        tmpl.animation_data.action = None
+        return act
+
+    def legs(l, r, sl=0.0, sr=0.0):
+        return {"Thigh.L": l, "Thigh.R": r, "Shin.L": sl, "Shin.R": sr}
+
+    def merge(*ds):
+        out = {}
+        for d in ds:
+            out.update(d)
+        return out
+
+    sit = {"Thigh.L": 90, "Thigh.R": 90, "Shin.L": -90, "Shin.R": -90, "Arm.L": 60, "Arm.R": 60}
+    clip("Idle", [
+        (1,  {"Spine": 0, "Head": 0, "Arm.L": 3, "Arm.R": 3}, 0.0),
+        (31, {"Spine": 2, "Head": -3, "Arm.L": -1, "Arm.R": -1}, -0.006),
+        (61, {"Spine": 0, "Head": 0, "Arm.L": 3, "Arm.R": 3}, 0.0),
+    ])
+    a = 28
+    clip("Walk", [
+        (1,  merge(legs(a, -a, 0, -10), {"Arm.L": -a, "Arm.R": a}), 0.0),
+        (6,  merge(legs(0, 0, -5, -40), {"Arm.L": 0, "Arm.R": 0}), 0.035),
+        (11, merge(legs(-a, a, -10, 0), {"Arm.L": a, "Arm.R": -a}), 0.0),
+        (16, merge(legs(0, 0, -40, -5), {"Arm.L": 0, "Arm.R": 0}), 0.035),
+        (21, merge(legs(a, -a, 0, -10), {"Arm.L": -a, "Arm.R": a}), 0.0),
+    ])
+    c = 22
+    hold = {"Arm.L": 75, "Arm.R": 75}
+    clip("Carry", [
+        (1,  merge(legs(c, -c, 0, -8), hold), 0.0),
+        (6,  merge(legs(0, 0, -4, -32), hold), 0.025),
+        (11, merge(legs(-c, c, -8, 0), hold), 0.0),
+        (16, merge(legs(0, 0, -32, -4), hold), 0.025),
+        (21, merge(legs(c, -c, 0, -8), hold), 0.0),
+    ])
+    clip("Sit", [(1, sit, 0.05), (11, sit, 0.05)])
+    clip("Eat", [
+        (1,  sit, 0.05),
+        (13, merge(sit, {"Arm.L": 125, "Head": 6}), 0.05),
+        (25, sit, 0.05),
+        (37, sit, 0.05),
+    ])
+    up = {"Arm.L": 165, "Arm.R": 165}
+    clip("Cheer", [
+        (1,  {}, 0.0),
+        (6,  up, 0.06),
+        (12, {"Arm.L": 130, "Arm.R": 130}, 0.0),
+        (18, up, 0.06),
+        (25, {}, 0.0),
+    ])
+    clip("Work", [
+        (1,  {"Spine": 10, "Arm.L": 40, "Arm.R": 75}, 0.0),
+        (16, {"Spine": 10, "Arm.L": 75, "Arm.R": 40}, -0.01),
+        (31, {"Spine": 10, "Arm.L": 40, "Arm.R": 75}, 0.0),
+    ])
+    bpy.data.objects.remove(tmpl)   # the clips stay (fake user)
 
 
 # --------------------------------------------------------------------------------------
@@ -723,11 +884,29 @@ def export_fbx(ob, path):
     for o in hierarchy(ob):
         o.select_set(True)
     bpy.context.view_layer.objects.active = ob
+    if ob.type == "ARMATURE":
+        # Rigged person: skeleton + mesh + every clip (Idle, Walk, Carry, Sit, Eat, Cheer, Work).
+        # (bake_space_transform is unreliable with armatures, so the axis conversion stays on the nodes.)
+        ob.animation_data_create()
+        ob.animation_data.action = None
+        for pb in ob.pose.bones:
+            pb.rotation_euler = (0, 0, 0)
+            pb.location = (0, 0, 0)
+        bpy.ops.export_scene.fbx(
+            filepath=path, use_selection=True, object_types={"ARMATURE", "MESH"},
+            apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
+            bake_space_transform=False, mesh_smooth_type="FACE", use_mesh_modifiers=True,
+            add_leaf_bones=False, use_armature_deform_only=True, primary_bone_axis="Y", secondary_bone_axis="X",
+            bake_anim=True, bake_anim_use_all_bones=True, bake_anim_use_nla_strips=False,
+            bake_anim_use_all_actions=True, bake_anim_force_startend_keying=True,
+            bake_anim_step=1.0, bake_anim_simplify_factor=0.0,
+            path_mode="COPY", embed_textures=True)
+        return
     bpy.ops.export_scene.fbx(
         filepath=path, use_selection=True, object_types={"MESH"},
         apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
         bake_space_transform=True, mesh_smooth_type="FACE",
-        path_mode="COPY", embed_textures=True, use_mesh_modifiers=True)
+        path_mode="COPY", embed_textures=True, use_mesh_modifiers=True, bake_anim=False)
 
 
 def world_bbox(ob):
@@ -818,6 +997,9 @@ def copy_hierarchy(ob, coll, parent=None):
     new = ob.copy()  # shares mesh data
     coll.objects.link(new)
     new.parent = parent
+    for m in new.modifiers:            # a copied person deforms with its copied skeleton
+        if m.type == "ARMATURE" and parent is not None and parent.type == "ARMATURE":
+            m.object = parent
     for child in ob.children:
         copy_hierarchy(child, coll, new)
     return new
@@ -928,6 +1110,9 @@ def main():
         lambda m, c: build_staff(m, c, "Cook"),
     ]
     roots = [b(mat, coll) for b in builders]
+    build_actions(coll)
+    roots = [rig_character(r, coll) if r.name in RIGGED else r for r in roots]
+    bpy.context.scene.render.fps = FPS
 
     # Lay them out in a row in the .blend so they don't overlap (export resets nothing: origins stay at 0).
     report = []
