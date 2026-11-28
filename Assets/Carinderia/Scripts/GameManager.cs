@@ -118,9 +118,13 @@ namespace Carinderia
             Rig.Init(Cam, Builder.KitchenFocus, Builder.DiningFocus, Builder.CounterFocus,
                      Mathf.Max(Builder.KitchenHalfWidth / aspect, 1.9f),
                      Mathf.Max(Builder.DiningHalfWidth / aspect, 1.8f),
-                     Mathf.Max(Builder.CounterHalfWidth / aspect, 2.1f));
+                     Mathf.Max(Builder.CounterHalfWidth / aspect, 2.1f),
+                     Builder.StorageFocus,
+                     Mathf.Max(Builder.StorageHalfWidth / aspect, 2.4f));
             Rig.KitchenEdgeZ = Builder.KitchenEdgeZ;
             Rig.CounterEdgeZ = Builder.CounterEdgeZ;
+            Rig.StorageMinX = Builder.StorageMinX; Rig.StorageMaxX = Builder.StorageMaxX;
+            Rig.StorageMinZ = Builder.StorageMinZ; Rig.StorageMaxZ = Builder.StorageMaxZ;
             Sfx.Init(gameObject);
             StartDay();
         }
@@ -287,7 +291,7 @@ namespace Carinderia
             Vector2 gui = ScreenToGui(pos);
             if (gui.y < 64f || gui.y > VirtualHeight - 86f) return; // tap was on the HUD bars
 
-            if (ViewButtonsRect(VW).Contains(gui)) return; // tap was on the zoom buttons
+            if (ViewButtonsRect(VW).Contains(gui) || ZoomOutRect.Contains(gui)) return; // tap was on the zoom buttons
 
             Ray ray = Cam.ScreenPointToRay(pos);
             Vector3 point;
@@ -299,7 +303,7 @@ namespace Carinderia
                     // Zoom in first: from the whole-stall view (or another area) a tap only moves the camera.
                     Vector3 at = t.transform.position;
                     if (Rig.CanInteract(at)) t.Tap();
-                    else Rig.SetView(Rig.AreaOf(at));
+                    else Rig.SetView(Rig.AreaOf(at));   // zoom to that area first
                     return;
                 }
                 point = hit.point;
@@ -307,12 +311,14 @@ namespace Carinderia
             else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float dist)) point = ray.GetPoint(dist);
             else return;
 
-            // Tapped an empty spot: zoom into that part of the stall (tap again to zoom back out).
+            // Tapped an empty spot: from the whole-stall view, zoom into that area. Zoomed in: nothing
+            // happens (use the Zoom out button).
             Rig.ZoomToward(point);
         }
 
         // ---- Zoom buttons (right edge, during prep and lunch) -----------------------------------
         static Rect ViewButtonsRect(float w) => new Rect(w - 166f, 130f, 154f, 4 * 64f);
+        static readonly Rect ZoomOutRect = new Rect(12f, 70f, 190f, 58f);
 
         void DrawViewButtons(float w)
         {
@@ -324,10 +330,17 @@ namespace Carinderia
             string counter = Lang.T("Kahera", "Counter") + (waiting > 0 && Rig.View != CameraView.Counter ? "  (" + waiting + ")" : "");
             int mess = Builder.DiningTasks;
             string dining = Lang.T("Kainan", "Dining") + (mess > 0 && Rig.View != CameraView.Dining ? "  (" + mess + ")" : "");
-            ViewButton(new Rect(area.x, area.y, area.width, 56f), Lang.T("Buong tindahan", "Whole stall"), CameraView.Overview);
-            ViewButton(new Rect(area.x, area.y + 64f, area.width, 56f), kitchen, CameraView.Kitchen);
-            ViewButton(new Rect(area.x, area.y + 128f, area.width, 56f), dining, CameraView.Dining);
-            ViewButton(new Rect(area.x, area.y + 192f, area.width, 56f), counter, CameraView.Counter);
+            int boxes = Builder.DeliveryBoxes.Count;
+            string storage = Lang.T("Bodega", "Storage") + (boxes > 0 && Rig.View != CameraView.Storage ? "  (" + boxes + ")" : "");
+            ViewButton(new Rect(area.x, area.y, area.width, 56f), kitchen, CameraView.Kitchen);
+            ViewButton(new Rect(area.x, area.y + 64f, area.width, 56f), dining, CameraView.Dining);
+            ViewButton(new Rect(area.x, area.y + 128f, area.width, 56f), counter, CameraView.Counter);
+            ViewButton(new Rect(area.x, area.y + 192f, area.width, 56f), storage, CameraView.Storage);
+
+            // Zoom out: the only way back to the whole-stall view.
+            if (Rig.View != CameraView.Overview &&
+                GUI.Button(ZoomOutRect, Lang.T("<  Lumayo", "<  Zoom out"), sButton))
+                Rig.SetView(CameraView.Overview);
         }
 
         void ViewButton(Rect r, string label, CameraView v)

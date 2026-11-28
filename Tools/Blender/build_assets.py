@@ -579,6 +579,37 @@ def build_customer_vlogger(mat, coll, seated=False):
         p.box((0.075, 0.012, 0.14), (0.2, -0.22, 1.22), C["phone"], rot=(0.3, 0, 0))
     return p.to_object("Customer_Vlogger" + ("_Seated" if seated else ""), mat, coll=coll)
 
+def build_motorbike(mat, coll):
+    """Delivery scooter. Front faces -Y (like every prop). Origin on the ground between the wheels."""
+    p = Part()
+    for y in (-0.62, 0.58):
+        p.cyl(0.24, 0.1, (0, y, 0.24), C["black"], seg=14, rot=(0, math.pi / 2, 0))     # tyre
+        p.cyl(0.12, 0.11, (0, y, 0.24), C["steel"], seg=10, rot=(0, math.pi / 2, 0))    # hub
+    p.box((0.16, 0.34, 0.04), (0, -0.62, 0.5), C["red"])                                  # front fender
+    p.box((0.3, 0.62, 0.08), (0, -0.05, 0.34), C["steel_dark"])                           # floorboard
+    p.box((0.38, 0.62, 0.36), (0, 0.38, 0.55), C["red"])                                  # rear body
+    p.box((0.32, 0.58, 0.08), (0, 0.32, 0.77), C["black"])                                # seat
+    p.box((0.36, 0.12, 0.62), (0, -0.42, 0.66), C["red"], rot=(-0.25, 0, 0))              # leg shield
+    p.cyl(0.03, 0.42, (0, -0.52, 0.95), C["steel"], seg=8, rot=(-0.3, 0, 0))              # steering column
+    p.box((0.62, 0.05, 0.05), (0, -0.48, 1.13), C["black"])                               # handlebar
+    p.sphere(0.07, (0, -0.58, 0.98), C["white"], seg=8, rings=5)                          # headlight
+    p.box((0.18, 0.04, 0.06), (0, 0.69, 0.62), C["red"])                                  # tail light
+    p.box((0.46, 0.44, 0.4), (0, 0.6, 1.02), C["lpg_orange"])                             # delivery box
+    p.box((0.47, 0.45, 0.04), (0, 0.6, 1.23), C["white"])                                 # lid stripe
+    return p.to_object("Motorbike", mat, coll=coll)
+
+
+def build_rider(mat, coll, seated=False):
+    """Delivery rider: orange jacket, red helmet. Seated version rides the Motorbike."""
+    p = Part()
+    d = person(p, C["skin_mid"], C["lpg_orange"], C["navy"], C["hair_black"], hair_style="none", seated=seated)
+    p.sphere(0.19, (0, 0.0, 1.55 - d), C["red"], scale=(1, 1.05, 1.05), seg=12, rings=7, half=True)   # helmet
+    p.cyl(0.19, 0.08, (0, 0.0, 1.52 - d), C["red"], seg=12)
+    p.box((0.26, 0.03, 0.09), (0, -0.175, 1.56 - d), C["black"])                                      # visor
+    p.box((0.4, 0.235, 0.12), (0, 0, 1.28 - d), C["white"])                                           # jacket stripe
+    return p.to_object("Rider" + ("_Seated" if seated else ""), mat, coll=coll)
+
+
 # --------------------------------------------------------------------------------------
 # Export + render
 # --------------------------------------------------------------------------------------
@@ -800,6 +831,7 @@ def main():
         lambda m, c: build_customer_worker(m, c, True), lambda m, c: build_customer_student(m, c, True),
         lambda m, c: build_customer_tita(m, c, True), lambda m, c: build_customer_office(m, c, True),
         lambda m, c: build_customer_vlogger(m, c, True),
+        build_motorbike, build_rider, lambda m, c: build_rider(m, c, True),
     ]
     roots = [b(mat, coll) for b in builders]
 

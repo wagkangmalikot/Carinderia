@@ -117,11 +117,32 @@ SOUNDS = {
                              for i, n in enumerate((67, 72, 76, 79, 84))]) * 0.35,
     "unlock": lambda: mix(*[at(tone(note(n), 0.7, 0.3, BELL), i * 0.09)
                             for i, n in enumerate((72, 79, 84, 88, 91))]) * 0.3,
+
+    # Delivery (added last so the earlier sounds come out identical)
+    "moto": lambda: motor(1.8),
+    "horn": lambda: seq(horn(0.16), horn(0.24), gap=0.07),
 }
 
 
+def motor(dur):
+    """Scooter engine: putt-putt pulse with rising then falling revs."""
+    x = t(dur)
+    rev = 26 + 14 * np.sin(np.pi * x / dur)            # firing rate (Hz) swells then drops
+    phase = 2 * np.pi * np.cumsum(rev) / SR
+    putt = (np.sin(phase) > 0.6).astype(float)            # short pulses
+    body = lowpass(putt - putt.mean(), 900) + 0.25 * np.sin(phase * 2)
+    fade = np.minimum(1, np.minimum(x / 0.25, (dur - x) / 0.5))
+    return body * fade
+
+
+def horn(dur):
+    x = t(dur)
+    s = np.sign(np.sin(2 * np.pi * 420 * x)) * 0.6 + np.sign(np.sin(2 * np.pi * 525 * x)) * 0.4
+    return lowpass(s, 2500) * env(len(x), 0.01, None)
+
+
 # Peak level per sound after normalising (everything else 0.7).
-LEVEL = {"tap": 0.35, "buy": 0.5, "clean": 0.45, "sizzle": 0.4, "serve": 0.55, "burn": 0.75}
+LEVEL = {"moto": 0.45, "horn": 0.45, "tap": 0.35, "buy": 0.5, "clean": 0.45, "sizzle": 0.4, "serve": 0.55, "burn": 0.75}
 
 
 def write(name, sig):

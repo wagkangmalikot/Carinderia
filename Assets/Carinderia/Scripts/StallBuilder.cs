@@ -21,6 +21,16 @@ namespace Carinderia
         public float CounterHalfWidth { get; private set; }
         public float KitchenEdgeZ { get; private set; }
         public Vector3 DiningFocus { get; private set; }
+
+        // Bodega (storage room) outside the stall's left wall: deliveries are dropped here.
+        public Vector3 StorageFocus { get; private set; }
+        public float StorageHalfWidth { get; private set; }
+        public float StorageMinX { get; private set; }
+        public float StorageMaxX { get; private set; }
+        public float StorageMinZ { get; private set; }
+        public float StorageMaxZ { get; private set; }
+        readonly System.Collections.Generic.List<Vector3> boxSlots = new System.Collections.Generic.List<Vector3>();
+        readonly System.Collections.Generic.HashSet<int> reservedSlots = new System.Collections.Generic.HashSet<int>();
         public float DiningHalfWidth { get; private set; }
 
         // Dining cleanup: tables to wipe and spills on the floor to sweep.
@@ -80,6 +90,8 @@ namespace Carinderia
             Tables.Clear();
             RiceCounter = null;
             deliveryBoxes.Clear();
+            boxSlots.Clear();
+            reservedSlots.Clear();
             litter.Clear();
             trayOrder.Clear();
 
@@ -91,6 +103,7 @@ namespace Carinderia
                 KitchenFocus = new Vector3(0.4f, 1.3f, 2.2f); KitchenHalfWidth = 3.6f; KitchenEdgeZ = 1.2f;
                 CounterFocus = new Vector3(0f, 1.25f, -3.3f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;
                 DiningFocus = new Vector3(0f, 0.6f, -0.35f);  DiningHalfWidth = 3.1f;
+                BuildStorageRoom(-6.6f, -4.0f, -1.4f, 2.6f, floorY);
             }
             else
             {
@@ -99,6 +112,7 @@ namespace Carinderia
                 KitchenFocus = new Vector3(0.4f, 1.2f, 1.8f); KitchenHalfWidth = 5.6f; KitchenEdgeZ = 1.0f;
                 CounterFocus = new Vector3(0f, 1.2f, -3.4f);  CounterHalfWidth = 5.8f; CounterEdgeZ = -1.8f;
                 DiningFocus = new Vector3(0f, 0.5f, -0.2f);   DiningHalfWidth = 5.5f;
+                BuildStorageRoom(-9.2f, -6.6f, -1.4f, 2.6f, 0f);
             }
             UsingModels = models;
         }
@@ -408,32 +422,182 @@ namespace Carinderia
             return true;
         }
 
-        /// <summary>A cardboard box of ingredients in front of the kitchen tables. Tap it to put things away.</summary>
-        public DeliveryBox SpawnDeliveryBox(System.Collections.Generic.Dictionary<string, int> items)
+        // ---- Bodega ------------------------------------------------------------------------------
+        void BuildStorageRoom(float minX, float maxX, float minZ, float maxZ, float floor)
+        {
+            StorageMinX = minX; StorageMaxX = maxX; StorageMinZ = minZ; StorageMaxZ = maxZ;
+            float cx = (minX + maxX) / 2f, cz = (minZ + maxZ) / 2f;
+            float w = maxX - minX, d = maxZ - minZ;
+            StorageFocus = new Vector3(cx, 0.55f, cz - 0.2f);
+            StorageHalfWidth = w / 2f + 0.5f;
+
+            var wall = new Color(0.86f, 0.8f, 0.66f);
+            var trim = new Color(0.18f, 0.48f, 0.34f);
+            Box("Bodega floor", new Vector3(cx, floor / 2f, cz), new Vector3(w, Mathf.Max(floor, 0.02f), d), new Color(0.6f, 0.6f, 0.58f));
+            Box("Bodega back wall", new Vector3(cx, 1.2f, maxZ), new Vector3(w, 2.4f, 0.12f), wall);
+            Box("Bodega side wall", new Vector3(minX, 1.2f, cz), new Vector3(0.12f, 2.4f, d), wall);
+            // Front: low wall with a doorway so the camera can see inside.
+            float door = 1.1f;
+            float leftW = (cx - door / 2f) - minX, rightW = maxX - (cx + door / 2f);
+            Box("Bodega front L", new Vector3(minX + leftW / 2f, 0.5f, minZ), new Vector3(leftW, 1f, 0.12f), wall);
+            Box("Bodega front R", new Vector3(maxX - rightW / 2f, 0.5f, minZ), new Vector3(rightW, 1f, 0.12f), wall);
+            Box("Bodega trim", new Vector3(cx, 1.02f, minZ), new Vector3(w, 0.06f, 0.14f), trim);
+            // Shelf with rice sacks and bottles along the back wall (decor).
+            Box("Shelf", new Vector3(cx, 0.9f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.58f, 0.4f, 0.23f));
+            Box("Shelf top", new Vector3(cx, 1.5f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.58f, 0.4f, 0.23f));
+            for (int i = 0; i < 3; i++)
+            {
+                Box("Rice sack", new Vector3(minX + 0.45f + i * 0.5f, floor + 0.3f, maxZ - 0.35f), new Vector3(0.42f, 0.6f, 0.32f), new Color(0.95f, 0.93f, 0.85f));
+                Box("Bottles", new Vector3(minX + 0.5f + i * 0.7f, 1.06f, maxZ - 0.3f), new Vector3(0.3f, 0.28f, 0.12f), new Color(0.2f, 0.12f, 0.06f));
+            }
+            AddSign("BODEGA", new Vector3(cx, 1.35f, minZ - 0.08f));
+
+            // Drop spots for delivery boxes (3 x 3), leaving the doorway clear.
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 3; col++)
+                    boxSlots.Add(new Vector3(minX + w * (col + 0.5f) / 3f, floor, minZ + 1.5f + row * 0.75f));
+        }
+
+        void AddSign(string text, Vector3 pos)
+        {
+            try
+            {
+                var go = new GameObject("Sign " + text);
+                go.transform.SetParent(root, false);
+                go.transform.position = pos;
+                var tm = go.AddComponent<TextMesh>();
+                var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                if (font != null) { tm.font = font; go.GetComponent<MeshRenderer>().sharedMaterial = font.material; }
+                tm.text = text;
+                tm.anchor = TextAnchor.MiddleCenter;
+                tm.characterSize = 0.06f;
+                tm.fontSize = 48;
+                tm.color = new Color(0.72f, 0.1f, 0.1f);
+            }
+            catch (System.Exception e) { Debug.LogWarning("Sign skipped: " + e.Message); }
+        }
+
+        int FreeSlot()
         {
             deliveryBoxes.RemoveAll(b => b == null);
-            int slot = deliveryBoxes.Count;
-            float z = UsingModels ? 1.45f : KitchenEdgeZ + 0.12f;
+            for (int i = 0; i < boxSlots.Count; i++)
+            {
+                if (reservedSlots.Contains(i)) continue;
+                bool used = false;
+                foreach (var b in deliveryBoxes)
+                    if ((b.transform.position - boxSlots[i]).sqrMagnitude < 0.04f) { used = true; break; }
+                if (!used) return i;
+            }
+            return boxSlots.Count > 0 ? deliveryBoxes.Count % boxSlots.Count : -1;
+        }
+
+        /// <summary>A cardboard box of ingredients in the bodega. Tap it (zoomed in) to put things away.</summary>
+        public DeliveryBox SpawnDeliveryBox(System.Collections.Generic.Dictionary<string, int> items, int slot = -1)
+        {
+            if (slot < 0) slot = FreeSlot();
+            reservedSlots.Remove(slot);
+            Vector3 pos = slot >= 0 && slot < boxSlots.Count ? boxSlots[slot] : new Vector3(StorageMinX + 0.6f, floorY, StorageMinZ + 1.5f);
             var go = new GameObject("Delivery box");
             go.transform.SetParent(root, false);
-            go.transform.position = new Vector3(-3.3f + 0.75f * (slot % 6), floorY, z);
-            var box = Box("Carton", Vector3.zero, Vector3.one, new Color(0.72f, 0.55f, 0.35f), go.transform);
-            box.transform.localPosition = new Vector3(0f, 0.22f, 0f);
-            box.transform.localScale = new Vector3(0.55f, 0.44f, 0.5f);
-            var tape = Box("Tape", Vector3.zero, Vector3.one, new Color(0.9f, 0.85f, 0.7f), go.transform);
-            tape.transform.localPosition = new Vector3(0f, 0.445f, 0f);
-            tape.transform.localScale = new Vector3(0.12f, 0.01f, 0.51f);
-            Destroy(box.GetComponent<Collider>());
-            Destroy(tape.GetComponent<Collider>());
+            go.transform.position = pos;
+            MakeCarton(go.transform, Vector3.zero);
             var col = go.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.3f, 0f);
-            col.size = new Vector3(0.9f, 0.8f, 0.9f);
+            col.size = new Vector3(0.7f, 0.7f, 0.7f);
             var db = go.AddComponent<DeliveryBox>();
             db.items = new System.Collections.Generic.Dictionary<string, int>(items);
             go.AddComponent<Tappable>().onTap = () => GameManager.Instance.ReceiveBox(db);
             deliveryBoxes.Add(db);
             return db;
         }
+
+        GameObject MakeCarton(Transform parent, Vector3 localPos)
+        {
+            var holder = new GameObject("Carton");
+            holder.transform.SetParent(parent, false);
+            holder.transform.localPosition = localPos;
+            var box = Box("Carton body", Vector3.zero, Vector3.one, new Color(0.72f, 0.55f, 0.35f), holder.transform);
+            box.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+            box.transform.localScale = new Vector3(0.55f, 0.44f, 0.5f);
+            var tape = Box("Tape", Vector3.zero, Vector3.one, new Color(0.9f, 0.85f, 0.7f), holder.transform);
+            tape.transform.localPosition = new Vector3(0f, 0.445f, 0f);
+            tape.transform.localScale = new Vector3(0.12f, 0.01f, 0.51f);
+            Destroy(box.GetComponent<Collider>());
+            Destroy(tape.GetComponent<Collider>());
+            return holder;
+        }
+
+        /// <summary>
+        /// Sends the scooter: rides in from the left along the street, parks by the bodega door, the rider
+        /// carries the box to a free drop spot, then rides off. onDrop(slot) fires when the box is put down.
+        /// </summary>
+        public DeliveryRun StartDeliveryRun(System.Action<int> onDrop)
+        {
+            int slot = FreeSlot();
+            if (slot >= 0) reservedSlots.Add(slot);
+            Vector3 drop = slot >= 0 ? boxSlots[slot] : new Vector3(StorageMinX + 0.6f, floorY, StorageMinZ + 1.5f);
+            float doorX = (StorageMinX + StorageMaxX) / 2f;
+            float parkZ = StreetZ + 0.9f;
+            float roomFloor = drop.y;
+
+            var runGo = new GameObject("Delivery run");
+            runGo.transform.SetParent(root, false);
+
+            // Scooter (+ rider sitting on it)
+            var bike = new GameObject("Scooter").transform;
+            bike.SetParent(runGo.transform, false);
+            Transform seated = null;
+            if (UsingModels && ModelLibrary.Has("Motorbike"))
+            {
+                ModelLibrary.Spawn("Motorbike", bike, Vector3.zero, 0f, Vector3.one);
+                var r = ModelLibrary.Spawn("Rider_Seated", bike, new Vector3(0f, 0.35f, -0.22f), 0f, Vector3.one);
+                seated = r != null ? r.transform : null;
+            }
+            else
+            {
+                var body = Box("Scooter body", Vector3.zero, Vector3.one, new Color(0.8f, 0.15f, 0.12f), bike);
+                body.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+                body.transform.localScale = new Vector3(0.4f, 0.5f, 1.5f);
+                Destroy(body.GetComponent<Collider>());
+                var rider = Box("Rider (seated)", Vector3.zero, Vector3.one, new Color(1f, 0.5f, 0.1f), bike);
+                rider.transform.localPosition = new Vector3(0f, 1.1f, -0.2f);
+                rider.transform.localScale = new Vector3(0.4f, 0.8f, 0.3f);
+                Destroy(rider.GetComponent<Collider>());
+                seated = rider.transform;
+            }
+
+            // Rider on foot, carrying the box
+            var walker = new GameObject("Rider").transform;
+            walker.SetParent(runGo.transform, false);
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(walker, false);
+            if (!(UsingModels && ModelLibrary.Spawn("Rider", visual, Vector3.zero, 0f, Vector3.one) != null))
+            {
+                var body = Box("Rider body", Vector3.zero, Vector3.one, new Color(1f, 0.5f, 0.1f), visual);
+                body.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+                body.transform.localScale = new Vector3(0.4f, 1.7f, 0.3f);
+                Destroy(body.GetComponent<Collider>());
+            }
+            var carried = MakeCarton(visual, new Vector3(0f, 0.78f, 0.34f));
+            carried.SetActive(false);
+
+            var path = new System.Collections.Generic.List<Vector3>
+            {
+                new Vector3(doorX + 0.55f, 0f, parkZ + 0.15f),          // step off beside the scooter
+                new Vector3(doorX, 0f, StorageMinZ - 0.6f),             // outside the door
+                new Vector3(doorX, roomFloor, StorageMinZ + 0.45f),     // inside
+                new Vector3(drop.x, roomFloor, drop.z - 0.55f),          // in front of the drop spot
+            };
+
+            var run = runGo.AddComponent<DeliveryRun>();
+            run.onDrop = () => onDrop?.Invoke(slot);
+            run.Init(bike, seated, walker, visual, carried.transform,
+                     new Vector3(StorageMinX - 9f, 0f, parkZ), new Vector3(doorX, 0f, parkZ), path);
+            return run;
+        }
+
+        public void ReleaseSlot(int slot) => reservedSlots.Remove(slot);
+        public void ReleaseAllSlots() => reservedSlots.Clear();
 
         public void RemoveDeliveryBox(DeliveryBox box)
         {

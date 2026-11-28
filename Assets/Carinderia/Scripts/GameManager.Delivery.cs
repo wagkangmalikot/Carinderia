@@ -6,19 +6,22 @@ namespace Carinderia
 {
     /// <summary>
     /// Ingredient delivery: order from your phone at any time.
-    /// - During the day (prep or lunch): arrives as a box in the kitchen after DeliverySeconds, fee DeliveryFee.
-    /// - After closing (closing / upgrades screen): free morning delivery, waiting in the kitchen next day.
-    /// Tap the box (zoomed into the kitchen) to unpack it into the pantry.
+    /// - During the day (prep or lunch): a rider on a scooter brings it to the bodega (storage room)
+    ///   after about DeliverySeconds, fee DeliveryFee.
+    /// - After closing (closing / upgrades screen): free morning delivery, waiting in the bodega next day.
+    /// Tap the box (zoomed into the bodega) to unpack it into the pantry.
     /// </summary>
     public partial class GameManager
     {
         public const int DeliveryFee = 20;
         public const float DeliverySeconds = 15f;
+        const float RiderLead = 5f;   // the scooter sets off this long before the box is due
 
         class Delivery
         {
             public Dictionary<string, int> items;
             public float timeLeft;
+            public DeliveryRun run;
         }
 
         readonly Dictionary<string, int> orderCart = new Dictionary<string, int>();
@@ -110,16 +113,27 @@ namespace Carinderia
         {
             for (int i = inTransit.Count - 1; i >= 0; i--)
             {
-                inTransit[i].timeLeft -= Time.deltaTime;
-                if (inTransit[i].timeLeft > 0f) continue;
-                Builder.SpawnDeliveryBox(inTransit[i].items);
-                inTransit.RemoveAt(i);
-                Sfx.Play("bell");
-                Toast(Lang.T("Dumating ang delivery! Tap ang kahon sa kusina.", "Delivery is here! Tap the box in the kitchen."));
+                var d = inTransit[i];
+                d.timeLeft -= Time.deltaTime;
+                if (d.run == null && d.timeLeft <= RiderLead)
+                {
+                    d.run = Builder.StartDeliveryRun(slot => BoxDropped(d, slot));
+                    Toast(Lang.T("Parating na ang rider!", "The delivery rider is on the way!"));
+                }
+                // Safety net: if the rider never made it (e.g. destroyed), drop the box anyway.
+                else if (d.run == null && d.timeLeft < -20f) BoxDropped(d, -1);
             }
         }
 
-        /// <summary>Morning: yesterday evening's order is waiting in the kitchen.</summary>
+        void BoxDropped(Delivery d, int slot)
+        {
+            if (!inTransit.Remove(d)) return;
+            Builder.SpawnDeliveryBox(d.items, slot);
+            Sfx.Play("bell");
+            Toast(Lang.T("Dumating ang delivery! Nasa bodega - lumapit at tap ang kahon.", "Delivery is here! It's in the bodega - zoom in and tap the box."));
+        }
+
+        /// <summary>Morning: yesterday evening's order is waiting in the bodega.</summary>
         void DeliverMorningOrder()
         {
             if (Data.morningDelivery.Count == 0) return;
@@ -142,8 +156,12 @@ namespace Carinderia
         void ReceiveAllDeliveries()
         {
             foreach (var d in inTransit)
+            {
                 foreach (var kv in d.items) AddPantry(kv.Key, kv.Value);
+                if (d.run != null) Destroy(d.run.gameObject);
+            }
             inTransit.Clear();
+            Builder.ReleaseAllSlots();
             foreach (var box in Builder.DeliveryBoxes.ToList())
             {
                 foreach (var kv in box.items) AddPantry(kv.Key, kv.Value);

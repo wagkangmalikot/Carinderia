@@ -541,16 +541,19 @@ namespace Carinderia.Tests
             Assert.Less(gm.Cam.orthographicSize, overview * 0.7f);
 
             // Middle of the stall (between kitchen and counter) is the dining area.
-            gm.Rig.ZoomToward(new Vector3(0f, 0f, -0.3f));
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, -0.3f));   // from the whole-stall view
             Assert.AreEqual(CameraView.Dining, gm.Rig.View);
             yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom to the dining tables");
             Assert.Less(gm.Cam.orthographicSize, overview * 0.7f);
 
-            // Tapping an empty spot on the kitchen side zooms there; tapping it again zooms out.
+            // From the whole stall, tapping an empty spot on the kitchen side zooms there.
+            // Zoomed in, empty taps do nothing; only the Zoom out button goes back.
+            gm.Rig.SetView(CameraView.Overview);
             gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f));
             Assert.AreEqual(CameraView.Kitchen, gm.Rig.View);
-            gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f));
-            Assert.AreEqual(CameraView.Overview, gm.Rig.View);
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, -3.5f));
+            Assert.AreEqual(CameraView.Kitchen, gm.Rig.View, "empty taps while zoomed in don't move the camera");
+            gm.Rig.SetView(CameraView.Overview);   // Zoom out button
 
             gm.Rig.SetView(CameraView.Counter);
             gm.Test_OpenStall();
@@ -572,6 +575,9 @@ namespace Carinderia.Tests
             Assert.AreEqual(CameraView.Kitchen, gm.Rig.AreaOf(stove));
             Assert.AreEqual(CameraView.Counter, gm.Rig.AreaOf(tray));
             Assert.AreEqual(CameraView.Dining, gm.Rig.AreaOf(table));
+            var bodega = new Vector3((gm.Builder.StorageMinX + gm.Builder.StorageMaxX) / 2f, 0f, (gm.Builder.StorageMinZ + gm.Builder.StorageMaxZ) / 2f);
+            Assert.AreEqual(CameraView.Storage, gm.Rig.AreaOf(bodega));
+            Assert.AreEqual(CameraView.Counter, gm.Rig.AreaOf(new Vector3(-2.5f, 0f, -3.9f)), "customers in line are at the counter");
 
             gm.Rig.SetView(CameraView.Kitchen, true);
             Assert.IsTrue(gm.Rig.CanInteract(stove), "zoomed into the kitchen: can cook");
@@ -633,7 +639,7 @@ namespace Carinderia.Tests
             yield return WaitFor(() => gm.Builder.DeliveryBoxes.Count == 1, 10f, "delivery box to arrive");
             Time.timeScale = 1f;
             var box = gm.Builder.DeliveryBoxes[0];
-            Assert.AreEqual(CameraView.Kitchen, gm.Rig.AreaOf(box.transform.position), "box is in the kitchen");
+            Assert.AreEqual(CameraView.Storage, gm.Rig.AreaOf(box.transform.position), "box is in the bodega");
 
             box.GetComponent<Tappable>().Tap();
             Assert.AreEqual(1, gm.BatchesPossible(GameDatabase.GetRecipe("adobo")), "unpacked into the pantry");
@@ -675,6 +681,39 @@ namespace Carinderia.Tests
             gm.Builder.DeliveryBoxes[0].GetComponent<Tappable>().Tap();
             Assert.AreEqual(pork + 1, gm.GetPantry("baboy"), "fresh pork, not spoiled");
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T28_DeliveryRider_RidesIn_DropsBox_RidesAway()
+        {
+            gm.OpenOrderScreen();
+            gm.AddToCart(GameDatabase.GetIngredient("toyo"));
+            Assert.IsTrue(gm.PlaceOrder());
+            Assert.AreEqual(0, UnityEngine.Object.FindObjectsByType<DeliveryRun>(FindObjectsSortMode.None).Length, "rider not sent yet");
+
+            Time.timeScale = 10f;
+            yield return WaitFor(() => UnityEngine.Object.FindObjectsByType<DeliveryRun>(FindObjectsSortMode.None).Length == 1, 10f, "rider to set off");
+            var run = UnityEngine.Object.FindObjectsByType<DeliveryRun>(FindObjectsSortMode.None)[0];
+            Assert.AreEqual(0, gm.Builder.DeliveryBoxes.Count, "box only appears when the rider puts it down");
+            yield return WaitFor(() => run.Dropped, 10f, "rider to carry the box into the bodega");
+            Assert.AreEqual(1, gm.Builder.DeliveryBoxes.Count);
+            yield return WaitFor(() => run == null, 10f, "rider to ride away");
+            Time.timeScale = 1f;
+
+            // A rider still on the way at closing is sent home and the order goes to the pantry.
+            gm.OpenOrderScreen();
+            gm.AddToCart(GameDatabase.GetIngredient("suka"));
+            Assert.IsTrue(gm.PlaceOrder());
+            Time.timeScale = 10f;
+            yield return WaitFor(() => UnityEngine.Object.FindObjectsByType<DeliveryRun>(FindObjectsSortMode.None).Length == 1, 10f, "second rider to set off");
+            Time.timeScale = 1f;
+            int suka = gm.GetPantry("suka");
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Test_CloseDay();
+            yield return null;
+            Assert.AreEqual(0, UnityEngine.Object.FindObjectsByType<DeliveryRun>(FindObjectsSortMode.None).Length, "rider removed at closing");
+            Assert.AreEqual(suka + 1, gm.GetPantry("suka"));
         }
 
         // ---------------------------------------------------------------- 13. Full day (soak)
