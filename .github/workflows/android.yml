@@ -10,15 +10,11 @@
 
 name: Android build
 
+# Manual only for now: GameCI can't activate a Unity 6 Personal license in the
+# cloud yet (no serial / no headless entitlement). Run it from the Actions tab
+# once that is solved (or use Unity Build Automation instead).
 on:
   workflow_dispatch: {}
-  push:
-    branches: [main]
-    paths:
-      - "Assets/**"
-      - "Packages/**"
-      - "ProjectSettings/**"
-      - ".github/workflows/android.yml"
 
 concurrency:
   group: android-build

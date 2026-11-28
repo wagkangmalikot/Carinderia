@@ -3,6 +3,16 @@ using UnityEngine;
 
 namespace Carinderia
 {
+    /// <summary>A monobloc table. Eating leaves crumbs/sauce (stained) that must be wiped.</summary>
+    public class DiningTable
+    {
+        public Vector3 center;
+        public bool stained;
+        public GameObject stain;
+        public readonly List<Seat> seats = new List<Seat>();
+        public int DirtyPlates { get { int n = 0; foreach (var s in seats) if (s.dirty) n++; return n; } }
+    }
+
     /// <summary>A chair at a monobloc table where a dine-in customer can sit and eat.</summary>
     public class Seat
     {
@@ -12,9 +22,11 @@ namespace Carinderia
         public List<Vector3> approach;  // waypoints from the walking lane to the chair
         public Customer occupant;
         public GameObject plate;
-        public bool dirty;
+        public bool dirty;              // a used plate is still on the table
+        public DiningTable table;
 
-        public bool Free => occupant == null && !dirty;
+        // A seat can be offered when nobody is on it, its plate is gone and its table is wiped.
+        public bool Free => occupant == null && !dirty && (table == null || !table.stained);
 
         public Vector3 Forward
         {

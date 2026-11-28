@@ -13,6 +13,17 @@ namespace Carinderia
 
         public bool Spawning;
         public int ActiveCount { get { Cleanup(); return active.Count; } }
+        /// <summary>Customers at the counter waiting for food or change.</summary>
+        public int WaitingCount
+        {
+            get
+            {
+                Cleanup();
+                int n = 0;
+                foreach (var c in active) if (c.State == CustomerState.Waiting || c.State == CustomerState.Paying) n++;
+                return n;
+            }
+        }
 
         readonly List<Customer> active = new List<Customer>();
         Customer[] slots = new Customer[0];

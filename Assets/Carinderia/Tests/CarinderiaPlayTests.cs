@@ -285,13 +285,17 @@ namespace Carinderia.Tests
             var seat = gm.Builder.Seats.First(s => s.occupant == c);
             Assert.IsNotNull(seat.plate, "a plate is served at the seat");
 
+            gm.Builder.LitterChance = 0f;
             yield return WaitFor(() => seat.dirty, 15f, "customer to finish eating");
             Assert.IsFalse(seat.Free, "dirty seat can't be used");
+            Assert.IsTrue(seat.table.stained, "eating leaves the table stained");
             float rep = gm.Data.reputation;
             seat.plate.GetComponent<Tappable>().Tap();
-            Assert.IsTrue(seat.Free, "cleaning frees the seat");
-            Assert.IsNull(seat.plate);
-            Assert.AreEqual(rep + 0.02f, gm.Data.reputation, 0.001f);
+            Assert.IsNull(seat.plate, "tapping the plate clears it");
+            Assert.IsFalse(seat.Free, "table still needs wiping");
+            seat.table.stain.GetComponent<Tappable>().Tap();
+            Assert.IsTrue(seat.Free, "wiped table frees the seat");
+            Assert.AreEqual(rep + 0.03f, gm.Data.reputation, 0.001f, "+0.01 plate, +0.02 wipe");
         }
 
         [UnityTest]
@@ -437,18 +441,53 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
-        public IEnumerator T18_CleaningOnePlate_CleansWholeTable()
+        public IEnumerator T18_Cleanup_PlatesThenWipe_FreesWholeTable()
         {
             gm.Test_GoToStall();
-            var table = gm.Builder.Seats[0].tableCenter;
-            var sameTable = gm.Builder.Seats.Where(s => (s.tableCenter - table).sqrMagnitude < 0.01f).ToList();
-            Assert.AreEqual(3, sameTable.Count);
-            gm.Builder.MarkDirty(sameTable[0]);
-            gm.Builder.MarkDirty(sameTable[1]);
+            gm.Builder.LitterChance = 0f;
+            var table = gm.Builder.Seats[0].table;
+            Assert.AreEqual(3, table.seats.Count);
+            gm.Builder.MarkDirty(table.seats[0]);
+            gm.Builder.MarkDirty(table.seats[1]);
+            Assert.AreEqual(3, gm.Builder.DiningTasks, "2 plates + 1 table to wipe");
             float rep = gm.Data.reputation;
-            gm.CleanSeat(sameTable[0]);
-            Assert.IsTrue(sameTable[0].Free && sameTable[1].Free, "both plates at the table cleaned");
-            Assert.AreEqual(rep + 0.04f, gm.Data.reputation, 0.001f, "+0.02 rep per plate");
+
+            gm.WipeTable(table);
+            Assert.IsTrue(table.stained, "can't wipe while plates are on the table");
+
+            gm.CleanSeat(table.seats[0]);
+            Assert.IsTrue(table.seats[1].dirty, "plates are cleared one at a time");
+            gm.CleanSeat(table.seats[1]);
+            Assert.IsFalse(table.seats[2].Free, "untouched seat is blocked until the table is wiped");
+            gm.WipeTable(table);
+            Assert.IsTrue(table.seats.All(s => s.Free), "all 3 seats free after wiping");
+            Assert.AreEqual(0, gm.Builder.DiningTasks);
+            Assert.AreEqual(rep + 0.04f, gm.Data.reputation, 0.001f, "+0.01 per plate, +0.02 wipe");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T22_FloorSpills_SweepOrLoseRepAtClosing()
+        {
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Builder.LitterChance = 1f;
+            var seat = gm.Builder.Seats[0];
+            gm.Builder.MarkDirty(seat);
+            Assert.AreEqual(1, gm.Builder.LitterCount, "a spill appears on the floor");
+
+            float rep = gm.Data.reputation;
+            gm.Builder.LitterItems[0].GetComponent<Tappable>().Tap();
+            Assert.AreEqual(0, gm.Builder.LitterCount, "tapping sweeps it");
+            Assert.AreEqual(rep + 0.02f, gm.Data.reputation, 0.001f);
+
+            gm.Builder.SpawnLitter(new Vector3(1f, 0.12f, -1f));
+            gm.Builder.SpawnLitter(new Vector3(-1f, 0.12f, -1f));
+            rep = gm.Data.reputation;
+            gm.Test_CloseDay();
+            Assert.AreEqual(rep - 0.10f, gm.Data.reputation, 0.001f, "-0.05 rep per spill left at closing");
+            Assert.AreEqual(0, gm.Builder.LitterCount, "stall is reset for tomorrow");
             yield return null;
         }
 
@@ -484,6 +523,40 @@ namespace Carinderia.Tests
             Assert.AreEqual("wrong", Sfx.LastRequested, "not enough money plays the wrong sound");
             Sfx.Muted = wasMuted;
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T21_Zoom_KitchenAndCounter_ThenBackAtDayEnd()
+        {
+            gm.Test_GoToStall();
+            float overview = gm.Cam.orthographicSize;
+
+            gm.Rig.SetView(CameraView.Kitchen);
+            yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom into the kitchen");
+            Assert.Less(gm.Cam.orthographicSize, overview * 0.7f, "kitchen close-up is zoomed in");
+            Assert.Greater(gm.Cam.transform.position.z, -11f, "camera moved toward the kitchen");
+
+            gm.Rig.SetView(CameraView.Counter);
+            yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom to the counter");
+            Assert.Less(gm.Cam.orthographicSize, overview * 0.7f);
+
+            // Middle of the stall (between kitchen and counter) is the dining area.
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, -0.3f), gm.Builder.KitchenEdgeZ, gm.Builder.CounterEdgeZ);
+            Assert.AreEqual(CameraView.Dining, gm.Rig.View);
+            yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom to the dining tables");
+            Assert.Less(gm.Cam.orthographicSize, overview * 0.7f);
+
+            // Tapping an empty spot on the kitchen side zooms there; tapping it again zooms out.
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f), gm.Builder.KitchenEdgeZ, gm.Builder.CounterEdgeZ);
+            Assert.AreEqual(CameraView.Kitchen, gm.Rig.View);
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f), gm.Builder.KitchenEdgeZ, gm.Builder.CounterEdgeZ);
+            Assert.AreEqual(CameraView.Overview, gm.Rig.View);
+
+            gm.Rig.SetView(CameraView.Counter);
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Test_CloseDay();
+            Assert.AreEqual(CameraView.Overview, gm.Rig.View, "day end returns to the whole-stall view");
         }
 
         // ---------------------------------------------------------------- 13. Full day (soak)

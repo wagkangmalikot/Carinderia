@@ -36,11 +36,13 @@ namespace Carinderia
         public PaymentController Payment { get; private set; }
         public CookingMiniGame MiniGame { get; private set; }
         public StallBuilder Builder { get; private set; }
+        public CameraRig Rig { get; private set; }
 
         // ---------- day stats ----------
         public float ServiceTimeLeft { get; private set; }
         public readonly HashSet<string> MenuToday = new HashSet<string>();
         int dayEarnings, dayTips, served, lost, paymentsTotal, paymentsCorrect;
+        int messLeftToday;   // spills not swept by closing time
         bool leftoversHandled;
         string leftoverMessage = "";
         int loanPaidToday;
@@ -54,7 +56,7 @@ namespace Carinderia
         float toastUntil;
         Vector2 palengkeScroll;
 
-        GUIStyle sBox, sLabel, sLabelSmall, sButton, sBigButton, sTitle, sWorldLabel;
+        GUIStyle sBox, sLabel, sLabelSmall, sButton, sLabelSmallButton, sBigButton, sTitle, sWorldLabel;
 
         public static string SaveFileName = "carinderia_save.json"; // tests use a different file
         string SavePath => Path.Combine(Application.persistentDataPath, SaveFileName);
@@ -103,6 +105,7 @@ namespace Carinderia
             Payment = gameObject.AddComponent<PaymentController>();
             MiniGame = gameObject.AddComponent<CookingMiniGame>();
             Builder = gameObject.AddComponent<StallBuilder>();
+            Rig = gameObject.AddComponent<CameraRig>();
         }
 
         void Start()
@@ -110,6 +113,11 @@ namespace Carinderia
             LoadGame();
             Builder.Build(this);
             Builder.ApplyUpgrades(Data);
+            float aspect = Mathf.Max(1f, Cam.aspect);
+            Rig.Init(Cam, Builder.KitchenFocus, Builder.DiningFocus, Builder.CounterFocus,
+                     Mathf.Max(Builder.KitchenHalfWidth / aspect, 1.9f),
+                     Mathf.Max(Builder.DiningHalfWidth / aspect, 1.8f),
+                     Mathf.Max(Builder.CounterHalfWidth / aspect, 2.1f));
             Sfx.Init(gameObject);
             StartDay();
         }
@@ -152,10 +160,12 @@ namespace Carinderia
         {
             CurrentPhase = Phase.Palengke;
             ActiveModal = Modal.None;
+            Rig.SetView(CameraView.Overview, true);
             cart.Clear();
             MenuToday.Clear();
             SelectedItem = null;
             dayEarnings = dayTips = served = lost = paymentsTotal = paymentsCorrect = 0;
+            messLeftToday = 0;
             leftoversHandled = false;
             leftoverMessage = "";
             loanPaidToday = 0;
@@ -225,6 +235,10 @@ namespace Carinderia
                 if (b.gameObject.activeInHierarchy) b.ForceFinishToTray();
             Spawner.ClearAll();
             Sfx.Play("day_end");
+            Rig.SetView(CameraView.Overview);
+            // Spills left on the floor at closing hurt the stall's reputation.
+            messLeftToday = Builder.LitterCount;
+            if (messLeftToday > 0) ChangeReputation(-0.05f * messLeftToday);
             Builder.ResetSeats();
             ActiveModal = Modal.None;
             SelectedItem = null;
@@ -258,12 +272,48 @@ namespace Carinderia
             Vector2 gui = ScreenToGui(pos);
             if (gui.y < 64f || gui.y > VirtualHeight - 86f) return; // tap was on the HUD bars
 
+            if (ViewButtonsRect(VW).Contains(gui)) return; // tap was on the zoom buttons
+
             Ray ray = Cam.ScreenPointToRay(pos);
+            Vector3 point;
             if (Physics.Raycast(ray, out RaycastHit hit, 200f))
             {
                 var t = hit.collider.GetComponentInParent<Tappable>();
-                if (t != null) t.Tap();
+                if (t != null) { t.Tap(); return; }
+                point = hit.point;
             }
+            else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float dist)) point = ray.GetPoint(dist);
+            else return;
+
+            // Tapped an empty spot: zoom into that part of the stall (tap again to zoom back out).
+            Rig.ZoomToward(point, Builder.KitchenEdgeZ, Builder.CounterEdgeZ);
+        }
+
+        // ---- Zoom buttons (right edge, during prep and lunch) -----------------------------------
+        static Rect ViewButtonsRect(float w) => new Rect(w - 166f, 130f, 154f, 4 * 64f);
+
+        void DrawViewButtons(float w)
+        {
+            Rect area = ViewButtonsRect(w);
+            int waiting = Spawner.WaitingCount;
+            bool foodReady = Burners.Exists(b => b.gameObject.activeInHierarchy &&
+                                                 (b.State == BurnerState.Done || b.State == BurnerState.Burnt));
+            string kitchen = Lang.T("Kusina", "Kitchen") + (foodReady && Rig.View != CameraView.Kitchen ? "  (!)" : "");
+            string counter = Lang.T("Kahera", "Counter") + (waiting > 0 && Rig.View != CameraView.Counter ? "  (" + waiting + ")" : "");
+            int mess = Builder.DiningTasks;
+            string dining = Lang.T("Kainan", "Dining") + (mess > 0 && Rig.View != CameraView.Dining ? "  (" + mess + ")" : "");
+            ViewButton(new Rect(area.x, area.y, area.width, 56f), Lang.T("Buong tindahan", "Whole stall"), CameraView.Overview);
+            ViewButton(new Rect(area.x, area.y + 64f, area.width, 56f), kitchen, CameraView.Kitchen);
+            ViewButton(new Rect(area.x, area.y + 128f, area.width, 56f), dining, CameraView.Dining);
+            ViewButton(new Rect(area.x, area.y + 192f, area.width, 56f), counter, CameraView.Counter);
+        }
+
+        void ViewButton(Rect r, string label, CameraView v)
+        {
+            var old = GUI.backgroundColor;
+            if (Rig.View == v) GUI.backgroundColor = new Color(1f, 0.85f, 0.3f);
+            if (GUI.Button(r, label, sLabelSmallButton)) Rig.SetView(v);
+            GUI.backgroundColor = old;
         }
 
         public void Select(string itemId)
@@ -391,6 +441,11 @@ namespace Carinderia
                 if (seat != null)
                 {
                     c.GoSit(seat, Builder.PathToSeat(c.transform.position, seat));
+                    if (Builder.LitterCount >= 2)
+                    {
+                        ChangeReputation(-0.03f);
+                        message += Lang.T("  \"Ang kalat ng sahig!\"", "  \"The floor is so messy!\"");
+                    }
                     Toast(message + Lang.T("  (Dito kakain)", "  (Eating here)"));
                     return;
                 }
@@ -405,13 +460,36 @@ namespace Carinderia
             Toast(message);
         }
 
+        // ---- Dining cleanup: plates -> wipe table -> sweep floor ----------------------------------
         public void CleanSeat(Seat seat)
         {
             if (CurrentPhase != Phase.Service && CurrentPhase != Phase.Prep) return;
-            int plates = Builder.CleanTable(seat);
+            if (!seat.dirty) return;
+            Builder.CleanSeat(seat);
+            ChangeReputation(0.01f);
+            Sfx.Play("serve", 0.7f);
+            bool lastPlate = seat.table != null && seat.table.DirtyPlates == 0;
+            Toast(lastPlate ? Lang.T("Nailigpit ang pinggan. Punasan na ang mesa!", "Plates cleared. Now wipe the table!")
+                            : Lang.T("Nailigpit ang pinggan.", "Plate cleared."));
+        }
+
+        public void WipeTable(DiningTable table)
+        {
+            if (CurrentPhase != Phase.Service && CurrentPhase != Phase.Prep) return;
+            if (table.DirtyPlates > 0) { Sfx.Play("wrong"); Toast(Lang.T("Ligpitin muna ang mga pinggan.", "Clear the plates first.")); return; }
+            if (!Builder.WipeTable(table)) return;
+            ChangeReputation(0.02f);
             Sfx.Play("clean");
-            ChangeReputation(0.02f * plates);
-            Toast(Lang.T("Nilinis ang mesa!", "Table cleaned!") + (plates > 1 ? " (x" + plates + ")" : ""));
+            Toast(Lang.T("Malinis na ang mesa!", "Table is clean!"));
+        }
+
+        public void SweepLitter(GameObject item)
+        {
+            if (CurrentPhase != Phase.Service && CurrentPhase != Phase.Prep) return;
+            if (!Builder.SweepLitter(item)) return;
+            ChangeReputation(0.02f);
+            Sfx.Play("clean");
+            Toast(Lang.T("Nawalis ang kalat!", "Swept up the mess!"));
         }
 
         public void OnCustomerLost(Customer c)
@@ -599,6 +677,7 @@ namespace Carinderia
             sLabel = new GUIStyle(GUI.skin.label) { fontSize = 22, wordWrap = true };
             sLabelSmall = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
             sButton = new GUIStyle(GUI.skin.button) { fontSize = 22 };
+            sLabelSmallButton = new GUIStyle(GUI.skin.button) { fontSize = 18 };
             sBigButton = new GUIStyle(GUI.skin.button) { fontSize = 30, fontStyle = FontStyle.Bold };
             sTitle = new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, wordWrap = true };
             sWorldLabel = new GUIStyle(GUI.skin.box) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
@@ -626,6 +705,8 @@ namespace Carinderia
             }
 
             DrawTopBar(w);
+            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None)
+                DrawViewButtons(w);
 
             switch (CurrentPhase)
             {
@@ -860,7 +941,9 @@ namespace Carinderia
             if (loanPaidToday > 0 || Data.loan > 0)
                 stats += Lang.T("\nBayad sa suki: ", "\nSuki loan paid: ") + GameDatabase.Peso(loanPaidToday) +
                          Lang.T("  (natitira: ", "  (left: ") + GameDatabase.Peso(Data.loan) + ")";
-            GUI.Label(new Rect(x, y, lw, 190), stats, sLabel); y += 194;
+            if (messLeftToday > 0)
+                stats += Lang.T("\nKalat sa sahig na hindi nawalis: ", "\nSpills left on the floor: ") + messLeftToday + "  (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)";
+            GUI.Label(new Rect(x, y, lw, 220), stats, sLabel); y += 224;
 
             int leftovers = Trays.Values.Sum(t => t.Servings);
             if (leftovers > 0 && !leftoversHandled)

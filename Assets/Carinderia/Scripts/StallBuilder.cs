@@ -13,6 +13,34 @@ namespace Carinderia
         // Layout values the customer spawner reads (set by whichever build runs).
         public bool UsingModels { get; private set; }
         public float CustomerSlotZ { get; private set; } = -4.2f;
+
+        // Camera close-ups (used by CameraRig). Edge Z values decide which half of the stall a tap zooms.
+        public Vector3 KitchenFocus { get; private set; }
+        public Vector3 CounterFocus { get; private set; }
+        public float KitchenHalfWidth { get; private set; }
+        public float CounterHalfWidth { get; private set; }
+        public float KitchenEdgeZ { get; private set; }
+        public Vector3 DiningFocus { get; private set; }
+        public float DiningHalfWidth { get; private set; }
+
+        // Dining cleanup: tables to wipe and spills on the floor to sweep.
+        public readonly System.Collections.Generic.List<DiningTable> Tables = new System.Collections.Generic.List<DiningTable>();
+        readonly System.Collections.Generic.List<GameObject> litter = new System.Collections.Generic.List<GameObject>();
+        public float LitterChance = 0.4f;   // chance a finished meal also leaves a spill on the floor
+        public int LitterCount { get { litter.RemoveAll(l => l == null); return litter.Count; } }
+        public System.Collections.Generic.IReadOnlyList<GameObject> LitterItems { get { litter.RemoveAll(l => l == null); return litter; } }
+
+        /// <summary>Plates to remove + tables to wipe + spills to sweep (for the Dining button badge).</summary>
+        public int DiningTasks
+        {
+            get
+            {
+                int n = LitterCount;
+                foreach (var t in Tables) n += t.DirtyPlates + (t.stained ? 1 : 0);
+                return n;
+            }
+        }
+        public float CounterEdgeZ { get; private set; }
         public float StreetZ { get; private set; } = -7f;
         public float SlotSpacing { get; private set; } = 2.4f;
         public float CustomerY { get; private set; } = 0.9f; // capsule pivot is its center; models pivot at the feet
@@ -45,6 +73,8 @@ namespace Carinderia
             gm.Burners.Clear();
             thirdBurnerObjects.Clear();
             Seats.Clear();
+            Tables.Clear();
+            litter.Clear();
             trayOrder.Clear();
 
             bool models = ModelLibrary.Has("CarinderiaStall") && ModelLibrary.Has("Kaldero");
@@ -52,11 +82,17 @@ namespace Carinderia
             {
                 SetupCamera(gm, 5.15f, new Vector3(0f, 10f, -11.78f));
                 BuildWithModels(gm);
+                KitchenFocus = new Vector3(0.4f, 1.3f, 2.2f); KitchenHalfWidth = 3.6f; KitchenEdgeZ = 1.2f;
+                CounterFocus = new Vector3(0f, 1.1f, -3.3f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;
+                DiningFocus = new Vector3(0f, 0.6f, -0.35f);  DiningHalfWidth = 3.1f;
             }
             else
             {
                 SetupCamera(gm, 6.2f, new Vector3(0f, 10f, -13f));
                 BuildGrayBox(gm);
+                KitchenFocus = new Vector3(0.4f, 1.2f, 1.8f); KitchenHalfWidth = 5.6f; KitchenEdgeZ = 1.0f;
+                CounterFocus = new Vector3(0f, 1.0f, -3.2f);  CounterHalfWidth = 5.8f; CounterEdgeZ = -1.8f;
+                DiningFocus = new Vector3(0f, 0.5f, -0.2f);   DiningHalfWidth = 5.5f;
             }
             UsingModels = models;
         }
@@ -171,6 +207,7 @@ namespace Carinderia
             {
                 Vector3 table = new Vector3(tx, floor, -0.3f);
                 ModelLibrary.Spawn("MonoblocTable", root, table, 180f, Vector3.one);
+                Tables.Add(new DiningTable { center = table });
                 AddSeat(new Vector3(tx - 0.25f, floor, -0.95f), table);
                 AddSeat(new Vector3(tx + 0.6f, floor, -1.05f), table);
                 AddSeat(new Vector3(tx + 0.25f, floor, 0.35f), table);
@@ -192,6 +229,8 @@ namespace Carinderia
             ModelLibrary.Spawn("MonoblocChair", root, pos, yaw, Vector3.one);
 
             var seat = new Seat { position = pos, yaw = yaw, tableCenter = table, approach = new System.Collections.Generic.List<Vector3>() };
+            seat.table = Tables.Find(t => (t.center - table).sqrMagnitude < 0.01f);
+            if (seat.table != null) seat.table.seats.Add(seat);
             if (pos.z < table.z)
             {
                 // Front chair: straight up from the lane
@@ -225,7 +264,11 @@ namespace Carinderia
         public bool AnySeatOnlyDirty()
         {
             bool anyDirty = false;
-            foreach (var s in Seats) { if (s.Free) return false; if (s.dirty) anyDirty = true; }
+            foreach (var s in Seats)
+            {
+                if (s.Free) return false;
+                if (s.dirty || (s.occupant == null && s.table != null && s.table.stained)) anyDirty = true;
+            }
             return anyDirty;
         }
 
@@ -266,21 +309,91 @@ namespace Carinderia
         {
             seat.occupant = null;
             seat.dirty = true;
+            LeaveMess(seat);
             if (seat.plate == null) return;
             foreach (var r in seat.plate.GetComponentsInChildren<Renderer>()) r.material.color = new Color(0.62f, 0.56f, 0.46f);
             ModelLibrary.AddBoundsCollider(seat.plate, 2.6f); // generous tap target
             seat.plate.AddComponent<Tappable>().onTap = () => GameManager.Instance.CleanSeat(seat);
         }
 
+        /// <summary>Called when a customer stands up: crumbs on the table, maybe a spill on the floor.</summary>
+        public void LeaveMess(Seat seat)
+        {
+            var t = seat.table;
+            if (t != null && !t.stained)
+            {
+                t.stained = true;
+                t.stain = MakeStain(t);
+            }
+            if (Random.value < LitterChance)
+            {
+                // Under/beside the chair, toward the aisle so it is easy to tap.
+                Vector3 p = seat.position + (seat.position - seat.tableCenter).normalized * 0.35f;
+                SpawnLitter(new Vector3(p.x, floorY, p.z));
+            }
+        }
+
+        GameObject MakeStain(DiningTable t)
+        {
+            var go = new GameObject("Stain");
+            go.transform.SetParent(root, false);
+            go.transform.position = t.center + Vector3.up * 0.74f;
+            var a = Cylinder("Sauce", go.transform, new Vector3(-0.12f, 0f, 0.05f), new Vector3(0.32f, 0.004f, 0.24f), new Color(0.45f, 0.28f, 0.15f));
+            var b = Cylinder("Crumbs", go.transform, new Vector3(0.15f, 0f, -0.08f), new Vector3(0.18f, 0.004f, 0.15f), new Color(0.85f, 0.8f, 0.6f));
+            Destroy(a.GetComponent<Collider>());
+            Destroy(b.GetComponent<Collider>());
+            var col = go.AddComponent<BoxCollider>();
+            col.size = new Vector3(1.3f, 0.5f, 1.1f);   // generous tap target over the whole tabletop
+            go.AddComponent<Tappable>().onTap = () => GameManager.Instance.WipeTable(t);
+            return go;
+        }
+
+        public GameObject SpawnLitter(Vector3 floorPoint)
+        {
+            var go = new GameObject("Spill");
+            go.transform.SetParent(root, false);
+            go.transform.position = floorPoint + Vector3.up * 0.01f;
+            var puddle = Cylinder("Puddle", go.transform, Vector3.zero, new Vector3(0.42f, 0.004f, 0.32f), new Color(0.5f, 0.32f, 0.16f));
+            var napkin = Cylinder("Napkin", go.transform, new Vector3(0.16f, 0.03f, 0.1f), new Vector3(0.14f, 0.03f, 0.12f), Color.white);
+            Destroy(puddle.GetComponent<Collider>());
+            Destroy(napkin.GetComponent<Collider>());
+            var col = go.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.9f, 0.5f, 0.9f);
+            go.AddComponent<Tappable>().onTap = () => GameManager.Instance.SweepLitter(go);
+            litter.Add(go);
+            return go;
+        }
+
+        /// <summary>Takes away one used plate.</summary>
         public void CleanSeat(Seat seat)
         {
             seat.dirty = false;
             ClearPlate(seat);
         }
 
+        /// <summary>Wipes the table. Returns false if plates are still on it.</summary>
+        public bool WipeTable(DiningTable t)
+        {
+            if (t == null || !t.stained || t.DirtyPlates > 0) return false;
+            t.stained = false;
+            if (t.stain != null) Destroy(t.stain);
+            t.stain = null;
+            return true;
+        }
+
+        public bool SweepLitter(GameObject item)
+        {
+            if (item == null || !litter.Remove(item)) return false;
+            Destroy(item);
+            return true;
+        }
+
         public void ResetSeats()
         {
             foreach (var s in Seats) { s.occupant = null; s.dirty = false; ClearPlate(s); }
+            foreach (var t in Tables) { t.stained = false; if (t.stain != null) Destroy(t.stain); t.stain = null; }
+            foreach (var l in litter) if (l != null) Destroy(l);
+            litter.Clear();
         }
 
         static void ClearPlate(Seat seat)
@@ -289,33 +402,21 @@ namespace Carinderia
             seat.plate = null;
         }
 
-        /// <summary>Cleans every dirty plate at the same table as this seat. Returns how many.</summary>
-        public int CleanTable(Seat seat)
-        {
-            int n = 0;
-            foreach (var s in Seats)
-                if (s.dirty && (s.tableCenter - seat.tableCenter).sqrMagnitude < 0.01f) { CleanSeat(s); n++; }
-            return n;
-        }
-
-        /// <summary>One "Clean" label per table (not per plate), so labels never overlap.</summary>
+        /// <summary>One label per table (plates first, then wipe) plus one per spill, so labels never overlap.</summary>
         public void DrawSeatLabels()
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
-            var drawn = new System.Collections.Generic.List<Vector3>();
-            foreach (var s in Seats)
+            foreach (var t in Tables)
             {
-                if (!s.dirty || s.plate == null) continue;
-                bool done = false;
-                foreach (var t in drawn) if ((t - s.tableCenter).sqrMagnitude < 0.01f) { done = true; break; }
-                if (done) continue;
-                drawn.Add(s.tableCenter);
-                int count = 0;
-                foreach (var o in Seats) if (o.dirty && (o.tableCenter - s.tableCenter).sqrMagnitude < 0.01f) count++;
-                string text = Lang.T("Linisin", "Clean") + (count > 1 ? " x" + count : "") + "\n(tap)";
-                gm.WorldLabel(s.tableCenter + Vector3.up * 1.3f, text, 100f, true);
+                int plates = t.DirtyPlates;
+                string text = null;
+                if (plates > 0) text = Lang.T("Ligpitin ang pinggan", "Clear plates") + (plates > 1 ? " x" + plates : "") + "\n(tap)";
+                else if (t.stained) text = Lang.T("Punasan ang mesa", "Wipe table") + "\n(tap)";
+                if (text != null) gm.WorldLabel(t.center + Vector3.up * 1.3f, text, 130f, true);
             }
+            foreach (var l in LitterItems)
+                gm.WorldLabel(l.transform.position + Vector3.up * 0.55f, Lang.T("Walisin", "Sweep"), 80f, true);
         }
 
         Burner MakeModelBurner(string name, Vector3 pos, float labelHeight)
