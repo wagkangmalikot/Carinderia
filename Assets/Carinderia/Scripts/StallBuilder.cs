@@ -870,13 +870,21 @@ namespace Carinderia
         /// <summary>Small wooden cashier table with a till, where customers order and pay.</summary>
         void BuildCashier(Vector3 p)
         {
-            var desk = Box("Cashier table", p + new Vector3(0f, 0.42f, 0f), new Vector3(0.9f, 0.84f, 0.55f), Wood);
+            const float top = 0.84f;
+            var desk = Box("Cashier table", p + new Vector3(0f, top / 2f, 0f), new Vector3(1.1f, top, 0.7f), Wood);
             Destroy(desk.GetComponent<Collider>());
-            var till = Box("Cash register", p + new Vector3(0f, 0.95f, 0.08f), new Vector3(0.38f, 0.22f, 0.3f), new Color(0.36f, 0.38f, 0.44f));
+            var till = Box("Cash register", p + new Vector3(0.42f, top + 0.11f, 0.12f), new Vector3(0.22f, 0.22f, 0.28f), new Color(0.36f, 0.38f, 0.44f));
             Destroy(till.GetComponent<Collider>());
-            var screen = Box("Register screen", p + new Vector3(0f, 1.12f, 0.16f), new Vector3(0.26f, 0.14f, 0.03f), new Color(0.45f, 0.8f, 0.6f));
+            var screen = Box("Register screen", p + new Vector3(0.42f, top + 0.28f, 0.05f), new Vector3(0.2f, 0.12f, 0.03f), new Color(0.45f, 0.8f, 0.6f));
             Destroy(screen.GetComponent<Collider>());
+            // Open cash drawer in the middle of the table; change tray at the customer's edge.
+            Drawer = new GameObject("Cash drawer").AddComponent<CashDrawer>();
+            Drawer.transform.SetParent(root, false);
+            Drawer.Build(p + new Vector3(-0.1f, top, 0.07f), p + new Vector3(-0.1f, top + 0.008f, -0.27f));
         }
+
+        /// <summary>The cashier's cash drawer (model layout only; null in the simple layout).</summary>
+        public CashDrawer Drawer { get; private set; }
 
         GameObject Box(string name, Vector3 pos, Vector3 scale, Color c, Transform parent = null)
         {

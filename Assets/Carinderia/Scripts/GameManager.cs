@@ -123,11 +123,13 @@ namespace Carinderia
                      Mathf.Max(Builder.CounterHalfWidth / aspect, 2.1f),
                      Builder.StorageFocus,
                      Mathf.Max(Builder.StorageHalfWidth / aspect, 2.4f));
+            if (Builder.Drawer != null) Rig.SetCashierShot(Builder.Drawer.Focus, 0.95f);
             Rig.KitchenEdgeZ = Builder.KitchenEdgeZ;
             Rig.CounterEdgeZ = Builder.CounterEdgeZ;
             Rig.StorageMinX = Builder.StorageMinX; Rig.StorageMaxX = Builder.StorageMaxX;
             Rig.StorageMinZ = Builder.StorageMinZ; Rig.StorageMaxZ = Builder.StorageMaxZ;
             Sfx.Init(gameObject);
+            Music.Init(gameObject);
             StartDay();
         }
 
@@ -294,8 +296,19 @@ namespace Carinderia
         // =====================================================================
         // World input
         // =====================================================================
+        /// <summary>While paying, taps on the 3D cash drawer add that coin/bill to the change.</summary>
+        void HandleDrawerTap()
+        {
+            if (!TapInput.GetTapDown(out Vector2 pos)) return;
+            if (Payment.IsOnPanel(ScreenToGui(pos))) return;
+            if (!Physics.Raycast(Cam.ScreenPointToRay(pos), out RaycastHit hit, 200f)) return;
+            var item = hit.collider.GetComponent<CashItem>();
+            if (item != null) Payment.TakeFromDrawer(item.value);
+        }
+
         void HandleWorldTap()
         {
+            if (ActiveModal == Modal.Payment) { HandleDrawerTap(); return; }
             if (ActiveModal != Modal.None) return;
             if (!TapInput.GetTapDown(out Vector2 pos)) return;
 
@@ -335,7 +348,7 @@ namespace Carinderia
         Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
         Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
         Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
-        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 200f);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 282f);
         float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
         bool settingsOpen;
 
@@ -817,7 +830,14 @@ namespace Carinderia
                 Sfx.Muted = !Sfx.Muted;
                 Sfx.Play("tap");
             }
-            if (GUI.Button(new Rect(x, r.y + 104f, bw, 70f), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
+            if (GUI.Button(new Rect(x, r.y + 104f, bw, 70f),
+                           Music.Off ? Lang.T("Musika: OFF", "Music: OFF") : Lang.T("Musika: ON", "Music: ON"),
+                           UiKit.Button(Music.Off ? UiKit.Gray : UiKit.Purple, 24)))
+            {
+                Music.Off = !Music.Off;
+                Sfx.Play("tap");
+            }
+            if (GUI.Button(new Rect(x, r.y + 186f, bw, 70f), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
                 Lang.English = !Lang.English;
         }
 

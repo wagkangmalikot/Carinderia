@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum CameraView { Overview, Kitchen, Dining, Counter, Storage }
+    public enum CameraView { Overview, Kitchen, Dining, Counter, Storage, Cashier }
 
     /// <summary>
     /// Smoothly moves the orthographic camera between the whole-stall view and three close-ups:
@@ -28,12 +28,22 @@ namespace Carinderia
         }
 
         /// <summary>You can only cook, serve or clean in the area you are zoomed into.</summary>
-        public bool CanInteract(Vector3 p) => View != CameraView.Overview && AreaOf(p) == View;
+        public bool CanInteract(Vector3 p) => View != CameraView.Overview && AreaOf(p) == (View == CameraView.Cashier ? CameraView.Counter : View);
 
         struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; }
 
         Camera cam;
-        Shot overview, kitchen, dining, counter, storage, target;
+        Shot overview, kitchen, dining, counter, storage, cashier, target;
+        bool hasCashier;
+
+        /// <summary>Close-up looking down at the cash drawer (with the customer just behind it), used while paying.</summary>
+        public void SetCashierShot(Vector3 focus, float size)
+        {
+            cashier = Aim(focus, 52f, size, 180f, Distance - 1.2f);
+            hasCashier = true;
+        }
+
+        public bool HasCashierShot => hasCashier;
         const float Distance = 20f;   // how far back the camera sits along its view direction
         const float Smooth = 7f;      // higher = snappier
 
@@ -63,7 +73,7 @@ namespace Carinderia
         }
 
         /// <summary>True when looking out from behind the counter (customers face the camera).</summary>
-        public bool FacingCustomers => View == CameraView.Counter;
+        public bool FacingCustomers => View == CameraView.Counter || View == CameraView.Cashier;
 
         public void SetView(CameraView v, bool instant = false)
         {
@@ -71,7 +81,7 @@ namespace Carinderia
             if (v != View) Sfx.Play("tap", 0.5f);
             View = v;
             target = v == CameraView.Kitchen ? kitchen : v == CameraView.Dining ? dining : v == CameraView.Counter ? counter
-                   : v == CameraView.Storage ? storage : overview;
+                   : v == CameraView.Storage ? storage : v == CameraView.Cashier ? (hasCashier ? cashier : counter) : overview;
             if (instant) Apply(1f);
         }
 

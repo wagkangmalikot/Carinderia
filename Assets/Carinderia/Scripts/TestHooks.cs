@@ -53,6 +53,7 @@ namespace Carinderia
         public string Test_Feedback => feedback;
         public void Test_SetPaid(int amount) => paid = amount;
         public void Test_Give(params int[] coins) { given.Clear(); given.AddRange(coins); Give(); }
+        public void Test_GiveCurrent() => Give();
     }
 
     public partial class CustomerSpawner

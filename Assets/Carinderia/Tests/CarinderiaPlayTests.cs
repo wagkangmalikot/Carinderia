@@ -851,6 +851,48 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T35_Music_LoopsAndCanBeTurnedOff()
+        {
+            Assert.IsTrue(Music.HasClip, "background music clip loads");
+            bool was = Music.Off;
+            Music.Off = false;
+            yield return null;
+            Assert.IsTrue(Music.Playing, "music plays");
+            Music.Off = true;
+            Assert.IsFalse(Music.Playing, "music stops when turned off");
+            Music.Off = was;
+        }
+
+        [UnityTest]
+        public IEnumerator T36_CashDrawer_TapCoinsAndBillsForChange()
+        {
+            var drawer = gm.Builder.Drawer;
+            Assert.IsNotNull(drawer, "cashier has a cash drawer");
+            Assert.AreEqual(8, drawer.Slots.Count, "coins 1/5/10/20 and bills 50/100/200/500");
+
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(Modal.Payment, gm.ActiveModal);
+            Assert.AreEqual(CameraView.Cashier, gm.Rig.View, "paying zooms in on the cash drawer");
+
+            gm.Payment.Test_SetPaid(100);                       // P50 adobo -> P50 change
+            gm.Payment.TakeFromDrawer(20);
+            gm.Payment.TakeFromDrawer(20);
+            gm.Payment.TakeFromDrawer(10);
+            Assert.AreEqual(3, drawer.ShownCount, "the change shows on the tray in front of the customer");
+            gm.Payment.Test_GiveCurrent();
+            Assert.AreEqual(Modal.None, gm.ActiveModal, "correct change closes the payment");
+            Assert.AreEqual(0, drawer.ShownCount, "tray is cleared");
+            Assert.AreEqual(CameraView.Counter, gm.Rig.View, "back to the counter view");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator T33_UI_IconsAndFontsLoad()
         {
             foreach (var n in new[] { "back", "basket", "box", "broom", "check", "clock", "close", "coin", "minus", "mute",
