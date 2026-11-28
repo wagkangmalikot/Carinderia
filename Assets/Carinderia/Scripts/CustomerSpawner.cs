@@ -12,7 +12,8 @@ namespace Carinderia
     public partial class CustomerSpawner : MonoBehaviour
     {
         public const float BasePatience = 50f;
-        public const int MaxQueue = 5;
+        public const int MaxQueue = 6;
+        public int SlotCount => slots.Length;
         const float QueueGap = 0.75f;
         static readonly string[] CustomerModels =
             { "Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger" };

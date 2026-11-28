@@ -246,7 +246,7 @@ namespace Carinderia
         {
             CurrentPhase = Phase.Service;
             ServiceTimeLeft = ServiceSeconds;
-            Spawner.Begin(Data.counterSlots);
+            Spawner.Begin(Data.ServingSpots);
             Toast(Lang.T("Bukas na! Lumapit sa kahera, tap ang ulam o kanin, tapos tap ang customer.", "We're open! Zoom to the counter, tap a dish or the rice, then tap a customer."));
         }
 
@@ -1044,7 +1044,7 @@ namespace Carinderia
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
             float x = 0f, y = 0f;
             y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
-            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na pwesto sa counter (+1 customer)", "Extra counter spot (+1 customer)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
+            y = UpgradeRow(x, y, lw, Lang.T("Ikalawang pwesto sa counter (2 customer sabay)", "2nd serving spot (serve 2 at once)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
             y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
             foreach (var rec in GameDatabase.Recipes)

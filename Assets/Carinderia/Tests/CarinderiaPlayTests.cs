@@ -722,7 +722,8 @@ namespace Carinderia.Tests
             gm.Test_GoToStall();
             gm.Test_OpenStall();
             gm.Spawner.Spawning = false;
-            int slots = gm.Data.counterSlots;
+            int slots = gm.Spawner.SlotCount;
+            Assert.AreEqual(1, slots, "one customer served at a time by default");
             var atCounter = new List<Customer>();
             for (int i = 0; i < slots; i++) atCounter.Add(gm.Spawner.Test_Spawn(Order(("adobo", 1))));
             var first = gm.Spawner.Test_Spawn(Order(("adobo", 1)));

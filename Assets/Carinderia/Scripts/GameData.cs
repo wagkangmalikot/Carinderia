@@ -146,7 +146,9 @@ namespace Carinderia
         public int money = 1000;
         public float reputation = 3f;
         public int burners = 2;
-        public int counterSlots = 3;
+        public int counterSlots = 3;   // 4 = "2nd serving spot" upgrade owned (kept for old saves)
+        /// <summary>Customers served at the counter at once: 1, or 2 with the upgrade. Everyone else lines up.</summary>
+        public int ServingSpots => counterSlots >= 4 ? 2 : 1;
         public bool hasFan;
         public bool hasSignage;
         public bool calculatorHelper; // old setting, no longer used (change is always shown)
