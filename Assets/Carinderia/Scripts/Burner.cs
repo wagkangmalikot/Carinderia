@@ -1,0 +1,136 @@
+using UnityEngine;
+
+namespace Carinderia
+{
+    public enum BurnerState { Empty, Cooking, Done, Burnt }
+
+    /// <summary>One kalan with a kaldero. Tap: empty -> pick recipe, done -> move to tray, burnt -> clear.</summary>
+    public class Burner : MonoBehaviour
+    {
+        public const float DoneWindow = 15f; // seconds before a finished dish burns
+
+        public float labelHeight = 1.6f;
+        public float labelWidth = 150f;
+        public BurnerState State { get; private set; }
+        public RecipeDef Recipe { get; private set; }
+        public int Stars { get; private set; }
+
+        float timer;
+        Renderer potContents;
+        static readonly Color EmptyColor = new Color(0.25f, 0.25f, 0.25f);
+        static readonly Color BurntColor = new Color(0.08f, 0.08f, 0.08f);
+
+        public void Init(Renderer contents)
+        {
+            potContents = contents;
+            var tap = gameObject.AddComponent<Tappable>();
+            tap.onTap = OnTapped;
+            Clear();
+        }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || (gm.CurrentPhase != Phase.Prep && gm.CurrentPhase != Phase.Service)) return;
+
+            if (State == BurnerState.Cooking)
+            {
+                timer -= Time.deltaTime;
+                if (timer <= 0f) { State = BurnerState.Done; timer = DoneWindow; }
+            }
+            else if (State == BurnerState.Done)
+            {
+                timer -= Time.deltaTime;
+                if (timer <= 0f)
+                {
+                    State = BurnerState.Burnt;
+                    gm.Toast(Lang.T("Nasunog ang " + Recipe.name + "!", "The " + Recipe.name + " burned!"));
+                }
+            }
+            UpdateVisual();
+        }
+
+        void OnTapped()
+        {
+            var gm = GameManager.Instance;
+            switch (State)
+            {
+                case BurnerState.Empty:
+                    gm.OpenRecipePicker(this);
+                    break;
+                case BurnerState.Cooking:
+                    gm.Toast(Recipe.name + Lang.T(" niluluto pa... ", " still cooking... ") + Mathf.CeilToInt(timer) + "s");
+                    break;
+                case BurnerState.Done:
+                    gm.Trays[Recipe.id].Add(Recipe.servingsPerBatch, Stars);
+                    gm.Toast(Recipe.name + Lang.T(" nasa tray na! (+", " is on the tray! (+") + Recipe.servingsPerBatch + ")");
+                    Clear();
+                    break;
+                case BurnerState.Burnt:
+                    gm.Toast(Lang.T("Tinapon ang sunog na " + Recipe.name, "Threw out the burnt " + Recipe.name));
+                    Clear();
+                    break;
+            }
+        }
+
+        public void StartCooking(RecipeDef r, int stars)
+        {
+            Recipe = r;
+            Stars = stars;
+            timer = r.cookSeconds;
+            State = BurnerState.Cooking;
+        }
+
+        /// <summary>At closing, anything still cooking or done goes to the tray.</summary>
+        public void ForceFinishToTray()
+        {
+            if ((State == BurnerState.Cooking || State == BurnerState.Done) && Recipe != null)
+                GameManager.Instance.Trays[Recipe.id].Add(Recipe.servingsPerBatch, Stars);
+            Clear();
+        }
+
+        void Clear()
+        {
+            State = BurnerState.Empty;
+            Recipe = null;
+            Stars = 0;
+            timer = 0f;
+            UpdateVisual();
+        }
+
+        void UpdateVisual()
+        {
+            if (potContents == null) return;
+            potContents.enabled = State != BurnerState.Empty;
+            switch (State)
+            {
+                case BurnerState.Empty: potContents.material.color = EmptyColor; break;
+                case BurnerState.Cooking:
+                    // Gentle pulse while cooking
+                    float k = 0.75f + 0.25f * Mathf.Sin(Time.time * 6f);
+                    potContents.material.color = Recipe.color * k;
+                    break;
+                case BurnerState.Done:
+                    // Flash faster as it gets close to burning
+                    float speed = Mathf.Lerp(18f, 4f, timer / DoneWindow);
+                    potContents.material.color = Mathf.Sin(Time.time * speed) > 0f ? Recipe.color : Color.white;
+                    break;
+                case BurnerState.Burnt: potContents.material.color = BurntColor; break;
+            }
+        }
+
+        public void DrawLabel()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || (State != BurnerState.Empty && Recipe == null)) return;
+            string text = State switch
+            {
+                BurnerState.Empty => Lang.T("Kalan\n(tap para magluto)", "Stove\n(tap to cook)"),
+                BurnerState.Cooking => Recipe.name + "\n" + Mathf.CeilToInt(timer) + "s",
+                BurnerState.Done => Recipe.name + Lang.T(" LUTO NA!\nTap! ", " DONE!\nTap! ") + Mathf.CeilToInt(timer) + "s",
+                _ => Lang.T("SUNOG!\n(tap para itapon)", "BURNT!\n(tap to clear)"),
+            };
+            gm.WorldLabel(transform.position + Vector3.up * labelHeight, text, labelWidth, State == BurnerState.Done);
+        }
+    }
+}

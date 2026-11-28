@@ -1,0 +1,849 @@
+"""
+Kain Na! - low-poly carinderia props for Unity.
+
+Builds every prop from code, all sharing ONE palette texture (palette.png),
+then exports each prop as FBX (Unity-ready axes and scale) plus one .blend with everything.
+
+Run in Blender: Scripting tab -> Open this file -> Run Script.
+Or headless:  python build_assets.py   (with the bpy module installed)
+
+Env vars (optional):
+  CARINDERIA_OUT  output folder (default: ~/carinderia_assets)
+  RENDER=1        also render preview images (Cycles, slow-ish)
+
+Conventions: 1 Blender unit = 1 meter. Origin = bottom center (where the prop touches the floor).
+Front of each prop faces -Y in Blender (= faces the camera in Unity after export).
+"""
+import math
+import os
+import random
+
+import bpy  # must come before bmesh when running as a module
+import bmesh
+from mathutils import Euler, Matrix, Vector
+
+OUT = os.environ.get("CARINDERIA_OUT") or os.path.join(os.path.expanduser("~"), "carinderia_assets")
+DO_RENDER = os.environ.get("RENDER") == "1"
+
+# --------------------------------------------------------------------------------------
+# Palette: 8 x 4 swatches. Every face gets its UVs collapsed onto one swatch.
+# --------------------------------------------------------------------------------------
+PALETTE = [
+    ("steel",        (0.78, 0.80, 0.83)),  # 0
+    ("steel_dark",   (0.36, 0.37, 0.40)),  # 1
+    ("black",        (0.08, 0.08, 0.09)),  # 2
+    ("white",        (0.96, 0.96, 0.95)),  # 3
+    ("monobloc",     (0.93, 0.93, 0.90)),  # 4
+    ("red",          (0.80, 0.15, 0.12)),  # 5
+    ("blue",         (0.18, 0.42, 0.80)),  # 6
+    ("green",        (0.30, 0.62, 0.28)),  # 7
+    ("wood",         (0.58, 0.40, 0.23)),  # 8
+    ("wood_dark",    (0.36, 0.23, 0.13)),  # 9
+    ("concrete",     (0.64, 0.64, 0.62)),  # 10
+    ("wall_cream",   (0.93, 0.87, 0.72)),  # 11
+    ("galvanized",   (0.62, 0.65, 0.68)),  # 12
+    ("tarp_yellow",  (0.97, 0.80, 0.18)),  # 13
+    ("adobo",        (0.33, 0.19, 0.09)),  # 14
+    ("sinigang",     (0.84, 0.66, 0.38)),  # 15
+    ("menudo",       (0.74, 0.22, 0.11)),  # 16
+    ("pinakbet",     (0.47, 0.36, 0.17)),  # 17
+    ("kalabasa",     (0.96, 0.58, 0.16)),  # 18
+    ("potato",       (0.92, 0.82, 0.52)),  # 19
+    ("carrot",       (0.96, 0.46, 0.10)),  # 20
+    ("rice",         (0.98, 0.97, 0.93)),  # 21
+    ("leaf",         (0.16, 0.42, 0.13)),  # 22
+    ("pork_cooked",  (0.55, 0.33, 0.18)),  # 23
+    ("pork_light",   (0.86, 0.70, 0.58)),  # 24
+    ("lpg_orange",   (0.92, 0.42, 0.10)),  # 25
+    ("eggplant",     (0.38, 0.18, 0.42)),  # 26
+    ("glass",        (0.72, 0.86, 0.92)),  # 27
+    ("paint_green",  (0.18, 0.48, 0.34)),  # 28
+    ("sign_red",     (0.72, 0.10, 0.10)),  # 29
+    ("tomato",       (0.88, 0.20, 0.14)),  # 30
+    ("rust",         (0.55, 0.30, 0.16)),  # 31
+    ("skin_light",   (0.96, 0.80, 0.66)),  # 32
+    ("skin_mid",     (0.82, 0.62, 0.45)),  # 33
+    ("skin_tan",     (0.63, 0.44, 0.30)),  # 34
+    ("hair_black",   (0.10, 0.08, 0.07)),  # 35
+    ("hair_brown",   (0.30, 0.18, 0.10)),  # 36
+    ("denim",        (0.22, 0.32, 0.52)),  # 37
+    ("vest_orange",  (1.00, 0.50, 0.08)),  # 38
+    ("hardhat",      (0.98, 0.82, 0.10)),  # 39
+    ("navy",         (0.12, 0.16, 0.32)),  # 40
+    ("khaki",        (0.70, 0.62, 0.45)),  # 41
+    ("pink",         (0.92, 0.50, 0.62)),  # 42
+    ("teal",         (0.20, 0.62, 0.62)),  # 43
+    ("gray_shirt",   (0.55, 0.55, 0.58)),  # 44
+    ("shoe",         (0.18, 0.14, 0.12)),  # 45
+    ("phone",        (0.05, 0.05, 0.06)),  # 46
+    ("lavender",     (0.62, 0.52, 0.82)),  # 47
+]
+C = {name: i for i, (name, _) in enumerate(PALETTE)}
+PAL_COLS, PAL_ROWS, SW = 8, 6, 32
+
+
+def swatch_uv(ci):
+    col, row = ci % PAL_COLS, ci // PAL_COLS
+    return ((col + 0.5) / PAL_COLS, 1.0 - (row + 0.5) / PAL_ROWS)
+
+
+def make_palette_image(path):
+    w, h = PAL_COLS * SW, PAL_ROWS * SW
+    img = bpy.data.images.new("palette", w, h, alpha=False)
+    px = [0.0] * (w * h * 4)
+    for ci, (_, rgb) in enumerate(PALETTE):
+        col, row = ci % PAL_COLS, ci // PAL_COLS
+        # Blender image rows start at the bottom; swatch_uv flips rows to match.
+        y0 = h - (row + 1) * SW
+        for y in range(y0, y0 + SW):
+            for x in range(col * SW, (col + 1) * SW):
+                i = (y * w + x) * 4
+                px[i:i + 4] = [rgb[0], rgb[1], rgb[2], 1.0]
+    img.pixels = px
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    return img
+
+
+GLASS_MAT = None
+
+
+def make_glass_material():
+    mat = bpy.data.materials.new("Glass")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (0.72, 0.86, 0.92, 1)
+    bsdf.inputs["Alpha"].default_value = 0.22
+    bsdf.inputs["Roughness"].default_value = 0.05
+    try:
+        mat.surface_render_method = "BLENDED"
+    except Exception:
+        pass
+    return mat
+
+
+def make_material(img):
+    mat = bpy.data.materials.new("CarinderiaPalette")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.interpolation = "Closest"
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.65
+    return mat
+
+
+# --------------------------------------------------------------------------------------
+# Mesh builder: adds primitive parts to one bmesh, each part tagged with a palette color.
+# --------------------------------------------------------------------------------------
+class Part:
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.col = self.bm.faces.layers.int.new("pal")
+
+    @staticmethod
+    def _mat(loc, rot, scale):
+        return Matrix.Translation(Vector(loc)) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1.0))
+
+    def _finish(self, verts, ci, loc, rot, scale):
+        bmesh.ops.transform(self.bm, matrix=self._mat(loc, rot, scale), verts=verts)
+        for f in {f for v in verts for f in v.link_faces}:
+            f[self.col] = ci
+        return verts
+
+    def box(self, size, loc, ci, rot=(0, 0, 0)):
+        verts = bmesh.ops.create_cube(self.bm, size=1.0)["verts"]
+        return self._finish(verts, ci, loc, rot, size)
+
+    def cyl(self, r, h, loc, ci, seg=12, r_top=None, rot=(0, 0, 0), caps=True):
+        verts = bmesh.ops.create_cone(self.bm, cap_ends=caps, cap_tris=False, segments=seg,
+                                      radius1=r, radius2=r if r_top is None else r_top, depth=h)["verts"]
+        return self._finish(verts, ci, loc, rot, (1, 1, 1))
+
+    def sphere(self, r, loc, ci, scale=(1, 1, 1), seg=10, rings=6, half=False):
+        verts = bmesh.ops.create_uvsphere(self.bm, u_segments=seg, v_segments=rings, radius=r)["verts"]
+        if half:
+            below = [v for v in verts if v.co.z < -1e-4]
+            bmesh.ops.delete(self.bm, geom=below, context="VERTS")
+            verts = [v for v in verts if v.is_valid]
+            # close the bottom
+            edges = [e for e in self.bm.edges if e.is_boundary and all(v in verts for v in e.verts)]
+            if edges:
+                bmesh.ops.holes_fill(self.bm, edges=edges, sides=0)
+        return self._finish(verts, ci, loc, (0, 0, 0), scale)
+
+    def hollow(self, verts, wall, inner_depth):
+        """Turn a closed box/cylinder into an open container: inset the top, push it down."""
+        top = max({f for v in verts for f in v.link_faces}, key=lambda f: f.calc_center_median().z)
+        bmesh.ops.inset_region(self.bm, faces=[top], thickness=wall, depth=0.0)
+        ret = bmesh.ops.extrude_face_region(self.bm, geom=[top])
+        new_verts = [g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)]
+        bmesh.ops.translate(self.bm, vec=(0, 0, -inner_depth), verts=new_verts)
+        if top.is_valid:
+            bmesh.ops.delete(self.bm, geom=[top], context="FACES_ONLY")
+        return verts + new_verts
+
+    def to_object(self, name, mat, parent=None, coll=None):
+        bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
+        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        uv = self.bm.loops.layers.uv.new("UVMap")
+        for f in self.bm.faces:
+            u = swatch_uv(f[self.col])
+            for loop in f.loops:
+                loop[uv].uv = u
+        me = bpy.data.meshes.new(name)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        me.materials.append(mat)
+        ob = bpy.data.objects.new(name, me)
+        (coll or bpy.context.scene.collection).objects.link(ob)
+        if parent:
+            ob.parent = parent
+        return ob
+
+
+def text_object(text, size, loc, rot, ci, mat, parent, coll, extrude=0.01):
+    curve = bpy.data.curves.new(text, type="FONT")
+    curve.body = text
+    curve.size = size
+    curve.extrude = extrude
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    tmp = bpy.data.objects.new("tmp_text", curve)
+    coll.objects.link(tmp)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(curve)
+    p = Part()
+    p.bm.free()
+    p.bm = bmesh.new()
+    p.bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    p.col = p.bm.faces.layers.int.new("pal")
+    p._finish(list(p.bm.verts), ci, loc, rot, (1, 1, 1))
+    return p.to_object("SignText", mat, parent, coll)
+
+
+# --------------------------------------------------------------------------------------
+# Props
+# --------------------------------------------------------------------------------------
+def leg_splay(p, x, y, h, r_bot, r_top, ci, a=0.07):
+    sx, sy = (1 if x > 0 else -1), (1 if y > 0 else -1)
+    p.cyl(r_bot, h, (x, y, h / 2), ci, seg=8, r_top=r_top, rot=(sy * a, -sx * a, 0))
+
+
+def build_kaldero(mat, coll):
+    p = Part()
+    body = p.cyl(0.25, 0.24, (0, 0, 0.12), C["steel"], seg=16)
+    p.hollow(body, 0.012, 0.21)
+    for sx in (-1, 1):
+        p.box((0.07, 0.035, 0.025), (sx * 0.28, 0, 0.2), C["black"])
+    ob = p.to_object("Kaldero", mat, coll=coll)
+    laman = Part()
+    laman.cyl(0.236, 0.02, (0, 0, 0.17), C["white"], seg=16)  # white so Unity can tint it per dish
+    laman.to_object("Laman", mat, ob, coll)  # tint/swap this in Unity per dish
+    return ob
+
+
+def build_rice_pot(mat, coll):
+    p = Part()
+    body = p.cyl(0.22, 0.27, (0, 0, 0.135), C["steel"], seg=16)
+    p.hollow(body, 0.01, 0.24)
+    for sx in (-1, 1):
+        p.box((0.06, 0.04, 0.03), (sx * 0.245, 0, 0.23), C["black"])
+    ob = p.to_object("RicePot", mat, coll=coll)
+
+    rice = Part()
+    rice.sphere(0.205, (0, 0, 0.2), C["rice"], scale=(1, 1, 0.35), seg=14, rings=6, half=True)
+    rice.to_object("Kanin", mat, ob, coll)
+
+    lid = Part()
+    lid.cyl(0.228, 0.045, (0, 0, 0.0225), C["steel"], seg=16, r_top=0.13)
+    lid.cyl(0.03, 0.03, (0, 0, 0.06), C["black"], seg=8)
+    lid_ob = lid.to_object("Lid", mat, ob, coll)
+    lid_ob.location = (0.0, 0.0, 0.27)
+    return ob
+
+
+def build_sandok(mat, coll):
+    p = Part()
+    p.cyl(0.045, 0.03, (0, 0, 0.015), C["steel"], seg=10, r_top=0.03)
+    p.cyl(0.007, 0.32, (0, 0.13, 0.14), C["steel"], seg=6, rot=(math.radians(-55), 0, 0))
+    p.box((0.02, 0.06, 0.012), (0, 0.27, 0.235), C["black"], rot=(math.radians(-55), 0, 0))
+    return p.to_object("Sandok", mat, coll=coll)
+
+
+def tray_part():
+    p = Part()
+    body = p.box((0.5, 0.3, 0.06), (0, 0, 0.03), C["steel"])
+    p.hollow(body, 0.01, 0.045)
+    return p
+
+
+def scatter(p, rng, n, size, ci, z, w=0.42, d=0.22, shape="box"):
+    for _ in range(n):
+        x, y = rng.uniform(-w / 2, w / 2), rng.uniform(-d / 2, d / 2)
+        rot = (rng.uniform(0, 3.14), rng.uniform(0, 3.14), rng.uniform(0, 3.14))
+        if shape == "box":
+            s = size * rng.uniform(0.8, 1.2)
+            p.box((s, s * rng.uniform(0.7, 1.1), s * 0.8), (x, y, z), ci, rot=rot)
+        elif shape == "leaf":
+            p.box((size, size * 0.45, 0.006), (x, y, z + 0.004), ci, rot=(0, 0, rot[2]))
+        elif shape == "disc":
+            p.cyl(size, 0.012, (x, y, z), ci, seg=8, rot=(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0))
+        elif shape == "stick":
+            p.cyl(size * 0.18, size, (x, y, z), ci, seg=6, rot=(math.pi / 2, 0, rot[2]))
+
+
+def build_tray(mat, coll, dish=None, seed=1):
+    p = tray_part()
+    rng = random.Random(seed)
+    z = 0.045
+    if dish == "adobo":
+        p.box((0.47, 0.27, 0.02), (0, 0, 0.035), C["adobo"])
+        scatter(p, rng, 14, 0.045, C["pork_cooked"], z)
+        scatter(p, rng, 4, 0.04, C["leaf"], z + 0.01, shape="leaf")
+    elif dish == "sinigang":
+        p.box((0.47, 0.27, 0.025), (0, 0, 0.037), C["sinigang"])
+        scatter(p, rng, 6, 0.045, C["pork_light"], z)
+        scatter(p, rng, 10, 0.06, C["leaf"], z + 0.008, shape="leaf")
+        scatter(p, rng, 5, 0.025, C["white"], z, shape="disc")
+        scatter(p, rng, 4, 0.03, C["tomato"], z)
+        scatter(p, rng, 4, 0.07, C["green"], z, shape="stick")
+    elif dish == "menudo":
+        p.box((0.47, 0.27, 0.02), (0, 0, 0.035), C["menudo"])
+        scatter(p, rng, 8, 0.04, C["pork_cooked"], z)
+        scatter(p, rng, 9, 0.034, C["potato"], z)
+        scatter(p, rng, 9, 0.03, C["carrot"], z)
+    elif dish == "pinakbet":
+        p.box((0.47, 0.27, 0.018), (0, 0, 0.034), C["pinakbet"])
+        scatter(p, rng, 9, 0.045, C["kalabasa"], z)
+        scatter(p, rng, 6, 0.028, C["eggplant"], z, shape="disc")
+        scatter(p, rng, 6, 0.06, C["green"], z, shape="stick")
+        scatter(p, rng, 5, 0.025, C["leaf"], z, shape="disc")
+        scatter(p, rng, 4, 0.035, C["pork_cooked"], z)
+    name = "Tray" if dish is None else "Tray_" + dish.capitalize()
+    return p.to_object(name, mat, coll=coll)
+
+
+def build_plate(mat, coll):
+    p = Part()
+    p.cyl(0.08, 0.018, (0, 0, 0.009), C["white"], seg=16, r_top=0.12)
+    p.sphere(0.07, (0, 0.0, 0.018), C["rice"], scale=(1, 1, 0.65), seg=12, rings=6, half=True)
+    return p.to_object("Plato_Kanin", mat, coll=coll)
+
+
+def build_monobloc_chair(mat, coll):
+    p = Part()
+    ci = C["monobloc"]
+    p.box((0.44, 0.42, 0.035), (0, 0, 0.44), ci)
+    for x in (-0.2, 0.2):
+        for y in (-0.19, 0.19):
+            leg_splay(p, x, y, 0.44, 0.022, 0.034, ci)
+    p.box((0.42, 0.03, 0.36), (0, 0.21, 0.64), ci, rot=(-0.15, 0, 0))
+    p.box((0.46, 0.05, 0.05), (0, 0.24, 0.83), ci, rot=(-0.15, 0, 0))
+    for sx in (-1, 1):
+        p.box((0.04, 0.36, 0.03), (sx * 0.23, 0.01, 0.63), ci)
+        p.box((0.04, 0.04, 0.18), (sx * 0.23, -0.16, 0.53), ci)
+    return p.to_object("MonoblocChair", mat, coll=coll)
+
+
+def build_monobloc_table(mat, coll):
+    p = Part()
+    ci = C["monobloc"]
+    p.box((0.8, 0.8, 0.035), (0, 0, 0.72), ci)
+    p.box((0.72, 0.72, 0.06), (0, 0, 0.675), ci)
+    for x in (-0.34, 0.34):
+        for y in (-0.34, 0.34):
+            leg_splay(p, x, y, 0.67, 0.026, 0.04, ci, a=0.05)
+    return p.to_object("MonoblocTable", mat, coll=coll)
+
+
+def build_gas_stove(mat, coll):
+    p = Part()
+    p.box((0.95, 0.42, 0.1), (0, 0, 0.06), C["steel_dark"])
+    p.box((0.95, 0.42, 0.01), (0, 0, 0.115), C["black"])
+    for x in (-0.25, 0.25):
+        p.cyl(0.08, 0.02, (x, 0.02, 0.13), C["black"], seg=12)
+        p.cyl(0.04, 0.015, (x, 0.02, 0.145), C["steel_dark"], seg=10)
+        for a in range(4):
+            ang = a * math.pi / 2
+            p.box((0.09, 0.018, 0.02), (x + math.cos(ang) * 0.08, 0.02 + math.sin(ang) * 0.08, 0.15),
+                  C["black"], rot=(0, 0, ang))
+        p.cyl(0.022, 0.025, (x, -0.22, 0.06), C["black"], seg=8, rot=(math.pi / 2, 0, 0))
+    for x in (-0.42, 0.42):
+        for y in (-0.15, 0.15):
+            p.box((0.04, 0.04, 0.012), (x, y, 0.006), C["black"])
+    return p.to_object("GasStove", mat, coll=coll)
+
+
+def build_lpg_tank(mat, coll):
+    p = Part()
+    p.cyl(0.14, 0.06, (0, 0, 0.03), C["steel_dark"], seg=12)
+    p.cyl(0.15, 0.42, (0, 0, 0.27), C["lpg_orange"], seg=14)
+    p.cyl(0.15, 0.07, (0, 0, 0.515), C["lpg_orange"], seg=14, r_top=0.07)
+    p.cyl(0.085, 0.08, (0, 0, 0.59), C["lpg_orange"], seg=10, caps=True)
+    p.cyl(0.02, 0.05, (0, 0, 0.6), C["steel"], seg=6)
+    return p.to_object("LPGTank", mat, coll=coll)
+
+
+def build_electric_fan(mat, coll):
+    p = Part()
+    p.cyl(0.18, 0.05, (0, 0, 0.025), C["blue"], seg=14)
+    p.cyl(0.02, 0.9, (0, 0, 0.5), C["white"], seg=8)
+    p.cyl(0.065, 0.14, (0, 0.06, 1.0), C["white"], seg=10, rot=(math.pi / 2, 0, 0))
+    p.cyl(0.23, 0.025, (0, -0.04, 1.0), C["white"], seg=16, rot=(math.pi / 2, 0, 0), caps=False)
+    p.cyl(0.23, 0.025, (0, -0.12, 1.0), C["white"], seg=16, rot=(math.pi / 2, 0, 0), caps=False)
+    ob = p.to_object("ElectricFan", mat, coll=coll)
+
+    blades = Part()
+    blades.cyl(0.04, 0.04, (0, 0, 0), C["blue"], seg=10, rot=(math.pi / 2, 0, 0))
+    for i in range(3):
+        a = i * 2 * math.pi / 3
+        blades.box((0.08, 0.008, 0.17), (math.sin(a) * 0.11, 0, math.cos(a) * 0.11), C["blue"], rot=(0, a, 0))
+    b_ob = blades.to_object("FanBlades", mat, ob, coll)  # spin this around its local Y axis
+    b_ob.location = (0.0, -0.08, 1.0)
+    return ob
+
+
+def build_display_counter(mat, coll):
+    p = Part()
+    p.box((3.0, 0.6, 0.9), (0, 0, 0.45), C["wood"])
+    p.box((3.1, 0.66, 0.04), (0, 0, 0.92), C["wood_dark"])
+    p.box((3.0, 0.012, 0.12), (0, -0.305, 0.72), C["paint_green"])
+    p.box((2.95, 0.53, 0.03), (0, 0.02, 1.355), C["steel"])
+    for x in (-1.45, 1.45):
+        p.box((0.03, 0.5, 0.4), (x, 0.02, 1.14), C["steel"])
+    ob = p.to_object("DisplayCounter", mat, coll=coll)
+    glass = Part()
+    glass.box((2.88, 0.47, 0.38), (0, 0.02, 1.14), C["glass"])
+    g_ob = glass.to_object("Glass", GLASS_MAT, ob, coll)  # give this a transparent material in Unity
+    return ob
+
+
+def build_stall(mat, coll):
+    p = Part()
+    p.box((8, 8, 0.12), (0, 0, 0.06), C["concrete"])
+    p.box((8, 0.15, 3), (0, 3.925, 1.5), C["wall_cream"])
+    for sx in (-1, 1):
+        p.box((0.15, 8, 3), (sx * 3.925, 0, 1.5), C["wall_cream"])
+        p.box((0.21, 7.96, 0.9), (sx * 3.925, 0, 0.45 + 0.12), C["paint_green"])
+        p.box((0.18, 0.18, 3), (sx * 3.9, -3.9, 1.5), C["paint_green"])
+    p.box((7.62, 0.21, 0.9), (0, 3.925, 0.45 + 0.12), C["paint_green"])
+    p.box((8, 0.18, 0.25), (0, -3.9, 2.88), C["paint_green"])
+    ob = p.to_object("CarinderiaStall", mat, coll=coll)
+
+    roof = Part()
+    tilt = (0.08, 0, 0)
+    roof.box((8.6, 8.8, 0.05), (0, 0, 0), C["galvanized"], rot=tilt)
+    for i in range(15):
+        x = -4.2 + i * 0.6
+        roof.box((0.05, 8.8, 0.035), (x, 0, 0.04), C["galvanized"] if i % 4 else C["rust"], rot=tilt)
+    r_ob = roof.to_object("Roof", mat, ob, coll)  # hide this in Unity if it blocks the camera
+    r_ob.location = (0, 0, 3.2)
+
+    sign = Part()
+    sign.box((4.6, 0.04, 0.75), (0, 0, 0), C["tarp_yellow"])
+    s_ob = sign.to_object("TarpSign", mat, ob, coll)
+    s_ob.location = (0, -4.02, 2.4)
+    text_object("CARINDERIA NI INAY", 0.34, (0, -0.03, 0), (math.pi / 2, 0, 0), C["sign_red"], mat, s_ob, coll)
+    return ob
+
+
+def build_work_table(mat, coll):
+    p = Part()
+    p.box((1.6, 0.65, 0.05), (0, 0, 0.775), C["steel"])
+    p.box((1.5, 0.55, 0.03), (0, 0, 0.25), C["wood_dark"])
+    for x in (-0.75, 0.75):
+        for y in (-0.28, 0.28):
+            p.box((0.05, 0.05, 0.75), (x, y, 0.375), C["steel_dark"])
+    return p.to_object("WorkTable", mat, coll=coll)
+
+
+def build_kariton(mat, coll):
+    p = Part()
+    p.box((1.4, 0.8, 0.5), (0, 0, 0.75), C["wood"])
+    p.box((1.5, 0.9, 0.04), (0, 0, 1.02), C["wood_dark"])
+    p.box((1.3, 0.012, 0.3), (0, -0.405, 0.75), C["paint_green"])
+    for sy in (-1, 1):
+        p.cyl(0.3, 0.06, (0.25, sy * 0.45, 0.3), C["black"], seg=14, rot=(math.pi / 2, 0, 0))
+        p.cyl(0.08, 0.07, (0.25, sy * 0.45, 0.3), C["steel"], seg=8, rot=(math.pi / 2, 0, 0))
+        p.box((0.05, 0.05, 0.5), (-0.62, sy * 0.33, 0.25), C["wood_dark"])
+        p.box((0.6, 0.04, 0.04), (1.0, sy * 0.3, 0.9), C["wood_dark"])
+    for x in (-0.7, 0.7):
+        for y in (-0.42, 0.42):
+            p.box((0.03, 0.03, 1.0), (x, y, 1.54), C["steel"])
+    for i in range(5):
+        p.box((0.34, 1.1, 0.04), (-0.68 + i * 0.34, 0, 2.06), C["red"] if i % 2 == 0 else C["white"])
+    return p.to_object("Kariton", mat, coll=coll)
+
+
+
+# --------------------------------------------------------------------------------------
+# Customers: one base body + outfit variations. Origin at the feet, facing -Y.
+# --------------------------------------------------------------------------------------
+SEAT_DROP = 0.32  # upper body sits this much lower when seated
+
+
+def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=False):
+    """Standing: origin at the feet. Seated: origin at the chair's floor point, facing -Y, hands on the table."""
+    d = SEAT_DROP if seated else 0.0
+    if not seated:
+        if skirt is None:
+            for sx in (-1, 1):
+                p.box((0.13, 0.14, 0.74), (sx * 0.085, 0, 0.44), pants)
+        else:
+            for sx in (-1, 1):
+                p.box((0.1, 0.11, 0.5), (sx * 0.08, 0, 0.32), skin)
+            p.cyl(0.25, 0.48, (0, 0, 0.78), skirt, seg=10, r_top=0.19)
+        for sx in (-1, 1):
+            p.box((0.13, 0.22, 0.08), (sx * 0.085, -0.03, 0.04), C["shoe"])
+    else:
+        for sx in (-1, 1):
+            p.box((0.14, 0.42, 0.14), (sx * 0.085, -0.15, 0.53), pants if skirt is None else skin)   # thighs
+            p.box((0.12, 0.12, 0.46), (sx * 0.085, -0.34, 0.25), pants if skirt is None else skin)   # shins
+            p.box((0.13, 0.22, 0.08), (sx * 0.085, -0.4, 0.04), C["shoe"])
+        if skirt is not None:
+            p.box((0.4, 0.44, 0.16), (0, -0.13, 0.55), skirt)
+    p.box((0.38, 0.22, 0.52), (0, 0, 1.07 - d), shirt)
+    for sx in (-1, 1):
+        if not seated:
+            p.box((0.1, 0.12, 0.5), (sx * 0.245, 0, 1.06), shirt, rot=(0, sx * 0.07, 0))
+            p.box((0.085, 0.09, 0.09), (sx * 0.265, 0, 0.77), skin)
+        else:
+            a = 1.1  # arms reach forward to the table
+            p.box((0.1, 0.12, 0.45), (sx * 0.23, -0.2, 0.86 - 0.0), shirt, rot=(-a, 0, 0))
+            p.box((0.085, 0.09, 0.09), (sx * 0.2, -0.42, 0.77), skin)
+    p.box((0.1, 0.1, 0.07), (0, 0, 1.365 - d), skin)
+    p.sphere(0.15, (0, 0, 1.53 - d), skin, seg=10, rings=7)
+    for sx in (-1, 1):
+        p.box((0.025, 0.02, 0.04), (sx * 0.055, -0.143, 1.54 - d), C["phone"])
+    if hair_style in ("short", "bun", "long"):
+        p.sphere(0.158, (0, 0.012, 1.55 - d), hair, scale=(1, 1, 0.85), seg=10, rings=6, half=True)
+    if hair_style == "bun":
+        p.sphere(0.07, (0, 0.12, 1.66 - d), hair, seg=8, rings=5)
+    elif hair_style == "long":
+        p.box((0.3, 0.08, 0.3), (0, 0.11, 1.42 - d), hair)
+    return d
+
+
+def build_customer_worker(mat, coll, seated=False):
+    p = Part()
+    d = person(p, C["skin_tan"], C["gray_shirt"], C["denim"], C["hair_black"], seated=seated)
+    p.box((0.41, 0.245, 0.36), (0, 0, 1.15 - d), C["vest_orange"])
+    p.sphere(0.175, (0, 0, 1.6 - d), C["hardhat"], scale=(1, 1, 0.8), seg=12, rings=6, half=True)
+    p.cyl(0.2, 0.02, (0, -0.02, 1.6 - d), C["hardhat"], seg=12)
+    return p.to_object("Customer_Worker" + ("_Seated" if seated else ""), mat, coll=coll)
+
+
+def build_customer_student(mat, coll, seated=False):
+    p = Part()
+    d = person(p, C["skin_light"], C["white"], C["navy"], C["hair_black"], seated=seated)
+    p.box((0.3, 0.13, 0.36), (0, 0.175, 1.1 - d), C["blue"])
+    p.box((0.03, 0.03, 0.4), (-0.12, -0.12, 1.12 - d), C["blue"])
+    p.box((0.03, 0.03, 0.4), (0.12, -0.12, 1.12 - d), C["blue"])
+    return p.to_object("Customer_Student" + ("_Seated" if seated else ""), mat, coll=coll)
+
+
+def build_customer_tita(mat, coll, seated=False):
+    p = Part()
+    d = person(p, C["skin_mid"], C["pink"], C["pink"], C["hair_brown"], skirt=C["teal"], hair_style="bun", seated=seated)
+    if seated:
+        p.box((0.14, 0.07, 0.12), (0.3, 0.05, 0.62), C["red"])  # bag on the seat beside her
+    else:
+        p.box((0.14, 0.07, 0.12), (0.33, 0, 0.82), C["red"])
+        p.box((0.02, 0.02, 0.25), (0.3, 0, 1.0), C["red"], rot=(0, 0.3, 0))
+    return p.to_object("Customer_Tita" + ("_Seated" if seated else ""), mat, coll=coll)
+
+
+def build_customer_office(mat, coll, seated=False):
+    p = Part()
+    d = person(p, C["skin_light"], C["blue"], C["khaki"], C["hair_black"], seated=seated)
+    p.box((0.2, 0.015, 0.035), (0, -0.152, 1.54 - d), C["phone"])
+    p.box((0.05, 0.01, 0.28), (0, -0.115, 1.16 - d), C["navy"])
+    return p.to_object("Customer_Office" + ("_Seated" if seated else ""), mat, coll=coll)
+
+
+def build_customer_vlogger(mat, coll, seated=False):
+    p = Part()
+    d = person(p, C["skin_mid"], C["lavender"], C["denim"], C["hair_brown"], hair_style="long", seated=seated)
+    p.sphere(0.165, (0, 0.0, 1.6 - d), C["navy"], scale=(1, 1, 0.7), seg=10, rings=6, half=True)
+    p.box((0.2, 0.14, 0.02), (0, -0.17, 1.62 - d), C["navy"])
+    if seated:
+        p.box((0.075, 0.012, 0.14), (0.2, -0.3, 1.0), C["phone"], rot=(0.5, 0, 0))  # filming the food
+    else:
+        p.box((0.075, 0.012, 0.14), (0.2, -0.22, 1.22), C["phone"], rot=(0.3, 0, 0))
+    return p.to_object("Customer_Vlogger" + ("_Seated" if seated else ""), mat, coll=coll)
+
+# --------------------------------------------------------------------------------------
+# Export + render
+# --------------------------------------------------------------------------------------
+def hierarchy(ob):
+    return [ob] + [c for c in ob.children_recursive]
+
+
+def tri_count(ob):
+    n = 0
+    for o in hierarchy(ob):
+        if o.type == "MESH":
+            n += sum(len(poly.vertices) - 2 for poly in o.data.polygons)
+    return n
+
+
+def export_fbx(ob, path):
+    for o in bpy.context.scene.objects:
+        o.select_set(False)
+    for o in hierarchy(ob):
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.export_scene.fbx(
+        filepath=path, use_selection=True, object_types={"MESH"},
+        apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
+        bake_space_transform=True, mesh_smooth_type="FACE",
+        path_mode="COPY", embed_textures=True, use_mesh_modifiers=True)
+
+
+def world_bbox(ob):
+    pts = []
+    for o in hierarchy(ob):
+        if o.type == "MESH":
+            pts += [o.matrix_world @ Vector(c) for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return lo, hi
+
+
+def setup_render_scene(scene):
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    try:
+        scene.cycles.use_denoising = True
+    except Exception:
+        pass
+    scene.render.resolution_x = scene.render.resolution_y = 420
+    scene.render.film_transparent = False
+    world = bpy.data.worlds.new("World")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.85, 0.9, 0.95, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+    scene.world = world
+    rc = bpy.data.collections.new("RenderOnly")
+    scene.collection.children.link(rc)
+    sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    sun.data.energy = 3.0
+    sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(-35))
+    rc.objects.link(sun)
+    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
+    rc.objects.link(cam)
+    scene.camera = cam
+    ground_me = bpy.data.meshes.new("Ground")
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=50)
+    bm.to_mesh(ground_me)
+    bm.free()
+    gmat = bpy.data.materials.new("GroundMat")
+    gmat.use_nodes = True
+    gmat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.8, 0.8, 0.78, 1)
+    ground_me.materials.append(gmat)
+    ground = bpy.data.objects.new("Ground", ground_me)
+    rc.objects.link(ground)
+    return cam
+
+
+def render_preview(scene, cam, ob, all_roots, path):
+    for r in all_roots:
+        for o in hierarchy(r):
+            o.hide_render = r is not ob
+    lo, hi = world_bbox(ob)
+    center = (lo + hi) / 2
+    size = max((hi - lo).length, 0.2)
+    direction = Vector((0.9, -1.4, 0.85)).normalized()
+    cam.location = center + direction * size * 1.55
+    cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = 50
+    cam.data.clip_start = 0.01
+    cam.data.clip_end = 200
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def contact_sheet(items, path, cols=6):
+    from PIL import Image, ImageDraw, ImageFont
+    thumbs = [(name, Image.open(p).convert("RGB")) for name, p in items]
+    tw, th = thumbs[0][1].size
+    label_h = 34
+    rows = math.ceil(len(thumbs) / cols)
+    sheet = Image.new("RGB", (cols * tw, rows * (th + label_h)), (250, 248, 242))
+    draw = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 20)
+    except Exception:
+        font = ImageFont.load_default()
+    for i, (name, im) in enumerate(thumbs):
+        x, y = (i % cols) * tw, (i // cols) * (th + label_h)
+        sheet.paste(im, (x, y))
+        draw.text((x + 12, y + th + 6), name, fill=(40, 30, 20), font=font)
+    sheet.save(path)
+
+
+def copy_hierarchy(ob, coll, parent=None):
+    new = ob.copy()  # shares mesh data
+    coll.objects.link(new)
+    new.parent = parent
+    for child in ob.children:
+        copy_hierarchy(child, coll, new)
+    return new
+
+
+def build_showcase(scene, roots):
+    """The props assembled into a carinderia (roof hidden, like the game camera). Also a layout reference."""
+    by = {r.name: r for r in roots}
+    coll = bpy.data.collections.new("Showcase")
+    scene.collection.children.link(coll)
+    placed = []
+    floor = 0.12
+
+    def place(name, loc, rz=0.0):
+        ob = copy_hierarchy(by[name], coll)
+        ob.location = loc
+        ob.rotation_euler = (0, 0, math.radians(rz))
+        placed.append(ob)
+        return ob
+
+    stall = place("CarinderiaStall", (0, 0, 0))
+    for c in stall.children_recursive:
+        if c.name.startswith("Roof"):
+            c.hide_render = True
+            c.hide_viewport = True
+
+    place("DisplayCounter", (0, -3.2, floor))
+    for i, dish in enumerate(["Adobo", "Sinigang", "Menudo", "Pinakbet"]):
+        place("Tray_" + dish, (-0.96 + i * 0.64, -3.18, floor + 0.94))
+
+    place("WorkTable", (-1.6, 3.25, floor))
+    place("GasStove", (-1.75, 3.25, floor + 0.8))
+    place("Kaldero", (-2.0, 3.27, floor + 0.96))
+    place("Kaldero", (-1.5, 3.27, floor + 0.96))
+    place("LPGTank", (-2.85, 3.35, floor))
+    place("WorkTable", (1.6, 3.25, floor))
+    place("RicePot", (1.2, 3.25, floor + 0.8))
+    for k in range(3):
+        place("Plato_Kanin", (1.85, 3.2, floor + 0.8 + k * 0.02))
+    place("Sandok", (2.2, 3.1, floor + 0.8), 30)
+
+    for tx in (-1.9, 1.9):
+        place("MonoblocTable", (tx, -0.2, floor))
+        place("MonoblocChair", (tx - 0.25, -0.85, floor), 180)
+        place("MonoblocChair", (tx + 0.25, 0.45, floor), 0)
+        place("MonoblocChair", (tx + 0.6, -0.95, floor), 160)
+    place("ElectricFan", (3.3, 1.6, floor), -130)
+    place("Customer_Student_Seated", (-1.9 - 0.25, -0.85, floor), 180)
+    place("Plato_Kanin", (-1.9 - 0.15, -0.42, floor + 0.74))
+    place("Customer_Tita_Seated", (1.9 + 0.25, 0.45, floor), 0)
+    place("Plato_Kanin", (1.9 + 0.2, 0.0, floor + 0.74))
+    place("Kariton", (-5.6, -5.2, 0), 20)
+    for i, name in enumerate(["Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office"]):
+        place(name, (-1.8 + i * 1.2, -4.6, 0), 180 + (i - 1.5) * 12)
+    place("Customer_Vlogger", (3.0, -5.6, 0), 210)
+    return placed
+
+
+def render_showcase(scene, cam, roots, showcase, path):
+    for r in roots:
+        for o in hierarchy(r):
+            o.hide_render = True
+    for r in showcase:
+        for o in hierarchy(r):
+            if not o.name.startswith("Roof"):
+                o.hide_render = False
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = 12.5
+    target = Vector((0, -0.6, 0.6))
+    cam.location = Vector((0, -15, 12))
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    scene.cycles.samples = 48
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    cam.data.type = "PERSP"
+    scene.render.resolution_x = scene.render.resolution_y = 420
+    scene.cycles.samples = 24
+
+
+def main():
+    os.makedirs(os.path.join(OUT, "fbx"), exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    coll = bpy.data.collections.new("CarinderiaAssets")
+    scene.collection.children.link(coll)
+
+    img = make_palette_image(os.path.join(OUT, "palette.png"))
+    mat = make_material(img)
+    global GLASS_MAT
+    GLASS_MAT = make_glass_material()
+
+    builders = [
+        build_kaldero, build_rice_pot, build_sandok,
+        lambda m, c: build_tray(m, c),
+        lambda m, c: build_tray(m, c, "adobo", 1),
+        lambda m, c: build_tray(m, c, "sinigang", 2),
+        lambda m, c: build_tray(m, c, "menudo", 3),
+        lambda m, c: build_tray(m, c, "pinakbet", 4),
+        build_plate, build_monobloc_chair, build_monobloc_table, build_gas_stove,
+        build_lpg_tank, build_electric_fan, build_display_counter, build_work_table, build_kariton, build_stall,
+        build_customer_worker, build_customer_student, build_customer_tita, build_customer_office, build_customer_vlogger,
+        lambda m, c: build_customer_worker(m, c, True), lambda m, c: build_customer_student(m, c, True),
+        lambda m, c: build_customer_tita(m, c, True), lambda m, c: build_customer_office(m, c, True),
+        lambda m, c: build_customer_vlogger(m, c, True),
+    ]
+    roots = [b(mat, coll) for b in builders]
+
+    # Lay them out in a row in the .blend so they don't overlap (export resets nothing: origins stay at 0).
+    report = []
+    for r in roots:
+        export_fbx(r, os.path.join(OUT, "fbx", r.name + ".fbx"))
+        report.append((r.name, tri_count(r)))
+
+    x = 0.0
+    for r in roots:
+        lo, hi = world_bbox(r)
+        width = hi.x - lo.x
+        r.location.x = x - lo.x
+        x += width + 0.6
+
+    bpy.context.view_layer.update()
+    showcase_roots = build_showcase(scene, roots)
+    bpy.context.view_layer.update()
+
+    with open(os.path.join(OUT, "triangle_counts.txt"), "w") as f:
+        for name, n in report:
+            f.write(f"{name}: {n} tris\n")
+
+    if DO_RENDER:
+        cam = setup_render_scene(scene)
+        os.makedirs(os.path.join(OUT, "previews"), exist_ok=True)
+        items = []
+        everything = roots + showcase_roots
+        for r in roots:
+            path = os.path.join(OUT, "previews", r.name + ".png")
+            render_preview(scene, cam, r, everything, path)
+            items.append((r.name, path))
+        render_showcase(scene, cam, roots, showcase_roots, os.path.join(OUT, "showcase.png"))
+        for r in everything:
+            for o in hierarchy(r):
+                o.hide_render = False
+        contact_sheet(items, os.path.join(OUT, "preview_sheet.png"))
+        bpy.data.collections.remove(bpy.data.collections["RenderOnly"])
+
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "Carinderia_Assets.blend"))
+    for name, n in report:
+        print(f"{name}: {n} tris")
+
+
+if __name__ == "__main__":
+    main()

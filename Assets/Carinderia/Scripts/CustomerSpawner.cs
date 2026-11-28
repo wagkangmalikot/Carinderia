@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Carinderia
+{
+    /// <summary>Spawns customers into free counter slots during the lunch rush.</summary>
+    public partial class CustomerSpawner : MonoBehaviour
+    {
+        public const float BasePatience = 50f;
+        static readonly string[] CustomerModels =
+            { "Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger" };
+
+        public bool Spawning;
+        public int ActiveCount { get { Cleanup(); return active.Count; } }
+
+        readonly List<Customer> active = new List<Customer>();
+        Customer[] slots = new Customer[0];
+        float nextSpawn;
+
+        public void Begin(int slotCount)
+        {
+            ClearAll();
+            slots = new Customer[slotCount];
+            Spawning = true;
+            nextSpawn = Time.time + 2f;
+        }
+
+        void Update()
+        {
+            Cleanup();
+            if (!Spawning || Time.time < nextSpawn) return;
+            TrySpawn();
+
+            var data = GameManager.Instance.Data;
+            float interval = Mathf.Lerp(11f, 5f, data.reputation / 5f);
+            if (data.hasSignage) interval *= 0.85f;
+            nextSpawn = Time.time + interval * Random.Range(0.8f, 1.2f);
+        }
+
+        void Cleanup()
+        {
+            active.RemoveAll(c => c == null);
+            for (int i = 0; i < slots.Length; i++)
+                if (slots[i] == null || !slots[i].InLine) slots[i] = null;
+        }
+
+        Customer TrySpawn(Dictionary<string, int> forcedOrder = null)
+        {
+            int free = -1;
+            for (int i = 0; i < slots.Length; i++) if (slots[i] == null) { free = i; break; }
+            if (free < 0) return null; // counter full; they walk by
+
+            var gm = GameManager.Instance;
+            var layout = gm.Builder;
+            bool fromLeft = Random.value < 0.5f;
+            Vector3 spawn = new Vector3(fromLeft ? -11f : 11f, layout.CustomerY, layout.StreetZ);
+            Vector3 exit = new Vector3(fromLeft ? 11f : -11f, layout.CustomerY, layout.StreetZ);
+
+            GameObject go;
+            bool isModel = false;
+            string pick = CustomerModels[Random.Range(0, CustomerModels.Length)];
+            if (layout.UsingModels && ModelLibrary.Has(pick))
+            {
+                go = new GameObject("Customer (" + pick + ")");
+                ModelLibrary.Spawn(pick, go.transform, Vector3.zero, 0f, Vector3.one);
+                var cap = go.AddComponent<CapsuleCollider>();
+                cap.center = new Vector3(0f, 0.85f, 0f);
+                cap.height = 1.7f;
+                cap.radius = 0.32f;
+                isModel = true;
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                go.name = "Customer";
+                go.transform.localScale = new Vector3(0.8f, 0.9f, 0.8f);
+            }
+            go.transform.position = spawn;
+
+            float patience = BasePatience * (gm.Data.hasFan ? 1.3f : 1f);
+            var c = go.AddComponent<Customer>();
+            c.Init(forcedOrder ?? GenerateOrder(gm), SlotPosition(free, slots.Length, layout), exit, patience, free, isModel, isModel ? pick : null);
+            slots[free] = c;
+            active.Add(c);
+            return c;
+        }
+
+        static Vector3 SlotPosition(int i, int count, StallBuilder layout)
+        {
+            float x = (i - (count - 1) / 2f) * layout.SlotSpacing;
+            return new Vector3(x, layout.CustomerY, layout.CustomerSlotZ);
+        }
+
+        static Dictionary<string, int> GenerateOrder(GameManager gm)
+        {
+            // Customers order from what you cooked today (the menu board).
+            var menu = gm.MenuToday.Count > 0 ? gm.MenuToday.ToList() : gm.UnlockedRecipes.Select(r => r.id).ToList();
+            var order = new Dictionary<string, int>();
+
+            int ulam = Random.value < 0.3f ? 2 : 1;
+            for (int i = 0; i < ulam; i++)
+            {
+                string id = menu[Random.Range(0, menu.Count)];
+                order[id] = (order.TryGetValue(id, out int n) ? n : 0) + 1;
+            }
+
+            float r = Random.value;
+            int rice = r < 0.15f ? 0 : r < 0.75f ? 1 : 2; // construction workers want extra rice!
+            if (rice > 0) order[GameDatabase.RiceId] = rice;
+            return order;
+        }
+
+        public void ClearAll()
+        {
+            foreach (var c in active) if (c != null) Destroy(c.gameObject);
+            active.Clear();
+            for (int i = 0; i < slots.Length; i++) slots[i] = null;
+        }
+
+        public void DrawLabels()
+        {
+            foreach (var c in active) if (c != null) c.DrawLabel();
+        }
+    }
+}

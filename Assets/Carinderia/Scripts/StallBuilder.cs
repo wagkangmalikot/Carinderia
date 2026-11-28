@@ -1,0 +1,487 @@
+using UnityEngine;
+
+namespace Carinderia
+{
+    /// <summary>
+    /// Builds the carinderia at runtime, so the scene can be empty.
+    /// - If the Blender models are in Resources/CarinderiaModels, it builds with them (BuildWithModels).
+    /// - Otherwise it builds the gray box out of primitives (BuildGrayBox).
+    /// Camera is south (-Z) looking north: back wall and kitchen at +Z, counter and customers at -Z.
+    /// </summary>
+    public class StallBuilder : MonoBehaviour
+    {
+        // Layout values the customer spawner reads (set by whichever build runs).
+        public bool UsingModels { get; private set; }
+        public float CustomerSlotZ { get; private set; } = -4.2f;
+        public float StreetZ { get; private set; } = -7f;
+        public float SlotSpacing { get; private set; } = 2.4f;
+        public float CustomerY { get; private set; } = 0.9f; // capsule pivot is its center; models pivot at the feet
+
+        // Dine-in seats (model layout only; the gray box has none, so customers just leave).
+        public readonly System.Collections.Generic.List<Seat> Seats = new System.Collections.Generic.List<Seat>();
+        float laneZ = -1.75f;   // walking lane inside the stall, between counter and tables
+        float gapX = 3.25f;     // gap between the counter end and the stall post
+        float floorY = 0.12f;
+
+        Transform root;
+        GameObject fan, sign;
+        float traySpacing = 1.15f;
+        readonly System.Collections.Generic.List<DishTray> trayOrder = new System.Collections.Generic.List<DishTray>();
+        readonly System.Collections.Generic.List<GameObject> thirdBurnerObjects = new System.Collections.Generic.List<GameObject>();
+
+        static readonly Color Wood = new Color(0.55f, 0.38f, 0.22f);
+        static readonly Color Concrete = new Color(0.62f, 0.62f, 0.6f);
+        static readonly Color Street = new Color(0.32f, 0.32f, 0.34f);
+        static readonly Color Wall = new Color(0.9f, 0.85f, 0.7f);
+        static readonly Color Steel = new Color(0.75f, 0.77f, 0.8f);
+
+        // Kitchen props are scaled up so they are easy to tap on a phone.
+        const float K = 2.0f;
+        static readonly string[] DishTrayModels = { "Tray_Adobo", "Tray_Sinigang", "Tray_Menudo", "Tray_Pinakbet" };
+
+        public void Build(GameManager gm)
+        {
+            gm.Trays.Clear();
+            gm.Burners.Clear();
+            thirdBurnerObjects.Clear();
+            Seats.Clear();
+            trayOrder.Clear();
+
+            bool models = ModelLibrary.Has("CarinderiaStall") && ModelLibrary.Has("Kaldero");
+            if (models)
+            {
+                SetupCamera(gm, 5.15f, new Vector3(0f, 10f, -11.78f));
+                BuildWithModels(gm);
+            }
+            else
+            {
+                SetupCamera(gm, 6.2f, new Vector3(0f, 10f, -13f));
+                BuildGrayBox(gm);
+            }
+            UsingModels = models;
+        }
+
+        void SetupCamera(GameManager gm, float orthoSize, Vector3 pos)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                cam = camGo.AddComponent<Camera>();
+            }
+            cam.orthographic = true;
+            cam.orthographicSize = orthoSize;
+            cam.transform.position = pos;
+            cam.transform.rotation = Quaternion.Euler(40f, 0f, 0f);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.55f, 0.75f, 0.9f);
+            gm.Cam = cam;
+
+            if (FindFirstObjectByType<Light>() == null)
+            {
+                var lightGo = new GameObject("Sun");
+                var light = lightGo.AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.intensity = 1.1f;
+                lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            }
+        }
+
+        // =====================================================================
+        // Blender models
+        // =====================================================================
+        void BuildWithModels(GameManager gm)
+        {
+            // Compact layout so the camera can zoom in: kitchen at z 2.2, counter at z -2.6, customers at z -3.9.
+            // Kitchen props are scaled up (K) so they are big enough to tap on a phone.
+            root = new GameObject("Carinderia").transform;
+            const float floor = 0.12f;
+            const float trayK = 2.2f;
+            Vector3 kScale = Vector3.one * K;
+
+            CustomerSlotZ = -3.9f;
+            StreetZ = -6f;
+            SlotSpacing = 2.0f;
+            CustomerY = 0f;
+            traySpacing = 1.15f;
+
+            // Street/ground
+            Box("Ground", new Vector3(0f, -0.05f, -2f), new Vector3(40f, 0.1f, 30f), new Color(0.66f, 0.66f, 0.64f));
+            Box("Street", new Vector3(0f, -0.04f, -6.0f), new Vector3(40f, 0.1f, 3.4f), Street);
+
+            // Stall shell (roof hidden so the camera sees inside)
+            var stall = ModelLibrary.Spawn("CarinderiaStall", root, Vector3.zero, 180f, Vector3.one);
+            var roof = ModelLibrary.FindDeep(stall.transform, "Roof");
+            if (roof != null) roof.gameObject.SetActive(false);
+            var signT = ModelLibrary.FindDeep(stall.transform, "TarpSign");
+            sign = signT != null ? signT.gameObject : null;
+
+            // Counter + ulam trays
+            ModelLibrary.Spawn("DisplayCounter", root, new Vector3(0f, floor, -2.6f), 180f, new Vector3(1.75f, 1f, 1.6f));
+            int n = GameDatabase.Recipes.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var recipe = GameDatabase.Recipes[i];
+                var trayRoot = new GameObject("Tray " + recipe.name);
+                trayRoot.transform.SetParent(root, false);
+                trayRoot.transform.localPosition = new Vector3((i - (n - 1) / 2f) * 1.15f, floor + 0.94f, -2.57f);
+                var empty = ModelLibrary.Spawn("Tray", trayRoot.transform, Vector3.zero, 180f, Vector3.one * trayK);
+                string foodModel = i < DishTrayModels.Length ? DishTrayModels[i] : "Tray_Adobo";
+                var full = ModelLibrary.Spawn(foodModel, trayRoot.transform, Vector3.zero, 180f, Vector3.one * trayK) ?? empty;
+                ModelLibrary.AddBoundsCollider(trayRoot, 1.1f);
+                var tray = trayRoot.AddComponent<DishTray>();
+                tray.labelHeight = i % 2 == 0 ? 0.35f : 1.3f; // staggered so labels don't overlap
+                tray.labelWidth = 118f;
+                tray.Init(recipe, full.transform, full != empty ? empty : null, false);
+                gm.Trays[recipe.id] = tray;
+                trayOrder.Add(tray);
+            }
+
+            // Kitchen: two work tables, stove A (2 burners), stove B (3rd burner upgrade), rice pot, LPG
+            Vector3 tableScale = new Vector3(2f, 1f, 1.6f);
+            ModelLibrary.Spawn("WorkTable", root, new Vector3(-2.1f, floor, 2.2f), 180f, tableScale);
+            ModelLibrary.Spawn("WorkTable", root, new Vector3(1.6f, floor, 2.2f), 180f, tableScale);
+            float tableTop = floor + 0.8f;
+            float potY = tableTop + 0.16f * K;
+            ModelLibrary.Spawn("GasStove", root, new Vector3(-2.1f, tableTop, 2.2f), 180f, kScale);
+            var stoveB = ModelLibrary.Spawn("GasStove", root, new Vector3(0.95f, tableTop, 2.2f), 180f, kScale);
+            ModelLibrary.Spawn("LPGTank", root, new Vector3(3.5f, floor, 2.4f), 180f, Vector3.one * 1.3f);
+
+            gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(-2.6f, potY, 2.24f), 0.65f));
+            gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(-1.6f, potY, 2.24f), 1.6f));
+            var b3 = MakeModelBurner("Kalan 3", new Vector3(0.45f, potY, 2.24f), 0.65f);
+            gm.Burners.Add(b3);
+            thirdBurnerObjects.Add(b3.gameObject);
+            if (stoveB != null) thirdBurnerObjects.Add(stoveB);
+
+            var riceRoot = new GameObject("Rice pot");
+            riceRoot.transform.SetParent(root, false);
+            riceRoot.transform.localPosition = new Vector3(2.6f, tableTop, 2.2f);
+            var ricePot = ModelLibrary.Spawn("RicePot", riceRoot.transform, Vector3.zero, 180f, kScale);
+            var kanin = ModelLibrary.FindDeep(ricePot.transform, "Kanin");
+            var lid = ModelLibrary.FindDeep(ricePot.transform, "Lid");
+            ModelLibrary.AddBoundsCollider(riceRoot, 1.2f);
+            gm.RicePot = riceRoot.AddComponent<RicePot>();
+            gm.RicePot.labelHeight = 1.6f;
+            gm.RicePot.Init(kanin != null ? kanin.GetComponent<Renderer>() : null, lid != null ? lid.gameObject : null);
+
+            // Dining area: 2 tables x 3 chairs, each chair is a Seat facing its table
+            foreach (float tx in new[] { -1.9f, 1.9f })
+            {
+                Vector3 table = new Vector3(tx, floor, -0.3f);
+                ModelLibrary.Spawn("MonoblocTable", root, table, 180f, Vector3.one);
+                AddSeat(new Vector3(tx - 0.25f, floor, -0.95f), table);
+                AddSeat(new Vector3(tx + 0.6f, floor, -1.05f), table);
+                AddSeat(new Vector3(tx + 0.25f, floor, 0.35f), table);
+            }
+
+            // Upgrade props
+            fan = ModelLibrary.Spawn("ElectricFan", root, new Vector3(3.4f, floor, 0.9f), 310f, Vector3.one);
+            if (fan != null)
+            {
+                var blades = ModelLibrary.FindDeep(fan.transform, "FanBlades");
+                if (blades != null) blades.gameObject.AddComponent<FanSpin>();
+            }
+        }
+
+        void AddSeat(Vector3 pos, Vector3 table)
+        {
+            Vector3 d = table - pos;
+            float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            ModelLibrary.Spawn("MonoblocChair", root, pos, yaw, Vector3.one);
+
+            var seat = new Seat { position = pos, yaw = yaw, tableCenter = table, approach = new System.Collections.Generic.List<Vector3>() };
+            if (pos.z < table.z)
+            {
+                // Front chair: straight up from the lane
+                seat.approach.Add(new Vector3(pos.x, floorY, laneZ));
+            }
+            else
+            {
+                // Back chair: walk around the side of the table
+                float side = table.x + 0.85f * (pos.x >= table.x ? 1f : -1f);
+                seat.approach.Add(new Vector3(side, floorY, laneZ));
+                seat.approach.Add(new Vector3(side, floorY, pos.z));
+            }
+            Seats.Add(seat);
+        }
+
+        /// <summary>Nearest free, clean seat (or null). Reserves it for the customer.</summary>
+        public Seat ReserveSeat(Customer c)
+        {
+            Seat best = null;
+            float bestD = float.MaxValue;
+            foreach (var s in Seats)
+            {
+                if (!s.Free) continue;
+                float d = (s.position - c.transform.position).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = s; }
+            }
+            if (best != null) best.occupant = c;
+            return best;
+        }
+
+        public bool AnySeatOnlyDirty()
+        {
+            bool anyDirty = false;
+            foreach (var s in Seats) { if (s.Free) return false; if (s.dirty) anyDirty = true; }
+            return anyDirty;
+        }
+
+        public System.Collections.Generic.List<Vector3> PathToSeat(Vector3 from, Seat seat)
+        {
+            float gx = seat.position.x < 0f ? -gapX : gapX;
+            var path = new System.Collections.Generic.List<Vector3>
+            {
+                new Vector3(gx, from.y, from.z),        // along the counter front to the gap
+                new Vector3(gx, floorY, laneZ),          // into the stall
+            };
+            path.AddRange(seat.approach);
+            path.Add(seat.position);
+            return path;
+        }
+
+        public System.Collections.Generic.List<Vector3> PathFromSeat(Seat seat, Vector3 exit)
+        {
+            float gx = seat.position.x < 0f ? -gapX : gapX;
+            var path = new System.Collections.Generic.List<Vector3>();
+            for (int i = seat.approach.Count - 1; i >= 0; i--) path.Add(seat.approach[i]);
+            path.Add(new Vector3(gx, floorY, laneZ));
+            path.Add(new Vector3(gx, 0f, StreetZ));
+            path.Add(exit);
+            return path;
+        }
+
+        /// <summary>Put a plate of food on the table in front of the seat.</summary>
+        public void ServePlate(Seat seat)
+        {
+            ClearPlate(seat);
+            Vector3 pos = seat.position + seat.Forward * 0.45f + Vector3.up * 0.74f;
+            seat.plate = ModelLibrary.Spawn("Plato_Kanin", root, pos, seat.yaw, Vector3.one * 1.5f);
+        }
+
+        /// <summary>Customer finished: leave a dirty plate the player taps to clean.</summary>
+        public void MarkDirty(Seat seat)
+        {
+            seat.occupant = null;
+            seat.dirty = true;
+            if (seat.plate == null) return;
+            foreach (var r in seat.plate.GetComponentsInChildren<Renderer>()) r.material.color = new Color(0.62f, 0.56f, 0.46f);
+            ModelLibrary.AddBoundsCollider(seat.plate, 2.6f); // generous tap target
+            seat.plate.AddComponent<Tappable>().onTap = () => GameManager.Instance.CleanSeat(seat);
+        }
+
+        public void CleanSeat(Seat seat)
+        {
+            seat.dirty = false;
+            ClearPlate(seat);
+        }
+
+        public void ResetSeats()
+        {
+            foreach (var s in Seats) { s.occupant = null; s.dirty = false; ClearPlate(s); }
+        }
+
+        static void ClearPlate(Seat seat)
+        {
+            if (seat.plate != null) Destroy(seat.plate);
+            seat.plate = null;
+        }
+
+        /// <summary>Cleans every dirty plate at the same table as this seat. Returns how many.</summary>
+        public int CleanTable(Seat seat)
+        {
+            int n = 0;
+            foreach (var s in Seats)
+                if (s.dirty && (s.tableCenter - seat.tableCenter).sqrMagnitude < 0.01f) { CleanSeat(s); n++; }
+            return n;
+        }
+
+        /// <summary>One "Clean" label per table (not per plate), so labels never overlap.</summary>
+        public void DrawSeatLabels()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var drawn = new System.Collections.Generic.List<Vector3>();
+            foreach (var s in Seats)
+            {
+                if (!s.dirty || s.plate == null) continue;
+                bool done = false;
+                foreach (var t in drawn) if ((t - s.tableCenter).sqrMagnitude < 0.01f) { done = true; break; }
+                if (done) continue;
+                drawn.Add(s.tableCenter);
+                int count = 0;
+                foreach (var o in Seats) if (o.dirty && (o.tableCenter - s.tableCenter).sqrMagnitude < 0.01f) count++;
+                string text = Lang.T("Linisin", "Clean") + (count > 1 ? " x" + count : "") + "\n(tap)";
+                gm.WorldLabel(s.tableCenter + Vector3.up * 1.3f, text, 100f, true);
+            }
+        }
+
+        Burner MakeModelBurner(string name, Vector3 pos, float labelHeight)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = pos;
+            var kaldero = ModelLibrary.Spawn("Kaldero", go.transform, Vector3.zero, 180f, Vector3.one * K);
+            var laman = ModelLibrary.FindDeep(kaldero.transform, "Laman");
+            ModelLibrary.AddBoundsCollider(go, 1.3f);
+            var burner = go.AddComponent<Burner>();
+            burner.labelHeight = labelHeight;
+            burner.labelWidth = 118f;
+            burner.Init(laman != null ? laman.GetComponent<Renderer>() : null);
+            return burner;
+        }
+
+        // =====================================================================
+        // Gray box (fallback when the models aren't imported)
+        // =====================================================================
+        void BuildGrayBox(GameManager gm)
+        {
+            root = new GameObject("Carinderia (gray box)").transform;
+            CustomerSlotZ = -4.2f;
+            StreetZ = -7f;
+            SlotSpacing = 2.4f;
+            CustomerY = 0.9f;
+            traySpacing = 2.4f;
+
+            // ---------- ground, floor, walls ----------
+            Box("Street", new Vector3(0f, -0.05f, -6f), new Vector3(30f, 0.1f, 8f), Street);
+            Box("Floor", new Vector3(0f, -0.04f, 0.5f), new Vector3(13f, 0.1f, 7f), Concrete);
+            Box("Back wall", new Vector3(0f, 1.6f, 3.9f), new Vector3(13f, 3.2f, 0.2f), Wall);
+            Box("Left wall", new Vector3(-6.5f, 1.6f, 0.5f), new Vector3(0.2f, 3.2f, 7f), Wall);
+            Box("Right wall", new Vector3(6.5f, 1.6f, 0.5f), new Vector3(0.2f, 3.2f, 7f), Wall);
+
+            // ---------- counter + ulam trays ----------
+            Box("Counter", new Vector3(0f, 0.5f, -2.2f), new Vector3(11f, 1f, 1f), Wood);
+            int n = GameDatabase.Recipes.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var recipe = GameDatabase.Recipes[i];
+                float x = (i - (n - 1) / 2f) * 2.4f;
+                var trayGo = Box("Tray " + recipe.name, new Vector3(x, 1.08f, -2.2f), new Vector3(1.8f, 0.16f, 0.8f), Steel);
+                var food = Box("Food", Vector3.zero, Vector3.one, recipe.color, trayGo.transform);
+                food.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+                food.transform.localScale = new Vector3(0.85f, 1f, 0.8f);
+                var tray = trayGo.AddComponent<DishTray>();
+                tray.Init(recipe, food.transform);
+                gm.Trays[recipe.id] = tray;
+                trayOrder.Add(tray);
+            }
+
+            // ---------- kitchen: stove table + burners ----------
+            Box("Stove table", new Vector3(-1.2f, 0.45f, 1.8f), new Vector3(7.5f, 0.9f, 1.4f), Steel);
+            for (int i = 0; i < 3; i++)
+            {
+                var b = MakeBurner("Kalan " + (i + 1), new Vector3(-3.6f + i * 2.4f, 0.9f, 1.8f));
+                gm.Burners.Add(b);
+                if (i == 2) thirdBurnerObjects.Add(b.gameObject);
+            }
+
+            // ---------- rice pot ----------
+            Box("Rice table", new Vector3(4.4f, 0.45f, 1.8f), new Vector3(1.8f, 0.9f, 1.4f), Wood);
+            var riceRoot = new GameObject("Rice pot");
+            riceRoot.transform.SetParent(root);
+            riceRoot.transform.position = new Vector3(4.4f, 0.9f, 1.8f);
+            var pot = Cylinder("Pot", riceRoot.transform, new Vector3(0f, 0.4f, 0f), new Vector3(1.1f, 0.4f, 1.1f), new Color(0.3f, 0.3f, 0.32f));
+            var rice = Cylinder("Rice", riceRoot.transform, new Vector3(0f, 0.82f, 0f), new Vector3(1f, 0.03f, 1f), Color.white);
+            Destroy(rice.GetComponent<Collider>());
+            gm.RicePot = riceRoot.AddComponent<RicePot>();
+            gm.RicePot.Init(rice.GetComponent<Renderer>());
+
+            // ---------- upgrade props ----------
+            fan = new GameObject("Electric fan");
+            fan.transform.SetParent(root);
+            fan.transform.position = new Vector3(-5.8f, 0f, -1f);
+            Cylinder("Fan pole", fan.transform, new Vector3(0f, 0.8f, 0f), new Vector3(0.12f, 0.8f, 0.12f), Color.white);
+            Cylinder("Fan head", fan.transform, new Vector3(0f, 1.7f, 0f), new Vector3(0.7f, 0.08f, 0.7f), new Color(0.3f, 0.6f, 0.9f))
+                .transform.localRotation = Quaternion.Euler(70f, 30f, 0f);
+
+            sign = Box("Tarp sign", new Vector3(0f, 2.3f, 3.75f), new Vector3(8f, 0.9f, 0.1f), new Color(0.95f, 0.8f, 0.2f));
+            AddSignText(sign.transform, "CARINDERIA NI INAY");
+        }
+
+        public void ApplyUpgrades(SaveData d)
+        {
+            foreach (var go in thirdBurnerObjects) if (go != null) go.SetActive(d.burners >= 3);
+            if (fan != null) fan.SetActive(d.hasFan);
+            if (sign != null) sign.SetActive(d.hasSignage);
+            ArrangeTrays();
+        }
+
+        /// <summary>Show only the trays of unlocked recipes, centered on the counter.</summary>
+        void ArrangeTrays()
+        {
+            var gm = GameManager.Instance;
+            var visible = new System.Collections.Generic.List<DishTray>();
+            foreach (var t in trayOrder)
+            {
+                bool on = gm != null && gm.IsUnlocked(t.Recipe.id);
+                t.gameObject.SetActive(on);
+                if (on) visible.Add(t);
+            }
+            for (int i = 0; i < visible.Count; i++)
+            {
+                var p = visible[i].transform.localPosition;
+                visible[i].transform.localPosition = new Vector3((i - (visible.Count - 1) / 2f) * traySpacing, p.y, p.z);
+                if (UsingModels || traySpacing < 2f) visible[i].labelHeight = i % 2 == 0 ? 0.35f : 1.3f;
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        Burner MakeBurner(string name, Vector3 pos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root);
+            go.transform.position = pos;
+            Cylinder("Burner ring", go.transform, new Vector3(0f, 0.04f, 0f), new Vector3(0.9f, 0.04f, 0.9f), new Color(0.15f, 0.15f, 0.15f));
+            Cylinder("Kaldero", go.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1.3f, 0.35f, 1.3f), new Color(0.6f, 0.6f, 0.62f));
+            var contents = Cylinder("Laman", go.transform, new Vector3(0f, 0.82f, 0f), new Vector3(1.15f, 0.03f, 1.15f), Color.gray);
+            Destroy(contents.GetComponent<Collider>());
+            var burner = go.AddComponent<Burner>();
+            burner.Init(contents.GetComponent<Renderer>());
+            return burner;
+        }
+
+        GameObject Box(string name, Vector3 pos, Vector3 scale, Color c, Transform parent = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent != null ? parent : root, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().material.color = c;
+            return go;
+        }
+
+        GameObject Cylinder(string name, Transform parent, Vector3 localPos, Vector3 scale, Color c)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().material.color = c;
+            return go;
+        }
+
+        static void AddSignText(Transform parent, string text)
+        {
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) return;
+            var go = new GameObject("Sign text");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0f, -0.6f);
+            go.transform.localScale = new Vector3(1f / 8f, 1f, 1f) * 0.1f;
+            var tm = go.AddComponent<TextMesh>();
+            tm.font = font;
+            tm.text = text;
+            tm.fontSize = 64;
+            tm.characterSize = 1f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.color = new Color(0.6f, 0.1f, 0.1f);
+            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+        }
+    }
+}

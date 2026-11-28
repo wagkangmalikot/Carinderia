@@ -1,0 +1,466 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Carinderia.Tests
+{
+    /// <summary>
+    /// Play Mode tests for the carinderia game loop.
+    /// Run: Window > General > Test Runner > PlayMode > Run All.
+    /// Each test builds the stall in its own empty scene and uses a separate save file,
+    /// so your real save is never touched.
+    /// </summary>
+    public class CarinderiaPlayTests
+    {
+        Scene scene;
+        GameManager gm;
+
+        // ---------------------------------------------------------------- setup
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            Time.timeScale = 1f;
+            GameManager.SaveFileName = "carinderia_test_save.json";
+            DeleteTestSave();
+            scene = SceneManager.CreateScene("CarinderiaTest_" + Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(scene);
+            gm = new GameObject("GameManager").AddComponent<GameManager>();
+            yield return null; // Start(): load save, build stall, start day 1
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            Time.timeScale = 1f;
+            if (scene.IsValid() && scene.isLoaded)
+            {
+                var op = SceneManager.UnloadSceneAsync(scene);
+                while (op != null && !op.isDone) yield return null;
+            }
+            DeleteTestSave();
+            GameManager.SaveFileName = "carinderia_save.json";
+        }
+
+        static void DeleteTestSave()
+        {
+            string p = Path.Combine(Application.persistentDataPath, "carinderia_test_save.json");
+            foreach (var f in new[] { p, p + ".bak", p + ".tmp" })
+                if (File.Exists(f)) File.Delete(f);
+        }
+
+        static IEnumerator WaitFor(Func<bool> condition, float timeoutSeconds, string what)
+        {
+            float t = 0f;
+            while (!condition())
+            {
+                t += Time.unscaledDeltaTime;
+                if (t > timeoutSeconds) Assert.Fail("Timed out waiting for: " + what);
+                yield return null;
+            }
+        }
+
+        // Cooks one batch on burner 0 and moves it to the tray (fast-forwarded).
+        IEnumerator CookToTray(string recipeId, int burner = 0, int stars = 3)
+        {
+            gm.Test_BuyFor(recipeId);
+            gm.Test_Cook(recipeId, burner, stars);
+            float oldScale = Time.timeScale;
+            Time.timeScale = 10f;
+            var b = gm.Burners[burner];
+            yield return WaitFor(() => b.State == BurnerState.Done, 10f, recipeId + " to finish cooking");
+            b.GetComponent<Tappable>().Tap();
+            Time.timeScale = oldScale;
+        }
+
+        IEnumerator SpawnWaitingCustomer(Dictionary<string, int> order, bool dineIn, Action<Customer> got)
+        {
+            gm.Spawner.Spawning = false; // only our customer
+            var c = gm.Spawner.Test_Spawn(order);
+            Assert.IsNotNull(c, "customer should spawn");
+            c.Test_SetDineIn(dineIn);
+            float oldScale = Time.timeScale;
+            Time.timeScale = 5f;
+            yield return WaitFor(() => c.State == CustomerState.Waiting, 10f, "customer to reach the counter");
+            Time.timeScale = oldScale;
+            got(c);
+        }
+
+        static Dictionary<string, int> Order(params (string id, int n)[] items) =>
+            items.ToDictionary(i => i.id, i => i.n);
+
+        // ---------------------------------------------------------------- 1. Boot
+        [UnityTest]
+        public IEnumerator T01_Boot_BuildsStallWithModels()
+        {
+            Assert.AreEqual(Phase.Palengke, gm.CurrentPhase, "day starts at the market");
+            Assert.AreEqual(1, gm.Data.day);
+            Assert.AreEqual(1000, gm.Data.money);
+            Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
+            Assert.AreEqual(4, gm.Trays.Count, "4 ulam trays built");
+            Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "2 unlocked at the start");
+            Assert.AreEqual(3, gm.Burners.Count, "3 burners (3rd is an upgrade)");
+            Assert.IsTrue(gm.Burners[0].gameObject.activeInHierarchy);
+            Assert.IsFalse(gm.Burners[2].gameObject.activeInHierarchy, "3rd burner hidden until bought");
+            Assert.IsNotNull(gm.RicePot);
+            Assert.AreEqual(6, gm.Builder.Seats.Count, "2 tables x 3 seats");
+            Assert.AreEqual(1, gm.GetPantry(GameDatabase.RiceIngredientId), "starter rice");
+            yield return null;
+        }
+
+        // ---------------------------------------------------------------- 2. Market
+        [UnityTest]
+        public IEnumerator T02_Market_BuyIngredientsAndMoneyLimit()
+        {
+            gm.Test_BuyFor("adobo");
+            Assert.AreEqual(1000 - 175, gm.Data.money, "adobo ingredients cost P175");
+            Assert.AreEqual(1, gm.BatchesPossible(GameDatabase.GetRecipe("adobo")));
+
+            gm.Data.money = 10;
+            Assert.IsFalse(gm.Test_Buy("baboy"), "can't buy pork with P10");
+            Assert.AreEqual(10, gm.Data.money, "money unchanged after a failed buy");
+            yield return null;
+        }
+
+        // ---------------------------------------------------------------- 3. Cooking
+        [UnityTest]
+        public IEnumerator T03_Cooking_DoneGoesToTray_LeftTooLongBurns()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo", 0, 3);
+            Assert.AreEqual(6, gm.Trays["adobo"].Servings, "one kaldero = 6 servings");
+            Assert.AreEqual(3f, gm.Trays["adobo"].AvgStars, 0.01f);
+            Assert.AreEqual(BurnerState.Empty, gm.Burners[0].State);
+
+            // Second batch: don't collect it
+            gm.Test_BuyFor("adobo");
+            gm.Test_Cook("adobo", 1, 2);
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.Burners[1].State == BurnerState.Burnt, 10f, "unattended adobo to burn");
+            gm.Burners[1].GetComponent<Tappable>().Tap();
+            Assert.AreEqual(BurnerState.Empty, gm.Burners[1].State, "tapping burnt pot clears it");
+            Assert.AreEqual(6, gm.Trays["adobo"].Servings, "burnt food never reaches the tray");
+        }
+
+        [Test]
+        public void T04_MiniGame_StarsFromHits()
+        {
+            Assert.AreEqual(1, CookingMiniGame.StarsFor(0));
+            Assert.AreEqual(1, CookingMiniGame.StarsFor(1));
+            Assert.AreEqual(2, CookingMiniGame.StarsFor(2));
+            Assert.AreEqual(3, CookingMiniGame.StarsFor(3));
+        }
+
+        // ---------------------------------------------------------------- 4. Rice
+        [UnityTest]
+        public IEnumerator T05_RicePot_CooksEightCupsAndSelects()
+        {
+            gm.Test_GoToStall();
+            gm.RicePot.GetComponent<Tappable>().Tap();
+            Assert.AreEqual(0, gm.GetPantry(GameDatabase.RiceIngredientId), "1 kilo bigas used");
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.RicePot.Cups == 8, 10f, "rice to cook");
+            gm.RicePot.GetComponent<Tappable>().Tap();
+            Assert.AreEqual(GameDatabase.RiceId, gm.SelectedItem, "tapping cooked rice selects it");
+            Assert.IsTrue(gm.RicePot.TakeCup());
+            Assert.AreEqual(7, gm.RicePot.Cups);
+        }
+
+        // ---------------------------------------------------------------- 5. Serving + sukli
+        [UnityTest]
+        public IEnumerator T06_Serve_ComboOrder_CorrectChange()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.RicePot.GetComponent<Tappable>().Tap();
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.RicePot.Cups > 0, 10f, "rice");
+            Time.timeScale = 1f;
+            gm.Test_OpenStall();
+
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1), (GameDatabase.RiceId, 1)), false, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(Modal.None, gm.ActiveModal, "order not complete yet");
+            gm.Select(GameDatabase.RiceId);
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(Modal.Payment, gm.ActiveModal, "complete order opens the sukli screen");
+            Assert.AreEqual(62, gm.Payment.Test_Total, "adobo P50 + rice P12");
+            Assert.AreEqual(5, gm.Trays["adobo"].Servings);
+
+            int before = gm.Data.money;
+            gm.Payment.Test_SetPaid(100);
+            gm.Payment.Test_Give(20, 10, 5, 1, 1, 1); // P38
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            int gained = gm.Data.money - before;
+            Assert.That(gained, Is.InRange(62, 72), "total + tip (0-10)");
+            Assert.AreEqual(1, gm.Test_Served);
+            Assert.AreEqual(1, gm.Test_PaymentsCorrect, "correct on first try");
+        }
+
+        [UnityTest]
+        public IEnumerator T07_WrongItem_Frowns_ShortChange_MustFix()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            yield return CookToTray("sinigang", 1);
+            gm.Test_OpenStall();
+
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Select("sinigang");
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(0.8f, c.Happiness, 0.001f, "wrong item lowers happiness");
+            Assert.AreEqual(6, gm.Trays["sinigang"].Servings, "wrong item is not used up");
+
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(Modal.Payment, gm.ActiveModal);
+            gm.Payment.Test_SetPaid(100);
+            gm.Payment.Test_Give(20); // correct is 50
+            Assert.AreEqual(Modal.Payment, gm.ActiveModal, "short change keeps the payment open");
+            Assert.IsNotEmpty(gm.Payment.Test_Feedback);
+            gm.Payment.Test_Give(50);
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            Assert.AreEqual(0, gm.Test_PaymentsCorrect, "not correct on first try");
+            Assert.AreEqual(1, gm.Test_Served);
+        }
+
+        [UnityTest]
+        public IEnumerator T08_TooMuchChange_LosesMoneyUnlessHonest()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            int before = gm.Data.money;
+            gm.Payment.Test_SetPaid(100);
+            gm.Payment.Test_Give(50, 10); // P60, correct is P50
+            int gained = gm.Data.money - before;
+            Assert.That(gained == 50 || gained == 40, "honest customer returns it (50) or you lose P10 (40), got " + gained);
+        }
+
+        // ---------------------------------------------------------------- 6. Patience
+        [UnityTest]
+        public IEnumerator T09_Patience_RunsOut_CustomerLeaves()
+        {
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            float rep = gm.Data.reputation;
+            c.Test_SetPatience(0.05f);
+            yield return WaitFor(() => gm.Test_Lost == 1, 5f, "impatient customer to leave");
+            Assert.AreEqual(rep - 0.15f, gm.Data.reputation, 0.001f);
+            Assert.AreEqual(CustomerState.Leaving, c.State);
+        }
+
+        // ---------------------------------------------------------------- 7. Dine-in
+        [UnityTest]
+        public IEnumerator T10_DineIn_SitEatLeaveDirtyPlate_Clean()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), true, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            gm.Payment.Test_SetPaid(50);
+            gm.Payment.Test_Give();
+            Assert.AreEqual(CustomerState.GoingToSeat, c.State, "dine-in customer walks to a seat");
+
+            Time.timeScale = 10f;
+            yield return WaitFor(() => c.State == CustomerState.Eating, 15f, "customer to sit down");
+            var seat = gm.Builder.Seats.First(s => s.occupant == c);
+            Assert.IsNotNull(seat.plate, "a plate is served at the seat");
+
+            yield return WaitFor(() => seat.dirty, 15f, "customer to finish eating");
+            Assert.IsFalse(seat.Free, "dirty seat can't be used");
+            float rep = gm.Data.reputation;
+            seat.plate.GetComponent<Tappable>().Tap();
+            Assert.IsTrue(seat.Free, "cleaning frees the seat");
+            Assert.IsNull(seat.plate);
+            Assert.AreEqual(rep + 0.02f, gm.Data.reputation, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator T11_DineIn_AllSeatsDirty_TakesOutAndComplains()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_OpenStall();
+            foreach (var s in gm.Builder.Seats) gm.Builder.MarkDirty(s);
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), true, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            float rep = gm.Data.reputation;
+            gm.Payment.Test_SetPaid(50);
+            gm.Payment.Test_Give();
+            Assert.AreEqual(CustomerState.Leaving, c.State, "no clean seat -> take-out");
+            // +0.05 for a happy customer, -0.05 for the dirty tables
+            Assert.AreEqual(rep, gm.Data.reputation, 0.001f, "dirty tables cancel out the happy-customer bonus");
+        }
+
+        // ---------------------------------------------------------------- 8. Closing + save
+        [UnityTest]
+        public IEnumerator T12_Closing_SellLeftovers_SpoilAndSave()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_BuyFor("adobo"); // leftover raw ingredients (pork spoils, toyo keeps)
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+
+            gm.Test_CloseDay();
+            Assert.AreEqual(Phase.Closing, gm.CurrentPhase);
+            int before = gm.Data.money;
+            gm.Test_SellLeftovers();
+            Assert.AreEqual(before + 6 * GameDatabase.LeftoverSalePrice, gm.Data.money, "6 leftover servings x P15");
+            Assert.AreEqual(0, gm.Trays["adobo"].Servings);
+
+            gm.Test_FinishClosing();
+            Assert.AreEqual(Phase.Upgrades, gm.CurrentPhase);
+            Assert.AreEqual(2, gm.Data.day);
+            Assert.AreEqual(0, gm.GetPantry("baboy"), "pork spoils overnight");
+            Assert.AreEqual(1, gm.GetPantry("toyo"), "soy sauce keeps");
+
+            Assert.IsTrue(File.Exists(gm.Test_SavePath), "end of day autosaves");
+            var saved = JsonUtility.FromJson<SaveData>(File.ReadAllText(gm.Test_SavePath));
+            Assert.AreEqual(2, saved.day);
+            Assert.AreEqual(gm.Data.money, saved.money);
+            Assert.IsTrue(saved.pantry.Any(e => e.id == "toyo" && e.value == 1), "pantry saved");
+        }
+
+        // ---------------------------------------------------------------- 9. Upgrades
+        [UnityTest]
+        public IEnumerator T13_Upgrades_FanAndThirdBurner()
+        {
+            gm.Data.money = 5000;
+            Assert.IsTrue(gm.Test_BuyFan());
+            Assert.IsTrue(gm.Data.hasFan);
+            Assert.AreEqual(4400, gm.Data.money);
+            Assert.IsTrue(gm.Test_BuyThirdBurner());
+            Assert.IsTrue(gm.Burners[2].gameObject.activeInHierarchy, "3rd burner appears");
+            gm.Data.hasFan = false;
+            gm.Data.money = 100;
+            Assert.IsFalse(gm.Test_BuyFan(), "can't afford the fan with P100");
+            Assert.AreEqual(100, gm.Data.money);
+            yield return null;
+        }
+
+        // ---------------------------------------------------------------- 10. Language
+        [Test]
+        public void T14_Language_EnglishAndFilipino()
+        {
+            bool original = Lang.English;
+            try
+            {
+                Lang.English = true;
+                Assert.AreEqual("Rice", GameDatabase.DisplayName(GameDatabase.RiceId));
+                Assert.AreEqual("Soy sauce", GameDatabase.GetIngredient("toyo").Name);
+                Assert.AreEqual("Add the pork", GameDatabase.GetRecipe("adobo").Steps[0]);
+                Lang.English = false;
+                Assert.AreEqual("Kanin", GameDatabase.DisplayName(GameDatabase.RiceId));
+                Assert.AreEqual("Toyo", GameDatabase.GetIngredient("toyo").Name);
+                Assert.AreEqual("Ilagay ang baboy", GameDatabase.GetRecipe("adobo").Steps[0]);
+                foreach (var r in GameDatabase.Recipes)
+                    Assert.AreEqual(r.steps.Length, r.stepsEn.Length, r.name + " has every step in both languages");
+            }
+            finally { Lang.English = original; }
+        }
+
+        // ---------------------------------------------------------------- 11. Recipe unlocks
+        [UnityTest]
+        public IEnumerator T16_Recipes_StartWithTwo_UnlockMore()
+        {
+            Assert.IsTrue(gm.IsUnlocked("adobo"));
+            Assert.IsTrue(gm.IsUnlocked("sinigang"));
+            Assert.IsFalse(gm.IsUnlocked("menudo"), "menudo starts locked");
+            Assert.IsFalse(gm.IsUnlocked("pinakbet"), "pinakbet starts locked");
+            Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "only 2 trays on the counter");
+            var market = gm.Test_MarketIngredientIds();
+            Assert.IsFalse(market.Contains("tomato_sauce"), "menudo-only ingredients hidden at the market");
+            Assert.IsFalse(market.Contains("gulay_pinakbet"), "pinakbet-only ingredients hidden at the market");
+
+            gm.Data.money = 5000;
+            Assert.IsTrue(gm.Test_UnlockRecipe("menudo"));
+            Assert.IsTrue(gm.IsUnlocked("menudo"));
+            Assert.AreEqual(4600, gm.Data.money, "menudo costs P400");
+            Assert.AreEqual(3, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "menudo tray appears");
+            Assert.IsTrue(gm.Test_MarketIngredientIds().Contains("tomato_sauce"));
+            Assert.IsFalse(gm.Test_UnlockRecipe("menudo"), "can't buy the same recipe twice");
+
+            var saved = JsonUtility.FromJson<SaveData>(File.ReadAllText(gm.Test_SavePath));
+            Assert.IsTrue(saved.unlockedRecipes.Contains("menudo"), "unlock is saved");
+
+            gm.Data.money = 100;
+            Assert.IsFalse(gm.Test_UnlockRecipe("pinakbet"), "can't afford pinakbet with P100");
+            yield return null;
+        }
+
+        // ---------------------------------------------------------------- 12. Suki loan (no softlock)
+        [UnityTest]
+        public IEnumerator T17_SukiLoan_WhenBroke_RepaidFromSales()
+        {
+            gm.Test_ClearPantry();
+            gm.Data.money = 50; // can't afford pork (P120)
+            gm.Test_StartDay();
+            Assert.AreEqual(GameDatabase.SukiLoanAmount, gm.Data.loan, "broke player gets a suki loan");
+            Assert.AreEqual(50 + GameDatabase.SukiLoanAmount, gm.Data.money);
+            Assert.GreaterOrEqual(gm.Data.money, gm.CheapestBatchCost(), "loan is enough to cook at least one batch");
+
+            gm.Data.money = 0;
+            gm.Test_StartDay();
+            Assert.AreEqual(0, gm.Data.money, "only one loan at a time");
+
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Data.money = 300;
+            gm.Test_SetDayEarnings(300);
+            gm.Test_CloseDay();
+            Assert.AreEqual(GameDatabase.SukiLoanAmount - 150, gm.Data.loan, "half of today's sales repay the loan");
+            Assert.AreEqual(150, gm.Data.money);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T18_CleaningOnePlate_CleansWholeTable()
+        {
+            gm.Test_GoToStall();
+            var table = gm.Builder.Seats[0].tableCenter;
+            var sameTable = gm.Builder.Seats.Where(s => (s.tableCenter - table).sqrMagnitude < 0.01f).ToList();
+            Assert.AreEqual(3, sameTable.Count);
+            gm.Builder.MarkDirty(sameTable[0]);
+            gm.Builder.MarkDirty(sameTable[1]);
+            float rep = gm.Data.reputation;
+            gm.CleanSeat(sameTable[0]);
+            Assert.IsTrue(sameTable[0].Free && sameTable[1].Free, "both plates at the table cleaned");
+            Assert.AreEqual(rep + 0.04f, gm.Data.reputation, 0.001f, "+0.02 rep per plate");
+            yield return null;
+        }
+
+        // ---------------------------------------------------------------- 13. Full day (soak)
+        [UnityTest]
+        public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
+        {
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            Time.timeScale = 20f; // 150 s lunch rush in ~8 s
+            yield return WaitFor(() => gm.CurrentPhase == Phase.Closing, 60f, "lunch rush to end and the stall to close");
+            Assert.Greater(gm.Test_Lost, 0, "unserved customers came and left");
+        }
+    }
+}

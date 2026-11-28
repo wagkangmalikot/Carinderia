@@ -1,0 +1,244 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+
+namespace Carinderia
+{
+    public enum CustomerState { Walking, Waiting, Paying, GoingToSeat, Eating, Leaving }
+
+    public partial class Customer : MonoBehaviour
+    {
+        public CustomerState State;
+        public float Happiness { get; private set; } = 1f;
+        public float Patience { get; private set; }
+        public float MaxPatience { get; private set; }
+        public int Slot { get; private set; }
+        public bool WantsDineIn { get; private set; }
+        public bool InLine => State == CustomerState.Walking || State == CustomerState.Waiting || State == CustomerState.Paying;
+
+        readonly Dictionary<string, int> ordered = new Dictionary<string, int>();
+        readonly Dictionary<string, int> needed = new Dictionary<string, int>();
+        float starSum;
+        int starCount;
+
+        Vector3 target, exitPoint;
+        const float Speed = 4f;
+        Material[] mats;
+        Color baseColor, currentTint;
+        float frownUntil;
+        bool isModel;
+        string modelName;
+        Transform visual;     // standing model child (bobs while walking)
+        GameObject seatedVisual;
+        float feetOffset;     // distance from pivot down to the feet
+        readonly Queue<Vector3> path = new Queue<Vector3>();
+        Seat seat;
+        float eatTime, eatTotal;
+
+        public void Init(Dictionary<string, int> order, Vector3 slotPos, Vector3 exit, float patience, int slot,
+                         bool model = false, string modelId = null)
+        {
+            modelName = modelId;
+            WantsDineIn = Random.value < 0.6f;
+            foreach (var kv in order) { ordered[kv.Key] = kv.Value; needed[kv.Key] = kv.Value; }
+            target = slotPos;
+            exitPoint = exit;
+            MaxPatience = Patience = patience;
+            Slot = slot;
+            State = CustomerState.Walking;
+            isModel = model;
+            visual = model && transform.childCount > 0 ? transform.GetChild(0) : null;
+            feetOffset = model ? 0f : 0.9f;
+            CollectMaterials();
+            baseColor = model ? Color.white : Random.ColorHSV(0f, 1f, 0.35f, 0.6f, 0.6f, 0.9f);
+            SetTint(baseColor);
+            gameObject.AddComponent<Tappable>().onTap = () => GameManager.Instance.ServeSelectedTo(this);
+        }
+
+        public int Total => ordered.Sum(kv => GameDatabase.ItemPrice(kv.Key) * kv.Value);
+        public bool Needs(string id) => needed.TryGetValue(id, out int n) && n > 0;
+        public bool OrderComplete => needed.Values.All(v => v <= 0);
+        public float AvgStars => starCount > 0 ? starSum / starCount : 2f;
+
+        public void Deliver(string id, float stars)
+        {
+            needed[id] = needed[id] - 1;
+            if (id != GameDatabase.RiceId) { starSum += stars; starCount++; }
+        }
+
+        public void Frown()
+        {
+            Happiness = Mathf.Max(0f, Happiness - 0.2f);
+            frownUntil = Time.time + 1.2f;
+        }
+
+        void CollectMaterials()
+        {
+            mats = GetComponentsInChildren<Renderer>(true).Select(r => r.material).ToArray();
+            currentTint = new Color(-1f, -1f, -1f, -1f); // force re-tint
+        }
+
+        public void Leave(bool happy)
+        {
+            State = CustomerState.Leaving;
+            path.Clear();
+            target = exitPoint;
+            SetTint(happy ? Color.Lerp(baseColor, Color.green, isModel ? 0.25f : 0.4f) : Color.Lerp(baseColor, Color.red, isModel ? 0.3f : 0.5f));
+        }
+
+        /// <summary>Walk into the stall to a reserved seat and eat.</summary>
+        public void GoSit(Seat s, List<Vector3> route)
+        {
+            seat = s;
+            State = CustomerState.GoingToSeat;
+            path.Clear();
+            foreach (var p in route) path.Enqueue(p);
+            target = path.Dequeue();
+        }
+
+        void SitDown()
+        {
+            var gm = GameManager.Instance;
+            transform.position = seat.position;
+            transform.rotation = Quaternion.Euler(0f, seat.yaw, 0f);
+            if (seatedVisual == null && !string.IsNullOrEmpty(modelName))
+            {
+                seatedVisual = ModelLibrary.Spawn(modelName + "_Seated", transform, Vector3.zero, 0f, Vector3.one);
+                CollectMaterials();
+            }
+            if (seatedVisual != null)
+            {
+                seatedVisual.SetActive(true);
+                if (visual != null) visual.gameObject.SetActive(false);
+            }
+            gm.Builder.ServePlate(seat);
+            eatTotal = eatTime = Random.Range(9f, 14f);
+            State = CustomerState.Eating;
+        }
+
+        void StandUpAndLeave()
+        {
+            var gm = GameManager.Instance;
+            if (seatedVisual != null) seatedVisual.SetActive(false);
+            if (visual != null) visual.gameObject.SetActive(true);
+            gm.Builder.MarkDirty(seat);
+            var route = gm.Builder.PathFromSeat(seat, exitPoint);
+            seat = null;
+            State = CustomerState.Leaving;
+            path.Clear();
+            foreach (var p in route) path.Enqueue(p);
+            target = path.Dequeue();
+            SetTint(Color.Lerp(baseColor, Color.green, isModel ? 0.25f : 0.4f));
+        }
+
+        void SetTint(Color c)
+        {
+            if (c == currentTint) return;
+            currentTint = c;
+            foreach (var m in mats) m.color = c;
+        }
+
+        void Update()
+        {
+            switch (State)
+            {
+                case CustomerState.Walking:
+                    if (MoveToTarget()) State = CustomerState.Waiting;
+                    break;
+
+                case CustomerState.Waiting:
+                    FaceTowards(Vector3.forward); // look at the ulam
+                    Patience -= Time.deltaTime;
+                    if (Patience <= 0f) GameManager.Instance.OnCustomerLost(this);
+                    break;
+
+                case CustomerState.Paying:
+                    break; // patience frozen while you count the sukli
+
+                case CustomerState.GoingToSeat:
+                    if (MoveToTarget() && !NextWaypoint()) SitDown();
+                    break;
+
+                case CustomerState.Eating:
+                    eatTime -= Time.deltaTime;
+                    if (eatTime <= 0f) StandUpAndLeave();
+                    break;
+
+                case CustomerState.Leaving:
+                    if (MoveToTarget() && !NextWaypoint()) Destroy(gameObject);
+                    break;
+            }
+
+            if (InLine)
+                SetTint(Time.time < frownUntil ? Color.Lerp(baseColor, Color.red, 0.6f) : baseColor);
+
+            if (visual != null)
+            {
+                bool walking = State == CustomerState.Walking || State == CustomerState.Leaving || State == CustomerState.GoingToSeat;
+                float bob = walking ? Mathf.Abs(Mathf.Sin(Time.time * 12f)) * 0.06f : 0f;
+                visual.localPosition = new Vector3(0f, bob, 0f);
+            }
+        }
+
+        bool MoveToTarget()
+        {
+            Vector3 dir = target - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.0001f) FaceTowards(dir);
+            transform.position = Vector3.MoveTowards(transform.position, target, Speed * Time.deltaTime);
+            return (transform.position - target).sqrMagnitude < 0.001f;
+        }
+
+        bool NextWaypoint()
+        {
+            if (path.Count == 0) return false;
+            target = path.Dequeue();
+            return true;
+        }
+
+        void FaceTowards(Vector3 dir)
+        {
+            if (!isModel) return;
+            var want = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, want, Time.deltaTime * 10f);
+        }
+
+        public void DrawLabel()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            if (State == CustomerState.Eating)
+            {
+                if (!gm.WorldToGui(transform.position + Vector3.up * 1.55f, out Vector2 e)) return;
+                GUI.Box(new Rect(e.x - 55f, e.y - 34f, 110f, 34f), GUIContent.none, gm.StyleBox);
+                GUI.Label(new Rect(e.x - 50f, e.y - 34f, 100f, 24f), Lang.T("Kumakain...", "Eating..."), gm.StyleLabelSmall);
+                gm.Bar(new Rect(e.x - 48f, e.y - 10f, 96f, 6f), 1f - eatTime / eatTotal, new Color(1f, 0.8f, 0.3f));
+                return;
+            }
+            if (!InLine) return;
+
+            var sb = new StringBuilder();
+            foreach (var kv in ordered)
+            {
+                int done = kv.Value - needed[kv.Key];
+                sb.Append(GameDatabase.DisplayName(kv.Key)).Append("  ").Append(done).Append('/').Append(kv.Value);
+                if (done >= kv.Value) sb.Append(" ok");
+                sb.Append('\n');
+            }
+            if (State == CustomerState.Paying) sb.Append(Lang.T("Nagbabayad...", "Paying..."));
+            string text = sb.ToString().TrimEnd('\n');
+
+            // Bubble sits BELOW the customer so it doesn't cover the trays.
+            if (!gm.WorldToGui(transform.position + Vector3.down * (feetOffset + 0.2f), out Vector2 p)) return;
+            const float w = 125f;
+            float h = gm.StyleLabelSmall.CalcHeight(new GUIContent(text), w - 12f) + 22f;
+            GUI.Box(new Rect(p.x - w / 2f, p.y, w, h), GUIContent.none, gm.StyleBox);
+            GUI.Label(new Rect(p.x - w / 2f + 6f, p.y + 2f, w - 12f, h - 16f), text, gm.StyleLabelSmall);
+
+            float fill = MaxPatience > 0f ? Patience / MaxPatience : 0f;
+            Color c = fill > 0.5f ? Color.green : fill > 0.25f ? Color.yellow : Color.red;
+            gm.Bar(new Rect(p.x - w / 2f + 6f, p.y + h - 12f, w - 12f, 8f), fill, c);
+        }
+    }
+}

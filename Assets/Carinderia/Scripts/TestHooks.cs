@@ -1,0 +1,59 @@
+using System.Collections.Generic;
+
+namespace Carinderia
+{
+    // Small entry points used only by the automated tests (Assets/Carinderia/Tests).
+    // They call the same code the buttons call, without needing clicks.
+
+    public partial class GameManager
+    {
+        public bool Test_Buy(string ingredientId) => Buy(GameDatabase.GetIngredient(ingredientId));
+        public void Test_BuyFor(string recipeId) => BuyMissingFor(GameDatabase.GetRecipe(recipeId));
+        public void Test_GoToStall() => GoToStall();
+        public void Test_OpenStall() => OpenStall();
+        public void Test_CloseDay() => EnterClosing();
+        public void Test_SellLeftovers() => SellLeftovers();
+        public void Test_FinishClosing() => FinishClosing();
+        public void Test_StartDay() => StartDay();
+        public bool Test_BuyFan() => TryBuyUpgrade(600, () => Data.hasFan = true);
+        public bool Test_BuyThirdBurner() => TryBuyUpgrade(1500, () => Data.burners = 3);
+        public bool Test_UnlockRecipe(string recipeId) => TryUnlockRecipe(GameDatabase.GetRecipe(recipeId));
+        public List<string> Test_MarketIngredientIds() => MarketIngredients().ConvertAll(i => i.id);
+        public string Test_SavePath => SavePath;
+        public int Test_Served => served;
+        public int Test_Lost => lost;
+        public int Test_PaymentsCorrect => paymentsCorrect;
+        public int Test_DayEarnings => dayEarnings;
+        public void Test_SetDayEarnings(int v) => dayEarnings = v;
+        public void Test_ClearPantry() => pantry.Clear();
+
+        /// <summary>Cook without the mini-game: uses the ingredients and puts the dish on a burner.</summary>
+        public void Test_Cook(string recipeId, int burnerIndex, int stars)
+        {
+            var r = GameDatabase.GetRecipe(recipeId);
+            foreach (var kv in r.ingredients) AddPantry(kv.Key, -kv.Value);
+            MenuToday.Add(r.id);
+            Burners[burnerIndex].StartCooking(r, stars);
+        }
+    }
+
+    public partial class Customer
+    {
+        public void Test_SetPatience(float p) { Patience = p; if (MaxPatience < p) MaxPatience = p; }
+        public void Test_SetDineIn(bool v) => WantsDineIn = v;
+    }
+
+    public partial class PaymentController
+    {
+        public int Test_Total => total;
+        public int Test_Paid => paid;
+        public string Test_Feedback => feedback;
+        public void Test_SetPaid(int amount) => paid = amount;
+        public void Test_Give(params int[] coins) { given.Clear(); given.AddRange(coins); Give(); }
+    }
+
+    public partial class CustomerSpawner
+    {
+        public Customer Test_Spawn(Dictionary<string, int> order) => TrySpawn(order);
+    }
+}

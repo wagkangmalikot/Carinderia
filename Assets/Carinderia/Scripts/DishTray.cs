@@ -1,0 +1,83 @@
+using UnityEngine;
+
+namespace Carinderia
+{
+    /// <summary>Display tray of one ulam on the counter. Tap to select that dish for serving.</summary>
+    public class DishTray : MonoBehaviour
+    {
+        public RecipeDef Recipe { get; private set; }
+        public int Servings { get; private set; }
+        public float AvgStars { get; private set; }
+
+        public float labelHeight = 0.7f;
+        public float labelWidth = 140f;
+        Transform food;
+        GameObject emptyVisual;
+        bool scaleFood;
+        const int VisualMax = 12;
+
+        /// <param name="foodVisual">Shown when there are servings.</param>
+        /// <param name="emptyTray">Optional: shown when the tray is empty (model version).</param>
+        /// <param name="scaleByServings">Gray box: squash the food block as servings run out.</param>
+        public void Init(RecipeDef r, Transform foodVisual, GameObject emptyTray = null, bool scaleByServings = true)
+        {
+            Recipe = r;
+            food = foodVisual;
+            emptyVisual = emptyTray;
+            scaleFood = scaleByServings;
+            var tap = gameObject.AddComponent<Tappable>();
+            tap.onTap = OnTapped;
+            UpdateVisual();
+        }
+
+        void OnTapped()
+        {
+            var gm = GameManager.Instance;
+            if (Servings <= 0) { gm.Toast(Lang.T("Walang " + Recipe.name + ". Magluto muna sa kalan.", "No " + Recipe.name + " yet. Cook some on a stove first.")); return; }
+            gm.Select(Recipe.id);
+        }
+
+        public void Add(int n, int stars)
+        {
+            if (n <= 0) return;
+            AvgStars = (AvgStars * Servings + stars * n) / (Servings + n);
+            Servings += n;
+            UpdateVisual();
+        }
+
+        public bool Take(out float stars)
+        {
+            stars = AvgStars;
+            if (Servings <= 0) return false;
+            Servings--;
+            UpdateVisual();
+            return true;
+        }
+
+        public void Clear()
+        {
+            Servings = 0;
+            AvgStars = 0f;
+            UpdateVisual();
+        }
+
+        void UpdateVisual()
+        {
+            if (emptyVisual != null) emptyVisual.SetActive(Servings <= 0);
+            if (food == null) return;
+            food.gameObject.SetActive(Servings > 0);
+            if (!scaleFood) return;
+            float fill = Mathf.Clamp01(Servings / (float)VisualMax);
+            var s = food.localScale;
+            food.localScale = new Vector3(s.x, Mathf.Lerp(0.15f, 1f, fill), s.z);
+        }
+
+        public void DrawLabel(bool selected)
+        {
+            if (GameManager.Instance == null || Recipe == null) return;
+            string stars = Servings > 0 ? "  " + new string('*', Mathf.Clamp(Mathf.RoundToInt(AvgStars), 1, 3)) : "";
+            GameManager.Instance.WorldLabel(transform.position + Vector3.up * labelHeight,
+                Recipe.name + "\n" + Servings + Lang.T(" serving", (Servings == 1 ? " serving" : " servings")) + stars, labelWidth, selected);
+        }
+    }
+}

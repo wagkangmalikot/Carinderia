@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Carinderia
+{
+    /// <summary>One thing you can buy at the palengke. One "pack" is enough for one kaldero (batch).</summary>
+    public class IngredientDef
+    {
+        public string id;
+        public string name;     // Filipino
+        public string nameEn;   // English
+        public int price;
+        public bool perishable; // spoils overnight (no fridge yet)
+
+        public string Name => Lang.T(name, nameEn);
+
+        public IngredientDef(string id, string name, string nameEn, int price, bool perishable)
+        {
+            this.id = id;
+            this.name = name;
+            this.nameEn = nameEn;
+            this.price = price;
+            this.perishable = perishable;
+        }
+    }
+
+    /// <summary>A dish you can cook in a kaldero.</summary>
+    public class RecipeDef
+    {
+        public string id;
+        public string name;
+        public int pricePerServing;
+        public int unlockCost;   // 0 = unlocked from the start
+        public int servingsPerBatch;
+        public float cookSeconds;
+        public Color color;
+        public Dictionary<string, int> ingredients;
+        public string[] steps;   // Filipino: one timing mini-game per step
+        public string[] stepsEn; // English
+        public string[] Steps => Lang.English && stepsEn != null ? stepsEn : steps;
+    }
+
+    public static class GameDatabase
+    {
+        public const string RiceId = "rice";
+        public const string RiceIngredientId = "bigas";
+        public const int RicePrice = 12;        // per cup of kanin
+        public const int RiceCupsPerKilo = 8;
+        public const int LeftoverSalePrice = 15;
+        public const int SukiLoanAmount = 250;
+
+        public static readonly List<IngredientDef> Ingredients = new List<IngredientDef>
+        {
+            new IngredientDef("baboy",          "Baboy (1 kaldero)",   "Pork (1 pot)",        120, true),
+            new IngredientDef("toyo",           "Toyo",                "Soy sauce",            15, false),
+            new IngredientDef("suka",           "Suka",                "Vinegar",              15, false),
+            new IngredientDef("bawang",         "Bawang",              "Garlic",               10, false),
+            new IngredientDef("sibuyas",        "Sibuyas",             "Onion",                10, false),
+            new IngredientDef("kamatis",        "Kamatis",             "Tomato",               10, true),
+            new IngredientDef("mantika",        "Mantika",             "Cooking oil",          15, false),
+            new IngredientDef("sampalok",       "Sinigang mix",        "Tamarind soup mix",    15, false),
+            new IngredientDef("gulay_sinigang", "Gulay pang-sinigang", "Sinigang vegetables",  40, true),
+            new IngredientDef("tomato_sauce",   "Tomato sauce",        "Tomato sauce",         25, false),
+            new IngredientDef("patatas_karot",  "Patatas at karot",    "Potato and carrot",    30, true),
+            new IngredientDef("gulay_pinakbet", "Gulay pang-pinakbet", "Pinakbet vegetables",  50, true),
+            new IngredientDef("bagoong",        "Bagoong",             "Shrimp paste",         20, false),
+            new IngredientDef(RiceIngredientId, "Bigas (1 kilo)",      "Rice (1 kilo)",        55, false),
+        };
+
+        public static readonly List<RecipeDef> Recipes = new List<RecipeDef>
+        {
+            new RecipeDef
+            {
+                id = "adobo", name = "Adobo", pricePerServing = 50, servingsPerBatch = 6, cookSeconds = 12f,
+                color = new Color(0.45f, 0.28f, 0.15f),
+                ingredients = new Dictionary<string, int> { { "baboy", 1 }, { "toyo", 1 }, { "suka", 1 }, { "bawang", 1 }, { "mantika", 1 } },
+                steps = new[] { "Ilagay ang baboy", "Ibuhos ang toyo at suka", "Pakuluan hanggang lumapot" },
+                stepsEn = new[] { "Add the pork", "Pour in the soy sauce and vinegar", "Simmer until thick" }
+            },
+            new RecipeDef
+            {
+                id = "sinigang", name = "Sinigang", pricePerServing = 55, servingsPerBatch = 6, cookSeconds = 14f,
+                color = new Color(0.85f, 0.62f, 0.3f),
+                ingredients = new Dictionary<string, int> { { "baboy", 1 }, { "sampalok", 1 }, { "gulay_sinigang", 1 }, { "kamatis", 1 }, { "sibuyas", 1 } },
+                steps = new[] { "Pakuluan ang tubig", "Ilagay ang sinigang mix", "Isunod ang gulay (kangkong huli)" },
+                stepsEn = new[] { "Boil the water", "Add the sinigang mix", "Add the vegetables (kangkong last)" }
+            },
+            new RecipeDef
+            {
+                id = "menudo", name = "Menudo", pricePerServing = 50, unlockCost = 400, servingsPerBatch = 6, cookSeconds = 14f,
+                color = new Color(0.8f, 0.25f, 0.15f),
+                ingredients = new Dictionary<string, int> { { "baboy", 1 }, { "tomato_sauce", 1 }, { "patatas_karot", 1 }, { "sibuyas", 1 }, { "bawang", 1 }, { "mantika", 1 } },
+                steps = new[] { "Igisa ang bawang at sibuyas", "Ilagay ang baboy at sarsa", "Idagdag ang patatas at karot" },
+                stepsEn = new[] { "Saute the garlic and onion", "Add the pork and sauce", "Add the potato and carrot" }
+            },
+            new RecipeDef
+            {
+                id = "pinakbet", name = "Pinakbet", pricePerServing = 45, unlockCost = 600, servingsPerBatch = 6, cookSeconds = 10f,
+                color = new Color(0.3f, 0.6f, 0.25f),
+                ingredients = new Dictionary<string, int> { { "gulay_pinakbet", 1 }, { "bagoong", 1 }, { "kamatis", 1 }, { "bawang", 1 }, { "mantika", 1 } },
+                steps = new[] { "Igisa ang bagoong", "Ilagay ang kalabasa", "I-toss ang gulay (huwag haluin)" },
+                stepsEn = new[] { "Saute the shrimp paste", "Add the squash", "Toss the vegetables (don't stir)" }
+            },
+        };
+
+        public static IngredientDef GetIngredient(string id) => Ingredients.Find(i => i.id == id);
+        public static RecipeDef GetRecipe(string id) => Recipes.Find(r => r.id == id);
+
+        public static string DisplayName(string itemId)
+        {
+            if (itemId == RiceId) return Lang.T("Kanin", "Rice");
+            var r = GetRecipe(itemId);
+            return r != null ? r.name : itemId;
+        }
+
+        public static int ItemPrice(string itemId)
+        {
+            if (itemId == RiceId) return RicePrice;
+            var r = GetRecipe(itemId);
+            return r != null ? r.pricePerServing : 0;
+        }
+
+        /// <summary>Peso text. Uses "P" because the default Unity font may not have the peso sign.</summary>
+        public static string Peso(int amount) => "P" + amount.ToString("N0");
+    }
+
+    [Serializable]
+    public class IntEntry
+    {
+        public string id;
+        public int value;
+    }
+
+    /// <summary>Everything written to disk. Bump saveVersion when the shape changes.</summary>
+    [Serializable]
+    public class SaveData
+    {
+        public int saveVersion = 1;
+        public int day = 1;
+        public int money = 1000;
+        public float reputation = 3f;
+        public int burners = 2;
+        public int counterSlots = 3;
+        public bool hasFan;
+        public bool hasSignage;
+        public bool calculatorHelper; // old setting, no longer used (change is always shown)
+        public bool hideChange;       // hard mode: don't show the change due
+        public List<IntEntry> pantry = new List<IntEntry>();
+        public List<IntEntry> mastery = new List<IntEntry>();
+        public List<string> unlockedRecipes = new List<string> { "adobo", "sinigang" };
+        public int loan; // suki loan still owed
+    }
+}

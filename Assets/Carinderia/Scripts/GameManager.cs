@@ -1,0 +1,887 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace Carinderia
+{
+    public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
+    public enum Modal { None, RecipePicker, MiniGame, Payment }
+
+    /// <summary>
+    /// Runs one in-game day: Palengke -> Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
+    /// Also owns money, pantry, saving and all on-screen UI (IMGUI, good enough for a gray box).
+    /// </summary>
+    public partial class GameManager : MonoBehaviour
+    {
+        public static GameManager Instance { get; private set; }
+
+        public const float VirtualHeight = 720f;
+        public const float ServiceSeconds = 150f; // 10:30 AM -> 2:00 PM
+
+        // ---------- state ----------
+        public SaveData Data { get; private set; }
+        public Phase CurrentPhase { get; private set; }
+        public Modal ActiveModal { get; set; }
+        public string SelectedItem { get; private set; } // recipe id or GameDatabase.RiceId
+
+        // ---------- world refs (filled by StallBuilder) ----------
+        [HideInInspector] public Camera Cam;
+        [HideInInspector] public List<Burner> Burners = new List<Burner>();
+        [HideInInspector] public RicePot RicePot;
+        public readonly Dictionary<string, DishTray> Trays = new Dictionary<string, DishTray>();
+
+        // ---------- helpers ----------
+        public CustomerSpawner Spawner { get; private set; }
+        public PaymentController Payment { get; private set; }
+        public CookingMiniGame MiniGame { get; private set; }
+        public StallBuilder Builder { get; private set; }
+
+        // ---------- day stats ----------
+        public float ServiceTimeLeft { get; private set; }
+        public readonly HashSet<string> MenuToday = new HashSet<string>();
+        int dayEarnings, dayTips, served, lost, paymentsTotal, paymentsCorrect;
+        bool leftoversHandled;
+        string leftoverMessage = "";
+        int loanPaidToday;
+
+        readonly Dictionary<string, int> pantry = new Dictionary<string, int>();
+        readonly Dictionary<string, int> mastery = new Dictionary<string, int>();
+        readonly Dictionary<string, int> cart = new Dictionary<string, int>(); // bought this palengke visit (refundable)
+
+        Burner pickerBurner;
+        string toast;
+        float toastUntil;
+        Vector2 palengkeScroll;
+
+        GUIStyle sBox, sLabel, sLabelSmall, sButton, sBigButton, sTitle, sWorldLabel;
+
+        public static string SaveFileName = "carinderia_save.json"; // tests use a different file
+        string SavePath => Path.Combine(Application.persistentDataPath, SaveFileName);
+        float S => Screen.height / VirtualHeight;
+        float VW => Screen.width / S;
+
+        // Auto-start in any scene of this project when you press Play (nothing to set up).
+        // To stop a scene from starting the game, add a GameObject named "NoCarinderia" to it.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void AutoStart()
+        {
+            if (Instance != null) return;
+            if (GameObject.Find("NoCarinderia") != null) return;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.StartsWith("InitTestScene")) return; // Test Runner
+            if (FindFirstObjectByType<GameManager>() != null) return;
+            new GameObject("GameManager").AddComponent<GameManager>();
+        }
+
+        // =====================================================================
+        // Lifecycle
+        // =====================================================================
+        void Awake()
+        {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+            Application.targetFrameRate = 60;
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+
+            Spawner = gameObject.AddComponent<CustomerSpawner>();
+            Payment = gameObject.AddComponent<PaymentController>();
+            MiniGame = gameObject.AddComponent<CookingMiniGame>();
+            Builder = gameObject.AddComponent<StallBuilder>();
+        }
+
+        void Start()
+        {
+            LoadGame();
+            Builder.Build(this);
+            Builder.ApplyUpgrades(Data);
+            StartDay();
+        }
+
+        void Update()
+        {
+            if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
+                HandleWorldTap();
+
+            if (CurrentPhase == Phase.Service)
+            {
+                ServiceTimeLeft -= Time.deltaTime;
+                if (ServiceTimeLeft <= 0f)
+                {
+                    ServiceTimeLeft = 0f;
+                    Spawner.Spawning = false;
+                    if (Spawner.ActiveCount == 0 && ActiveModal == Modal.None)
+                        EnterClosing();
+                }
+            }
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            // Only save between days. Quitting mid-day restarts that day from the last save.
+            if (paused && (CurrentPhase == Phase.Palengke || CurrentPhase == Phase.Upgrades))
+                SaveGame();
+        }
+
+        // =====================================================================
+        // Phases
+        // =====================================================================
+        void StartDay()
+        {
+            CurrentPhase = Phase.Palengke;
+            ActiveModal = Modal.None;
+            cart.Clear();
+            MenuToday.Clear();
+            SelectedItem = null;
+            dayEarnings = dayTips = served = lost = paymentsTotal = paymentsCorrect = 0;
+            leftoversHandled = false;
+            leftoverMessage = "";
+            loanPaidToday = 0;
+            CheckSukiLoan();
+        }
+
+        // =====================================================================
+        // Suki loan: stops the player getting stuck with no money and nothing to cook
+        // =====================================================================
+        /// <summary>Cheapest cost to make one more batch of any unlocked recipe, using what's already in the pantry.</summary>
+        public int CheapestBatchCost()
+        {
+            int best = int.MaxValue;
+            foreach (var r in UnlockedRecipes)
+            {
+                int cost = 0;
+                foreach (var kv in r.ingredients)
+                {
+                    int missing = Mathf.Max(0, kv.Value - GetPantry(kv.Key));
+                    cost += missing * GameDatabase.GetIngredient(kv.Key).price;
+                }
+                best = Mathf.Min(best, cost);
+            }
+            return best == int.MaxValue ? 0 : best;
+        }
+
+        void CheckSukiLoan()
+        {
+            if (Data.loan > 0) return;                       // one loan at a time
+            if (Data.money >= CheapestBatchCost()) return;   // can still cook something
+            Data.loan = GameDatabase.SukiLoanAmount;
+            Data.money += GameDatabase.SukiLoanAmount;
+            Toast(Lang.T("Pinautang ka ng suki mong tindera: +" + GameDatabase.Peso(GameDatabase.SukiLoanAmount) + ". Babayaran mula sa benta.",
+                         "Your suki vendor lent you " + GameDatabase.Peso(GameDatabase.SukiLoanAmount) + ". You'll pay it back from your sales."));
+        }
+
+        /// <summary>At closing, half of today's sales go to the loan.</summary>
+        void RepaySukiLoan()
+        {
+            loanPaidToday = 0;
+            if (Data.loan <= 0) return;
+            int pay = Mathf.Min(Data.loan, Mathf.Max(0, (dayEarnings + dayTips) / 2));
+            pay = Mathf.Min(pay, Data.money);
+            Data.loan -= pay;
+            Data.money -= pay;
+            loanPaidToday = pay;
+        }
+
+        void GoToStall()
+        {
+            cart.Clear();
+            CurrentPhase = Phase.Prep;
+            Toast(Lang.T("Tap ang kalan para magluto. Tap ang kaldero ng kanin para magsaing.", "Tap a stove to cook. Tap the rice pot to cook rice."));
+        }
+
+        void OpenStall()
+        {
+            CurrentPhase = Phase.Service;
+            ServiceTimeLeft = ServiceSeconds;
+            Spawner.Begin(Data.counterSlots);
+            Toast(Lang.T("Bukas na! Tap ang tray (o kanin), tapos tap ang customer.", "We're open! Tap a tray (or the rice pot), then tap a customer."));
+        }
+
+        void EnterClosing()
+        {
+            foreach (var b in Burners)
+                if (b.gameObject.activeInHierarchy) b.ForceFinishToTray();
+            Spawner.ClearAll();
+            Builder.ResetSeats();
+            ActiveModal = Modal.None;
+            SelectedItem = null;
+            RepaySukiLoan();
+            CurrentPhase = Phase.Closing;
+        }
+
+        void FinishClosing()
+        {
+            // Leftover ulam not sold or given away is thrown out.
+            foreach (var t in Trays.Values) t.Clear();
+            RicePot.ResetPot();
+
+            // Perishables spoil overnight (no fridge in the MVP).
+            foreach (var ing in GameDatabase.Ingredients)
+                if (ing.perishable) pantry[ing.id] = 0;
+
+            Data.day++;
+            CurrentPhase = Phase.Upgrades;
+            SaveGame();
+        }
+
+        // =====================================================================
+        // World input
+        // =====================================================================
+        void HandleWorldTap()
+        {
+            if (ActiveModal != Modal.None) return;
+            if (!TapInput.GetTapDown(out Vector2 pos)) return;
+
+            Vector2 gui = ScreenToGui(pos);
+            if (gui.y < 64f || gui.y > VirtualHeight - 86f) return; // tap was on the HUD bars
+
+            Ray ray = Cam.ScreenPointToRay(pos);
+            if (Physics.Raycast(ray, out RaycastHit hit, 200f))
+            {
+                var t = hit.collider.GetComponentInParent<Tappable>();
+                if (t != null) t.Tap();
+            }
+        }
+
+        public void Select(string itemId)
+        {
+            SelectedItem = itemId;
+            Toast(Lang.T("Napili: ", "Selected: ") + GameDatabase.DisplayName(itemId) + Lang.T(" - tap ang customer", " - tap a customer"));
+        }
+
+        public void ServeSelectedTo(Customer c)
+        {
+            if (CurrentPhase != Phase.Service || c.State != CustomerState.Waiting) return;
+            if (string.IsNullOrEmpty(SelectedItem)) { Toast(Lang.T("Pumili muna: tap ang tray o ang kanin", "Pick something first: tap a tray or the rice pot")); return; }
+
+            if (!c.Needs(SelectedItem))
+            {
+                c.Frown();
+                Toast(Lang.T("\"Hindi po " + GameDatabase.DisplayName(SelectedItem) + " ang order ko!\"", "\"I didn't order " + GameDatabase.DisplayName(SelectedItem) + "!\""));
+                return;
+            }
+
+            float stars;
+            if (SelectedItem == GameDatabase.RiceId)
+            {
+                if (!RicePot.TakeCup()) { Toast(Lang.T("Ubos na ang kanin! Nagsasaing pa...", "Out of rice! More is cooking...")); return; }
+                stars = 2f;
+            }
+            else
+            {
+                if (!Trays.TryGetValue(SelectedItem, out DishTray tray) || !tray.Take(out stars))
+                {
+                    Toast(Lang.T("Ubos na ang " + GameDatabase.DisplayName(SelectedItem) + "! Magluto pa.", GameDatabase.DisplayName(SelectedItem) + " is sold out! Cook more."));
+                    return;
+                }
+            }
+
+            c.Deliver(SelectedItem, stars);
+            if (c.OrderComplete) Payment.Open(c);
+        }
+
+        // =====================================================================
+        // Cooking
+        // =====================================================================
+        public void OpenRecipePicker(Burner b)
+        {
+            pickerBurner = b;
+            ActiveModal = Modal.RecipePicker;
+        }
+
+        public int BatchesPossible(RecipeDef r)
+        {
+            int best = int.MaxValue;
+            foreach (var kv in r.ingredients)
+                best = Mathf.Min(best, GetPantry(kv.Key) / kv.Value);
+            return best == int.MaxValue ? 0 : best;
+        }
+
+        void StartCooking(RecipeDef r)
+        {
+            foreach (var kv in r.ingredients) AddPantry(kv.Key, -kv.Value);
+            MenuToday.Add(r.id);
+            MiniGame.Begin(r, pickerBurner, GetMastery(r.id));
+        }
+
+        public void OnMiniGameFinished(RecipeDef r, Burner b, int stars)
+        {
+            mastery[r.id] = GetMastery(r.id) + 1;
+            b.StartCooking(r, stars);
+            ActiveModal = Modal.None;
+            Toast(r.name + Lang.T(" niluluto... ", " cooking... ") + new string('*', stars));
+        }
+
+        public int GetMastery(string recipeId) => mastery.TryGetValue(recipeId, out int v) ? v : 0;
+
+        // =====================================================================
+        // Recipe unlocks
+        // =====================================================================
+        public bool IsUnlocked(string recipeId)
+        {
+            var r = GameDatabase.GetRecipe(recipeId);
+            return r != null && (r.unlockCost <= 0 || Data.unlockedRecipes.Contains(recipeId));
+        }
+
+        public List<RecipeDef> UnlockedRecipes => GameDatabase.Recipes.Where(r => IsUnlocked(r.id)).ToList();
+
+        /// <summary>Ingredients worth showing at the market: used by an unlocked recipe, plus rice.</summary>
+        List<IngredientDef> MarketIngredients()
+        {
+            var needed = new HashSet<string> { GameDatabase.RiceIngredientId };
+            foreach (var r in UnlockedRecipes) foreach (var id in r.ingredients.Keys) needed.Add(id);
+            return GameDatabase.Ingredients.Where(i => needed.Contains(i.id) || GetPantry(i.id) > 0).ToList();
+        }
+
+        bool TryUnlockRecipe(RecipeDef r)
+        {
+            if (IsUnlocked(r.id)) return false;
+            return TryBuyUpgrade(r.unlockCost, () =>
+            {
+                Data.unlockedRecipes.Add(r.id);
+                Toast(Lang.T("Bagong recipe: " + r.name + "!", "New recipe unlocked: " + r.name + "!"));
+            });
+        }
+
+        // =====================================================================
+        // Customers and payment
+        // =====================================================================
+        public void OnPaymentDone(Customer c, int moneyIn, int tip, bool correctFirstTry, string message)
+        {
+            Data.money += moneyIn + tip;
+            dayEarnings += moneyIn;
+            dayTips += tip;
+            served++;
+            paymentsTotal++;
+            if (correctFirstTry) paymentsCorrect++;
+            ChangeReputation(c.Happiness > 0.6f ? 0.05f : -0.05f);
+            ActiveModal = Modal.None;
+
+            if (c.WantsDineIn && Builder.Seats.Count > 0)
+            {
+                var seat = Builder.ReserveSeat(c);
+                if (seat != null)
+                {
+                    c.GoSit(seat, Builder.PathToSeat(c.transform.position, seat));
+                    Toast(message + Lang.T("  (Dito kakain)", "  (Eating here)"));
+                    return;
+                }
+                if (Builder.AnySeatOnlyDirty())
+                {
+                    ChangeReputation(-0.05f);
+                    message = Lang.T("\"Ang dumi ng mga mesa!\" Take-out na lang.", "\"The tables are dirty!\" Taking it to go.");
+                }
+                else message = Lang.T("Walang bakanteng upuan - take-out na lang.", "No free seats - taking it to go.");
+            }
+            c.Leave(true);
+            Toast(message);
+        }
+
+        public void CleanSeat(Seat seat)
+        {
+            if (CurrentPhase != Phase.Service && CurrentPhase != Phase.Prep) return;
+            int plates = Builder.CleanTable(seat);
+            ChangeReputation(0.02f * plates);
+            Toast(Lang.T("Nilinis ang mesa!", "Table cleaned!") + (plates > 1 ? " (x" + plates + ")" : ""));
+        }
+
+        public void OnCustomerLost(Customer c)
+        {
+            lost++;
+            ChangeReputation(-0.15f);
+            c.Leave(false);
+            Toast(Lang.T("Umalis ang customer - naghintay nang matagal", "A customer left - they waited too long"));
+        }
+
+        public void ChangeReputation(float delta) => Data.reputation = Mathf.Clamp(Data.reputation + delta, 0f, 5f);
+
+        // =====================================================================
+        // Pantry
+        // =====================================================================
+        public int GetPantry(string id) => pantry.TryGetValue(id, out int v) ? v : 0;
+        public void AddPantry(string id, int n) => pantry[id] = Mathf.Max(0, GetPantry(id) + n);
+
+        bool Buy(IngredientDef ing)
+        {
+            if (Data.money < ing.price) { Toast(Lang.T("Kulang ang pera!", "Not enough money!")); return false; }
+            Data.money -= ing.price;
+            AddPantry(ing.id, 1);
+            cart[ing.id] = (cart.TryGetValue(ing.id, out int c) ? c : 0) + 1;
+            return true;
+        }
+
+        void Refund(IngredientDef ing)
+        {
+            if (!cart.TryGetValue(ing.id, out int c) || c <= 0) return;
+            cart[ing.id] = c - 1;
+            AddPantry(ing.id, -1);
+            Data.money += ing.price;
+        }
+
+        void BuyMissingFor(RecipeDef r)
+        {
+            // Buy only what is missing for one more batch.
+            int targetBatches = BatchesPossible(r) + 1;
+            foreach (var kv in r.ingredients)
+            {
+                var ing = GameDatabase.GetIngredient(kv.Key);
+                while (GetPantry(kv.Key) < kv.Value * targetBatches)
+                {
+                    if (!Buy(ing)) return;
+                }
+            }
+        }
+
+        // =====================================================================
+        // Save / load
+        // =====================================================================
+        void SaveGame()
+        {
+            Data.pantry = pantry.Select(kv => new IntEntry { id = kv.Key, value = kv.Value }).ToList();
+            Data.mastery = mastery.Select(kv => new IntEntry { id = kv.Key, value = kv.Value }).ToList();
+            string json = JsonUtility.ToJson(Data, true);
+            try
+            {
+                string tmp = SavePath + ".tmp";
+                File.WriteAllText(tmp, json);
+                if (File.Exists(SavePath)) File.Copy(SavePath, SavePath + ".bak", true);
+                if (File.Exists(SavePath)) File.Delete(SavePath);
+                File.Move(tmp, SavePath);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("Save failed: " + e.Message);
+            }
+        }
+
+        void LoadGame()
+        {
+            SaveData loaded;
+            if (!TryLoad(SavePath, out loaded) && !TryLoad(SavePath + ".bak", out loaded))
+            {
+                loaded = new SaveData();
+                // Starter pantry so day 1 is not empty.
+                loaded.pantry.Add(new IntEntry { id = GameDatabase.RiceIngredientId, value = 1 });
+            }
+            Data = loaded;
+            // Future: migrate old saves here when saveVersion changes.
+
+            pantry.Clear();
+            foreach (var e in Data.pantry) pantry[e.id] = e.value;
+            mastery.Clear();
+            foreach (var e in Data.mastery) mastery[e.id] = e.value;
+        }
+
+        static bool TryLoad(string path, out SaveData data)
+        {
+            data = null;
+            try
+            {
+                if (!File.Exists(path)) return false;
+                data = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
+                return data != null;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("Load failed for " + path + ": " + e.Message);
+                return false;
+            }
+        }
+
+        void ResetSave()
+        {
+            try
+            {
+                if (File.Exists(SavePath)) File.Delete(SavePath);
+                if (File.Exists(SavePath + ".bak")) File.Delete(SavePath + ".bak");
+            }
+            catch (System.Exception e) { Debug.LogWarning(e.Message); }
+            LoadGame();
+            Builder.ApplyUpgrades(Data);
+            StartDay();
+        }
+
+        // =====================================================================
+        // UI helpers
+        // =====================================================================
+        public void Toast(string msg)
+        {
+            toast = msg;
+            toastUntil = Time.time + 2.5f;
+        }
+
+        public Vector2 ScreenToGui(Vector2 screen) => new Vector2(screen.x / S, (Screen.height - screen.y) / S);
+
+        public bool WorldToGui(Vector3 world, out Vector2 gui)
+        {
+            Vector3 sp = Cam.WorldToScreenPoint(world);
+            gui = ScreenToGui(sp);
+            return sp.z > 0f;
+        }
+
+        public void WorldLabel(Vector3 world, string text, float width = 150f, bool highlight = false)
+        {
+            if (!WorldToGui(world, out Vector2 p)) return;
+            var old = GUI.color;
+            if (highlight) GUI.color = new Color(1f, 0.95f, 0.4f);
+            float h = sWorldLabel.CalcHeight(new GUIContent(text), width);
+            GUI.Box(new Rect(p.x - width / 2f, p.y - h, width, h), text, sWorldLabel);
+            GUI.color = old;
+        }
+
+        public void Bar(Rect r, float fill, Color c)
+        {
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.6f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = c;
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(fill), r.height), Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        static readonly Color PanelColor = new Color(0.13f, 0.12f, 0.11f, 1f);
+
+        /// <summary>Solid (opaque) background so the 3D stall doesn't show through menus.</summary>
+        public void Panel(Rect r)
+        {
+            var old = GUI.color;
+            GUI.color = PanelColor;
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        public GUIStyle StyleBox => sBox;
+        public GUIStyle StyleLabel => sLabel;
+        public GUIStyle StyleLabelSmall => sLabelSmall;
+        public GUIStyle StyleButton => sButton;
+        public GUIStyle StyleBigButton => sBigButton;
+        public GUIStyle StyleTitle => sTitle;
+
+        void EnsureStyles()
+        {
+            if (sBox != null) return;
+            sBox = new GUIStyle(GUI.skin.box) { fontSize = 20, alignment = TextAnchor.UpperLeft, padding = new RectOffset(16, 16, 12, 12) };
+            sLabel = new GUIStyle(GUI.skin.label) { fontSize = 22, wordWrap = true };
+            sLabelSmall = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
+            sButton = new GUIStyle(GUI.skin.button) { fontSize = 22 };
+            sBigButton = new GUIStyle(GUI.skin.button) { fontSize = 30, fontStyle = FontStyle.Bold };
+            sTitle = new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, wordWrap = true };
+            sWorldLabel = new GUIStyle(GUI.skin.box) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            sWorldLabel.normal.textColor = Color.white;
+        }
+
+        // =====================================================================
+        // OnGUI
+        // =====================================================================
+        void OnGUI()
+        {
+            if (Data == null || Cam == null) return;
+            EnsureStyles();
+            GUI.matrix = Matrix4x4.Scale(new Vector3(S, S, 1f));
+            float w = VW;
+
+            if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
+            {
+                foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
+                RicePot.DrawLabel();
+                foreach (var t in Trays.Values) if (t.gameObject.activeInHierarchy) t.DrawLabel(SelectedItem == t.Recipe.id);
+                Spawner.DrawLabels();
+                Builder.DrawSeatLabels();
+            }
+
+            DrawTopBar(w);
+
+            switch (CurrentPhase)
+            {
+                case Phase.Palengke: DrawPalengke(w); break;
+                case Phase.Prep: DrawPrepBar(w); break;
+                case Phase.Service: DrawServiceBar(w); break;
+                case Phase.Closing: DrawClosing(w); break;
+                case Phase.Upgrades: DrawUpgrades(w); break;
+            }
+
+            if (ActiveModal == Modal.RecipePicker) DrawRecipePicker(w);
+            else if (ActiveModal == Modal.MiniGame) MiniGame.DrawModal(w);
+            else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);
+
+            bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
+            if (ToastActive && !inStall)
+            {
+                var tr = new Rect(w / 2f - 360f, 64f, 720f, 50f);
+                Panel(tr);
+                GUI.Box(tr, toast, sBox);
+            }
+        }
+
+        void DrawTopBar(float w)
+        {
+            GUI.Box(new Rect(0, 0, w, 60f), GUIContent.none);
+            string phase = CurrentPhase switch
+            {
+                Phase.Palengke => Lang.T("Palengke", "Market"),
+                Phase.Prep => Lang.T("Paghahanda", "Prep"),
+                Phase.Service => Lang.T("Tanghalian ", "Lunch rush ") + ClockText(),
+                Phase.Closing => Lang.T("Sarado", "Closed"),
+                _ => "Upgrades",
+            };
+            GUI.Label(new Rect(16, 12, w - 180, 40),
+                Lang.T("Araw ", "Day ") + Data.day + "   |   " + GameDatabase.Peso(Data.money) +
+                "   |   Rep " + Data.reputation.ToString("0.0") + "/5   |   " + phase, sLabel);
+
+            // Language switch (saved on the device)
+            if (GUI.Button(new Rect(w - 160f, 8f, 148f, 44f), Lang.English ? "EN  |  fil" : "en  |  FIL", sButton))
+                Lang.English = !Lang.English;
+        }
+
+        string ClockText()
+        {
+            float t = 1f - ServiceTimeLeft / ServiceSeconds;
+            int minutes = 630 + Mathf.RoundToInt(t * 210f); // 10:30 -> 14:00
+            int h = minutes / 60, m = minutes % 60;
+            string ampm = h >= 12 ? "PM" : "AM";
+            int h12 = h > 12 ? h - 12 : h;
+            return h12 + ":" + m.ToString("00") + " " + ampm;
+        }
+
+        void DrawPalengke(float w)
+        {
+            Panel(new Rect(0f, 60f, w, VirtualHeight - 60f));
+            float top = 70f;
+            GUI.Label(new Rect(24, top, w - 48, 44), Lang.T("Palengke - bumili ng sangkap para sa araw na ito", "Market - buy ingredients for today"), sTitle);
+
+            // Left: ingredient list
+            float listW = Mathf.Min(760f, w * 0.6f);
+            Rect view = new Rect(24, top + 50, listW, VirtualHeight - top - 150);
+            float rowH = 46f;
+            var marketItems = MarketIngredients();
+            Rect content = new Rect(0, 0, listW - 30, rowH * marketItems.Count);
+            palengkeScroll = GUI.BeginScrollView(view, palengkeScroll, content);
+            for (int i = 0; i < marketItems.Count; i++)
+            {
+                var ing = marketItems[i];
+                float y = i * rowH;
+                string tag = ing.perishable ? Lang.T(" (nasisira)", " (spoils)") : "";
+                GUI.Label(new Rect(0, y + 8, 330, rowH), ing.Name + tag, sLabelSmall);
+                GUI.Label(new Rect(330, y + 8, 90, rowH), GameDatabase.Peso(ing.price), sLabelSmall);
+                GUI.Label(new Rect(420, y + 8, 120, rowH), Lang.T("Meron: ", "Have: ") + GetPantry(ing.id), sLabelSmall);
+                bool canRefund = cart.TryGetValue(ing.id, out int c) && c > 0;
+                GUI.enabled = canRefund;
+                if (GUI.Button(new Rect(550, y + 4, 60, rowH - 8), "-", sButton)) Refund(ing);
+                GUI.enabled = true;
+                if (GUI.Button(new Rect(620, y + 4, 90, rowH - 8), Lang.T("Bili", "Buy"), sButton)) Buy(ing);
+            }
+            GUI.EndScrollView();
+
+            // Right: shopping list helper
+            float rx = 24 + listW + 24;
+            float rw = w - rx - 24;
+            GUI.Label(new Rect(rx, top + 50, rw, 30), Lang.T("Listahan ng bibilhin", "Shopping list helper"), sLabel);
+            if (Data.loan > 0)
+            {
+                var oc = GUI.color;
+                GUI.color = new Color(1f, 0.85f, 0.4f);
+                GUI.Label(new Rect(rx, top + 8, rw, 40), Lang.T("Utang sa suki: ", "Suki loan: ") + GameDatabase.Peso(Data.loan), sLabelSmall);
+                GUI.color = oc;
+            }
+            float ry = top + 90;
+            foreach (var r in UnlockedRecipes)
+            {
+                GUI.Label(new Rect(rx, ry, rw, 30), r.name + Lang.T(": kaya lutuin x", ": can cook x") + BatchesPossible(r), sLabelSmall);
+                if (GUI.Button(new Rect(rx, ry + 28, rw, 42), Lang.T("+ Sangkap para sa 1 ", "+ Ingredients for 1 ") + r.name, sButton)) BuyMissingFor(r);
+                ry += 84f;
+            }
+
+            if (GUI.Button(new Rect(w - 360, VirtualHeight - 78, 336, 64), Lang.T("Pumunta sa pwesto >", "Go to the stall >"), sBigButton))
+                GoToStall();
+        }
+
+        bool ToastActive => !string.IsNullOrEmpty(toast) && Time.time < toastUntil;
+
+        /// <summary>Bottom bar: status on the first line, latest message on the second (so nothing covers the orders).</summary>
+        void DrawBottomBar(float w, float textWidth, string status)
+        {
+            Panel(new Rect(0, VirtualHeight - 84f, w, 84f));
+            GUI.Box(new Rect(0, VirtualHeight - 84f, w, 84f), GUIContent.none);
+            GUI.Label(new Rect(16, VirtualHeight - 80f, textWidth, 36), status, sLabel);
+            if (ToastActive)
+            {
+                var old = GUI.color;
+                GUI.color = new Color(1f, 0.88f, 0.4f);
+                GUI.Label(new Rect(16, VirtualHeight - 44f, textWidth, 40), toast, sLabelSmall);
+                GUI.color = old;
+            }
+        }
+
+        void DrawPrepBar(float w)
+        {
+            DrawBottomBar(w, w - 380f, Lang.T("Paghahanda: magluto bago magbukas. Kanin: ", "Prep: cook before opening. Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups"));
+            if (ActiveModal == Modal.None &&
+                GUI.Button(new Rect(w - 340, VirtualHeight - 74, 324, 64), Lang.T("Buksan na!", "Open the stall!"), sBigButton))
+                OpenStall();
+        }
+
+        void DrawServiceBar(float w)
+        {
+            string sel = string.IsNullOrEmpty(SelectedItem) ? Lang.T("wala", "none") : GameDatabase.DisplayName(SelectedItem);
+            string ending = ServiceTimeLeft <= 0f ? Lang.T("   (Huling customers na!)", "   (Last customers!)") : "";
+            DrawBottomBar(w, w - 32f,
+                Lang.T("Napili: ", "Selected: ") + sel + Lang.T("   |   Kita ngayon: ", "   |   Earned today: ") + GameDatabase.Peso(dayEarnings + dayTips) + ending);
+        }
+
+        void DrawRecipePicker(float w)
+        {
+            float pw = 820f, ph = 560f;
+            Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f + 20f, pw, ph);
+            Panel(r);
+            GUI.Box(r, GUIContent.none, sBox);
+            GUI.Label(new Rect(r.x + 24, r.y + 16, pw - 48, 44), Lang.T("Ano ang lulutuin?", "What will you cook?"), sTitle);
+
+            float y = r.y + 76;
+            foreach (var rec in GameDatabase.Recipes)
+            {
+                if (!IsUnlocked(rec.id))
+                {
+                    GUI.Label(new Rect(r.x + 24, y + 4, 520, 80),
+                        Lang.T("Naka-lock - bilhin sa Upgrades (", "Locked - unlock it in Upgrades (") + GameDatabase.Peso(rec.unlockCost) + ")", sLabelSmall);
+                    GUI.enabled = false;
+                    GUI.Button(new Rect(r.x + 560, y, 236, 70), rec.name + " (lock)", sButton);
+                    GUI.enabled = true;
+                    y += 92f;
+                    continue;
+                }
+                int can = BatchesPossible(rec);
+                var missing = rec.ingredients.Where(kv => GetPantry(kv.Key) < kv.Value)
+                                             .Select(kv => GameDatabase.GetIngredient(kv.Key).Name).ToList();
+                string info = can > 0
+                    ? rec.servingsPerBatch + " servings, " + GameDatabase.Peso(rec.pricePerServing) + Lang.T(" bawat isa", " each") + "  (mastery " + GetMastery(rec.id) + ")"
+                    : Lang.T("Kulang: ", "Missing: ") + string.Join(", ", missing);
+                GUI.Label(new Rect(r.x + 24, y + 4, 520, 80), info, sLabelSmall);
+                GUI.enabled = can > 0;
+                if (GUI.Button(new Rect(r.x + 560, y, 236, 70), rec.name, sButton)) StartCooking(rec);
+                GUI.enabled = true;
+                y += 92f;
+            }
+
+            if (GUI.Button(new Rect(r.x + pw - 220, r.y + ph - 70, 196, 54), Lang.T("Kanselahin", "Cancel"), sButton))
+                ActiveModal = Modal.None;
+        }
+
+        void DrawClosing(float w)
+        {
+            float pw = Mathf.Min(900f, w - 40f);
+            Rect r = new Rect(w / 2f - pw / 2f, 76f, pw, VirtualHeight - 96f);
+            Panel(r);
+            GUI.Box(r, GUIContent.none, sBox);
+            float x = r.x + 28, y = r.y + 20, lw = pw - 56;
+
+            GUI.Label(new Rect(x, y, lw, 44), Lang.T("Sarado na! Araw ", "Closed! Day ") + Data.day, sTitle); y += 56;
+            string stats =
+                Lang.T("Kita: ", "Earnings: ") + GameDatabase.Peso(dayEarnings) + "    Tips: " + GameDatabase.Peso(dayTips) + "\n" +
+                Lang.T("Napagsilbihan: ", "Customers served: ") + served + Lang.T("    Umalis: ", "    Left: ") + lost + "\n" +
+                Lang.T("Tamang sukli (unang subok): ", "Correct change (first try): ") + paymentsCorrect + "/" + paymentsTotal + "\n" +
+                "Reputation: " + Data.reputation.ToString("0.0") + "/5";
+            if (dayTips == 0 && served > 0)
+                stats += Lang.T("\n(Tip: ang 2-3 star na ulam ay may tip)", "\n(Hint: 2-3 star dishes earn tips)");
+            if (loanPaidToday > 0 || Data.loan > 0)
+                stats += Lang.T("\nBayad sa suki: ", "\nSuki loan paid: ") + GameDatabase.Peso(loanPaidToday) +
+                         Lang.T("  (natitira: ", "  (left: ") + GameDatabase.Peso(Data.loan) + ")";
+            GUI.Label(new Rect(x, y, lw, 190), stats, sLabel); y += 194;
+
+            int leftovers = Trays.Values.Sum(t => t.Servings);
+            if (leftovers > 0 && !leftoversHandled)
+            {
+                string list = string.Join(", ", Trays.Values.Where(t => t.Servings > 0).Select(t => t.Recipe.name + " x" + t.Servings));
+                GUI.Label(new Rect(x, y, lw, 60), Lang.T("Tira: ", "Leftovers: ") + list, sLabel); y += 64;
+                if (GUI.Button(new Rect(x, y, lw / 2f - 8, 60), Lang.T("Ibenta nang mura (", "Sell cheap (") + GameDatabase.Peso(GameDatabase.LeftoverSalePrice) + Lang.T(" bawat isa)", " each)"), sButton))
+                    SellLeftovers();
+                if (GUI.Button(new Rect(x + lw / 2f + 8, y, lw / 2f - 8, 60), Lang.T("Ipamigay (+reputation)", "Give away (+reputation)"), sButton))
+                {
+                    float rep = Mathf.Min(0.5f, leftovers * 0.05f);
+                    ChangeReputation(rep);
+                    leftoversHandled = true;
+                    leftoverMessage = Lang.T("Ipinamigay ang tira: +", "Gave away leftovers: +") + rep.ToString("0.00") + " rep";
+                    foreach (var t in Trays.Values) t.Clear();
+                }
+                y += 72;
+            }
+            else if (!string.IsNullOrEmpty(leftoverMessage))
+            {
+                GUI.Label(new Rect(x, y, lw, 40), leftoverMessage, sLabel); y += 48;
+            }
+
+            var spoiling = GameDatabase.Ingredients.Where(i => i.perishable && GetPantry(i.id) > 0)
+                                                    .Select(i => i.Name + " x" + GetPantry(i.id)).ToList();
+            if (spoiling.Count > 0)
+                GUI.Label(new Rect(x, y, lw, 60), Lang.T("Masisira bukas (walang ref): ", "Will spoil overnight (no fridge): ") + string.Join(", ", spoiling), sLabelSmall);
+
+            if (GUI.Button(new Rect(r.xMax - 340, r.yMax - 80, 312, 60), Lang.T("Tuloy >", "Continue >"), sBigButton))
+                FinishClosing();
+        }
+
+        void SellLeftovers()
+        {
+            int leftovers = Trays.Values.Sum(t => t.Servings);
+            int earned = leftovers * GameDatabase.LeftoverSalePrice;
+            Data.money += earned;
+            leftoversHandled = true;
+            leftoverMessage = Lang.T("Nabenta ang tira: +", "Sold leftovers: +") + GameDatabase.Peso(earned);
+            foreach (var t in Trays.Values) t.Clear();
+        }
+
+        bool TryBuyUpgrade(int cost, System.Action apply)
+        {
+            if (Data.money < cost) return false;
+            Data.money -= cost;
+            apply();
+            Builder.ApplyUpgrades(Data);
+            SaveGame();
+            return true;
+        }
+
+        void DrawUpgrades(float w)
+        {
+            float pw = Mathf.Min(900f, w - 40f);
+            Rect r = new Rect(w / 2f - pw / 2f, 76f, pw, VirtualHeight - 96f);
+            Panel(r);
+            GUI.Box(r, GUIContent.none, sBox);
+            float x = r.x + 28, y = r.y + 20, lw = pw - 56;
+            GUI.Label(new Rect(x, y, lw, 44), "Upgrades", sTitle); y += 60;
+
+            y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
+            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na pwesto sa counter (+1 customer)", "Extra counter spot (+1 customer)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
+            y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
+            y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
+            foreach (var rec in GameDatabase.Recipes)
+            {
+                if (rec.unlockCost <= 0) continue;
+                var captured = rec;
+                y = UpgradeRow(x, y, lw, Lang.T("Bagong recipe: ", "New recipe: ") + rec.name, rec.unlockCost, IsUnlocked(rec.id),
+                    () => { Data.unlockedRecipes.Add(captured.id); Toast(Lang.T("Bagong recipe: " + captured.name + "!", "New recipe unlocked: " + captured.name + "!")); });
+            }
+
+            bool hard = GUI.Toggle(new Rect(x, y + 8, lw, 40), Data.hideChange, Lang.T("  Hard mode: itago ang halaga ng sukli", "  Hard mode: hide the change amount"), sButton);
+            if (hard != Data.hideChange) { Data.hideChange = hard; SaveGame(); }
+            y += 64;
+
+            if (GUI.Button(new Rect(x, r.yMax - 80, 240, 60), Lang.T("I-reset ang save", "Reset save"), sButton)) { ResetSave(); return; }
+            if (GUI.Button(new Rect(r.xMax - 400, r.yMax - 80, 372, 60), Lang.T("Susunod na araw (", "Next day (") + Data.day + ") >", sBigButton))
+                StartDay();
+        }
+
+        float UpgradeRow(float x, float y, float lw, string label, int cost, bool owned, System.Action apply)
+        {
+            GUI.Label(new Rect(x, y + 10, lw - 260, 50), label, sLabel);
+            if (owned)
+            {
+                GUI.Label(new Rect(x + lw - 240, y + 10, 240, 50), Lang.T("Meron na", "Owned"), sLabel);
+            }
+            else
+            {
+                GUI.enabled = Data.money >= cost;
+                if (GUI.Button(new Rect(x + lw - 240, y, 240, 54), Lang.T("Bili ", "Buy ") + GameDatabase.Peso(cost), sButton))
+                    TryBuyUpgrade(cost, apply);
+                GUI.enabled = true;
+            }
+            return y + 60f;
+        }
+    }
+}

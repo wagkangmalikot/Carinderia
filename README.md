@@ -1,0 +1,46 @@
+# Kain Na! – Carinderia
+
+A cozy 3D mobile game about running a Filipino carinderia: shop at the palengke, cook ulam in the kaldero, serve combo orders, give the right sukli, and grow your stall.
+
+Built with **Unity 6000.6.11f1** and low-poly models made in **Blender**.
+
+## Play it
+
+1. Clone this repo.
+2. Unity Hub → **Add → Add project from disk** → choose the cloned folder → open with **6000.6.11f1**.
+3. Press **▶ Play**. The game starts in any scene, so there's no setup.
+4. In the Game view, set the aspect to **16:9** to see it like a phone.
+
+## What's in the game
+
+- **Palengke (market):** buy ingredients; only those for recipes you've unlocked are shown.
+- **Cooking:** a timing mini-game for each step; 1–3 stars; food burns if left too long.
+- **Rice:** cook 8 cups per kilo; the pot refills itself during the lunch rush while you have bigas.
+- **Serving:** combo orders (ulam + rice), patience bars, wrong-item frowns.
+- **Sukli:** customers pay with bills; the change due is shown, and you build it from coins and bills. Short change must be fixed; too much loses money (unless the customer is honest).
+- **Dine-in:** about 6 in 10 customers sit and eat, then leave a dirty plate to clean.
+- **Closing:** earnings summary, sell leftovers, perishables spoil overnight.
+- **Upgrades:** 3rd burner, extra counter spot, electric fan, tarp signage, new recipes (Menudo, Pinakbet).
+- **Suki loan:** if you're too broke to cook, your suki vendor lends you ₱250, repaid from sales.
+- **English / Filipino:** the switch is at the top right.
+- **Saving:** autosaves at the end of each day.
+
+## Project layout
+
+| Path | What |
+|---|---|
+| `Assets/Carinderia/Scripts/` | Game code (assembly `Carinderia`) |
+| `Assets/Carinderia/Tests/` | 18 automated Play Mode tests (assembly `Carinderia.Tests`) |
+| `Assets/Carinderia/Editor/` | Editor helper: stops Play mode when scripts change |
+| `Assets/Carinderia/Resources/CarinderiaModels/` | FBX models + `palette.png` (one shared texture) |
+| `Tools/Blender/build_assets.py` | Rebuilds every model from code: run it in Blender (Scripting tab) or with the `bpy` module |
+
+Key scripts: `GameManager` (day loop, UI, saving), `StallBuilder` (layout), `GameData` (recipes, prices, balance), `Customer`/`CustomerSpawner`, `PaymentController` (sukli), `CookingMiniGame`, `Lang` (EN/FIL).
+
+## Tests
+
+**Window → General → Test Runner → PlayMode → Run All.** Tests use their own save file, so your real save isn't touched.
+
+## Status
+
+Playable prototype. The UI is temporary (Unity IMGUI) and will be replaced with a designed UI. Next up: test on Android, final UI, sound, and more recipes.
