@@ -29,20 +29,20 @@ DO_RENDER = os.environ.get("RENDER") == "1"
 # Palette: 8 x 4 swatches. Every face gets its UVs collapsed onto one swatch.
 # --------------------------------------------------------------------------------------
 PALETTE = [
-    ("steel",        (0.78, 0.80, 0.83)),  # 0
-    ("steel_dark",   (0.36, 0.37, 0.40)),  # 1
-    ("black",        (0.08, 0.08, 0.09)),  # 2
-    ("white",        (0.96, 0.96, 0.95)),  # 3
-    ("monobloc",     (0.93, 0.93, 0.90)),  # 4
-    ("red",          (0.80, 0.15, 0.12)),  # 5
-    ("blue",         (0.18, 0.42, 0.80)),  # 6
-    ("green",        (0.30, 0.62, 0.28)),  # 7
-    ("wood",         (0.58, 0.40, 0.23)),  # 8
-    ("wood_dark",    (0.36, 0.23, 0.13)),  # 9
-    ("concrete",     (0.64, 0.64, 0.62)),  # 10
-    ("wall_cream",   (0.93, 0.87, 0.72)),  # 11
-    ("galvanized",   (0.62, 0.65, 0.68)),  # 12
-    ("tarp_yellow",  (0.97, 0.80, 0.18)),  # 13
+    ("steel",        (0.84, 0.88, 0.92)),  # 0
+    ("steel_dark",   (0.52, 0.56, 0.62)),  # 1
+    ("black",        (0.16, 0.13, 0.13)),  # 2
+    ("white",        (0.99, 0.99, 0.97)),  # 3
+    ("monobloc",     (0.97, 0.97, 0.94)),  # 4
+    ("red",          (0.94, 0.45, 0.40)),  # 5
+    ("blue",         (0.45, 0.68, 0.93)),  # 6
+    ("green",        (0.55, 0.82, 0.48)),  # 7
+    ("wood",         (0.78, 0.58, 0.40)),  # 8
+    ("wood_dark",    (0.58, 0.40, 0.27)),  # 9
+    ("concrete",     (0.88, 0.85, 0.80)),  # 10
+    ("wall_cream",   (0.99, 0.94, 0.84)),  # 11
+    ("galvanized",   (0.80, 0.84, 0.88)),  # 12
+    ("tarp_yellow",  (1.00, 0.86, 0.42)),  # 13
     ("adobo",        (0.33, 0.19, 0.09)),  # 14
     ("sinigang",     (0.84, 0.66, 0.38)),  # 15
     ("menudo",       (0.74, 0.22, 0.11)),  # 16
@@ -54,32 +54,49 @@ PALETTE = [
     ("leaf",         (0.16, 0.42, 0.13)),  # 22
     ("pork_cooked",  (0.55, 0.33, 0.18)),  # 23
     ("pork_light",   (0.86, 0.70, 0.58)),  # 24
-    ("lpg_orange",   (0.92, 0.42, 0.10)),  # 25
+    ("lpg_orange",   (1.00, 0.63, 0.34)),  # 25
     ("eggplant",     (0.38, 0.18, 0.42)),  # 26
-    ("glass",        (0.72, 0.86, 0.92)),  # 27
-    ("paint_green",  (0.18, 0.48, 0.34)),  # 28
-    ("sign_red",     (0.72, 0.10, 0.10)),  # 29
+    ("glass",        (0.80, 0.92, 0.96)),  # 27
+    ("paint_green",  (0.47, 0.77, 0.66)),  # 28
+    ("sign_red",     (0.88, 0.33, 0.33)),  # 29
     ("tomato",       (0.88, 0.20, 0.14)),  # 30
-    ("rust",         (0.55, 0.30, 0.16)),  # 31
+    ("rust",         (0.76, 0.50, 0.36)),  # 31
     ("skin_light",   (0.96, 0.80, 0.66)),  # 32
     ("skin_mid",     (0.82, 0.62, 0.45)),  # 33
     ("skin_tan",     (0.63, 0.44, 0.30)),  # 34
     ("hair_black",   (0.10, 0.08, 0.07)),  # 35
     ("hair_brown",   (0.30, 0.18, 0.10)),  # 36
-    ("denim",        (0.22, 0.32, 0.52)),  # 37
-    ("vest_orange",  (1.00, 0.50, 0.08)),  # 38
-    ("hardhat",      (0.98, 0.82, 0.10)),  # 39
-    ("navy",         (0.12, 0.16, 0.32)),  # 40
-    ("khaki",        (0.70, 0.62, 0.45)),  # 41
-    ("pink",         (0.92, 0.50, 0.62)),  # 42
-    ("teal",         (0.20, 0.62, 0.62)),  # 43
-    ("gray_shirt",   (0.55, 0.55, 0.58)),  # 44
-    ("shoe",         (0.18, 0.14, 0.12)),  # 45
+    ("denim",        (0.45, 0.57, 0.80)),  # 37
+    ("vest_orange",  (1.00, 0.66, 0.33)),  # 38
+    ("hardhat",      (1.00, 0.86, 0.32)),  # 39
+    ("navy",         (0.33, 0.40, 0.62)),  # 40
+    ("khaki",        (0.86, 0.78, 0.60)),  # 41
+    ("pink",         (0.99, 0.68, 0.76)),  # 42
+    ("teal",         (0.45, 0.82, 0.80)),  # 43
+    ("gray_shirt",   (0.74, 0.76, 0.80)),  # 44
+    ("shoe",         (0.36, 0.27, 0.24)),  # 45
     ("phone",        (0.05, 0.05, 0.06)),  # 46
-    ("lavender",     (0.62, 0.52, 0.82)),  # 47
+    ("lavender",     (0.78, 0.70, 0.94)),  # 47
+    # chibi / cozy additions
+    ("blush",        (1.00, 0.62, 0.62)),  # 48
+    ("eye",          (0.20, 0.14, 0.12)),  # 49
+    ("floor_cream",  (0.99, 0.93, 0.84)),  # 50
+    ("floor_tan",    (0.92, 0.74, 0.60)),  # 51
+    ("mint",         (0.64, 0.88, 0.80)),  # 52
+    ("peach",        (1.00, 0.80, 0.68)),  # 53
+    ("sky",          (0.68, 0.85, 0.98)),  # 54
+    ("butter",       (1.00, 0.93, 0.64)),  # 55
+    ("awning_red",   (0.93, 0.42, 0.40)),  # 56
+    ("cream_white",  (1.00, 0.97, 0.90)),  # 57
+    ("cocoa",        (0.45, 0.30, 0.22)),  # 58
+    ("leaf_light",   (0.50, 0.78, 0.42)),  # 59
+    ("spare1",       (0.50, 0.50, 0.50)),  # 60
+    ("spare2",       (0.50, 0.50, 0.50)),  # 61
+    ("spare3",       (0.50, 0.50, 0.50)),  # 62
+    ("spare4",       (0.50, 0.50, 0.50)),  # 63
 ]
 C = {name: i for i, (name, _) in enumerate(PALETTE)}
-PAL_COLS, PAL_ROWS, SW = 8, 6, 32
+PAL_COLS, PAL_ROWS, SW = 8, 8, 32
 
 
 def swatch_uv(ci):
@@ -107,6 +124,7 @@ def make_palette_image(path):
 
 
 GLASS_MAT = None
+SOFT_BEVEL = 0.018   # metres; 0 turns the soft edges off
 
 
 def make_glass_material():
@@ -175,6 +193,18 @@ class Part:
                 bmesh.ops.holes_fill(self.bm, edges=edges, sides=0)
         return self._finish(verts, ci, loc, (0, 0, 0), scale)
 
+    def grid(self, size, n, z, ca, cb):
+        """Flat n x n checkerboard of size x size metres at height z (cozy floor tiles)."""
+        res = bmesh.ops.create_grid(self.bm, x_segments=n, y_segments=n, size=size / 2.0)
+        verts = res["verts"]
+        bmesh.ops.translate(self.bm, vec=(0, 0, z), verts=verts)
+        step = size / n
+        for f in {f for v in verts for f in v.link_faces}:
+            c = f.calc_center_median()
+            i, j = int((c.x + size / 2) // step), int((c.y + size / 2) // step)
+            f[self.col] = ca if (i + j) % 2 == 0 else cb
+        return verts
+
     def hollow(self, verts, wall, inner_depth):
         """Turn a closed box/cylinder into an open container: inset the top, push it down."""
         top = max({f for v in verts for f in v.link_faces}, key=lambda f: f.calc_center_median().z)
@@ -202,6 +232,13 @@ class Part:
         (coll or bpy.context.scene.collection).objects.link(ob)
         if parent:
             ob.parent = parent
+        if SOFT_BEVEL > 0:   # rounded, toy-like edges on every hard corner (applied on export)
+            bv = ob.modifiers.new("Soft", "BEVEL")
+            bv.width = SOFT_BEVEL
+            bv.segments = 2
+            bv.limit_method = "ANGLE"
+            bv.angle_limit = math.radians(50)
+            bv.use_clamp_overlap = True
         return ob
 
 
@@ -434,7 +471,16 @@ def build_stall(mat, coll):
         p.box((0.21, 7.96, 0.9), (sx * 3.925, 0, 0.45 + 0.12), C["paint_green"])
         p.box((0.18, 0.18, 3), (sx * 3.9, -3.9, 1.5), C["paint_green"])
     p.box((7.62, 0.21, 0.9), (0, 3.925, 0.45 + 0.12), C["paint_green"])
-    p.box((8, 0.18, 0.25), (0, -3.9, 2.88), C["paint_green"])
+    p.grid(7.7, 16, 0.122, C["floor_cream"], C["floor_tan"])                      # checkered tiles
+    # Striped trim along the top of the walls and the front beam (cozy shop look)
+    n = 16
+    for i in range(n):
+        col = C["awning_red"] if i % 2 == 0 else C["cream_white"]
+        x = -4 + (i + 0.5) * 8 / n
+        p.box((8 / n, 0.22, 0.32), (x, 3.92, 2.84), col)                          # back wall
+        p.box((8 / n, 0.22, 0.28), (x, -3.9, 2.88), col)                          # front beam
+        for sx in (-1, 1):
+            p.box((0.22, 8 / n, 0.32), (sx * 3.92, x, 2.84), col)                 # side walls
     ob = p.to_object("CarinderiaStall", mat, coll=coll)
 
     roof = Part()
@@ -486,66 +532,85 @@ def build_kariton(mat, coll):
 # --------------------------------------------------------------------------------------
 # Customers: one base body + outfit variations. Origin at the feet, facing -Y.
 # --------------------------------------------------------------------------------------
-SEAT_DROP = 0.32  # upper body sits this much lower when seated
+# Chibi proportions: big round head, short bean-shaped body. Standing origin at the feet.
+HEAD_R = 0.26          # head radius
+HEAD_Z = 1.12          # head centre (standing)
+TORSO_C = 0.66         # body centre (standing)
+TORSO_H = 0.40         # body height
+SEAT_DROP = 0.02       # seated: body sits this much lower (chibi legs are short already)
 
 
 def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=False):
-    """Standing: origin at the feet. Seated: origin at the chair's floor point, facing -Y, hands on the table."""
+    """Chibi person. Standing: origin at the feet, facing -Y. Seated: origin at the chair's floor
+    point, hands resting on a table top at ~0.75 m. Returns the seated drop d."""
     d = SEAT_DROP if seated else 0.0
     if not seated:
         if skirt is None:
             for sx in (-1, 1):
-                p.box((0.13, 0.14, 0.74), (sx * 0.085, 0, 0.44), pants)
+                p.box((0.15, 0.16, 0.40), (sx * 0.09, 0, 0.28), pants)
         else:
             for sx in (-1, 1):
-                p.box((0.1, 0.11, 0.5), (sx * 0.08, 0, 0.32), skin)
-            p.cyl(0.25, 0.48, (0, 0, 0.78), skirt, seg=10, r_top=0.19)
+                p.box((0.11, 0.12, 0.30), (sx * 0.08, 0, 0.22), skin)
+            p.cyl(0.25, 0.30, (0, 0, 0.50), skirt, seg=14, r_top=0.20)
         for sx in (-1, 1):
-            p.box((0.13, 0.22, 0.08), (sx * 0.085, -0.03, 0.04), C["shoe"])
+            p.box((0.15, 0.23, 0.09), (sx * 0.09, -0.03, 0.045), C["shoe"])
     else:
+        leg = pants if skirt is None else skin
         for sx in (-1, 1):
-            p.box((0.14, 0.42, 0.14), (sx * 0.085, -0.15, 0.53), pants if skirt is None else skin)   # thighs
-            p.box((0.12, 0.12, 0.46), (sx * 0.085, -0.34, 0.25), pants if skirt is None else skin)   # shins
-            p.box((0.13, 0.22, 0.08), (sx * 0.085, -0.4, 0.04), C["shoe"])
+            p.box((0.16, 0.40, 0.15), (sx * 0.09, -0.15, 0.52), leg)     # thighs on the seat
+            p.box((0.14, 0.14, 0.42), (sx * 0.09, -0.33, 0.25), leg)     # shins
+            p.box((0.15, 0.23, 0.09), (sx * 0.09, -0.40, 0.045), C["shoe"])
         if skirt is not None:
-            p.box((0.4, 0.44, 0.16), (0, -0.13, 0.55), skirt)
-    p.box((0.38, 0.22, 0.52), (0, 0, 1.07 - d), shirt)
+            p.box((0.42, 0.44, 0.14), (0, -0.12, 0.57), skirt)
+
+    tz = TORSO_C - d
+    p.cyl(0.21, TORSO_H, (0, 0, tz), shirt, seg=16, r_top=0.18)          # bean body
     for sx in (-1, 1):
         if not seated:
-            p.box((0.1, 0.12, 0.5), (sx * 0.245, 0, 1.06), shirt, rot=(0, sx * 0.07, 0))
-            p.box((0.085, 0.09, 0.09), (sx * 0.265, 0, 0.77), skin)
+            p.box((0.10, 0.11, 0.28), (sx * 0.245, 0, tz - 0.02), shirt, rot=(0, sx * 0.18, 0))
+            p.sphere(0.065, (sx * 0.27, 0, tz - 0.18), skin, seg=8, rings=6)
         else:
-            a = 1.1  # arms reach forward to the table
-            p.box((0.1, 0.12, 0.45), (sx * 0.23, -0.2, 0.86 - 0.0), shirt, rot=(-a, 0, 0))
-            p.box((0.085, 0.09, 0.09), (sx * 0.2, -0.42, 0.77), skin)
-    p.box((0.1, 0.1, 0.07), (0, 0, 1.365 - d), skin)
-    p.sphere(0.15, (0, 0, 1.53 - d), skin, seg=10, rings=7)
+            p.box((0.10, 0.11, 0.30), (sx * 0.22, -0.17, tz + 0.03), shirt, rot=(-1.1, 0, 0))
+            p.sphere(0.065, (sx * 0.20, -0.34, 0.78), skin, seg=8, rings=6)
+
+    hz = HEAD_Z - d
+    p.sphere(HEAD_R, (0, 0, hz), skin, scale=(1.06, 1.0, 0.95), seg=18, rings=12)
+    face = -HEAD_R * 0.93
     for sx in (-1, 1):
-        p.box((0.025, 0.02, 0.04), (sx * 0.055, -0.143, 1.54 - d), C["phone"])
+        p.sphere(0.043, (sx * 0.095, face, hz - 0.01), C["eye"], scale=(0.8, 0.5, 1.15), seg=10, rings=6)
+        p.sphere(0.014, (sx * 0.095 - 0.013, face - 0.018, hz + 0.018), C["white"], seg=6, rings=4)   # eye shine
+        p.sphere(0.046, (sx * 0.165, -HEAD_R * 0.84, hz - 0.08), C["blush"], scale=(1.0, 0.35, 0.65), seg=8, rings=5)
+    p.box((0.055, 0.02, 0.018), (0, -HEAD_R * 0.96, hz - 0.085), C["cocoa"])                      # smile
     if hair_style in ("short", "bun", "long"):
-        p.sphere(0.158, (0, 0.012, 1.55 - d), hair, scale=(1, 1, 0.85), seg=10, rings=6, half=True)
+        p.sphere(HEAD_R * 1.06, (0, 0.015, hz + 0.02), hair, scale=(1.04, 1.04, 0.92), seg=16, rings=8, half=True)
+        p.box((0.40, 0.12, 0.24), (0, 0.17, hz - 0.03), hair)                                     # back of the head
     if hair_style == "bun":
-        p.sphere(0.07, (0, 0.12, 1.66 - d), hair, seg=8, rings=5)
+        p.sphere(0.095, (0, 0.17, hz + 0.21), hair, seg=10, rings=6)
     elif hair_style == "long":
-        p.box((0.3, 0.08, 0.3), (0, 0.11, 1.42 - d), hair)
+        p.box((0.46, 0.12, 0.40), (0, 0.17, hz - 0.14), hair)
+        for sx in (-1, 1):
+            p.box((0.07, 0.18, 0.30), (sx * 0.25, 0.02, hz - 0.08), hair)
     return d
 
 
 def build_customer_worker(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_tan"], C["gray_shirt"], C["denim"], C["hair_black"], seated=seated)
-    p.box((0.41, 0.245, 0.36), (0, 0, 1.15 - d), C["vest_orange"])
-    p.sphere(0.175, (0, 0, 1.6 - d), C["hardhat"], scale=(1, 1, 0.8), seg=12, rings=6, half=True)
-    p.cyl(0.2, 0.02, (0, -0.02, 1.6 - d), C["hardhat"], seg=12)
+    tz, hz = TORSO_C - d, HEAD_Z - d
+    p.cyl(0.222, 0.26, (0, 0, tz + 0.03), C["vest_orange"], seg=16, r_top=0.195)              # safety vest
+    p.cyl(0.224, 0.04, (0, 0, tz + 0.0), C["butter"], seg=16)                                  # reflective band
+    p.sphere(HEAD_R * 1.1, (0, 0, hz + 0.06), C["hardhat"], scale=(1.05, 1.05, 0.82), seg=16, rings=8, half=True)
+    p.cyl(0.33, 0.025, (0, -0.03, hz + 0.06), C["hardhat"], seg=16)
     return p.to_object("Customer_Worker" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
 def build_customer_student(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_light"], C["white"], C["navy"], C["hair_black"], seated=seated)
-    p.box((0.3, 0.13, 0.36), (0, 0.175, 1.1 - d), C["blue"])
-    p.box((0.03, 0.03, 0.4), (-0.12, -0.12, 1.12 - d), C["blue"])
-    p.box((0.03, 0.03, 0.4), (0.12, -0.12, 1.12 - d), C["blue"])
+    tz = TORSO_C - d
+    p.box((0.32, 0.14, 0.34), (0, 0.25, tz + 0.04), C["sky"])                                 # backpack
+    for sx in (-1, 1):
+        p.box((0.035, 0.03, 0.34), (sx * 0.12, -0.2, tz + 0.03), C["sky"])
     return p.to_object("Customer_Student" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
@@ -553,49 +618,51 @@ def build_customer_tita(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_mid"], C["pink"], C["pink"], C["hair_brown"], skirt=C["teal"], hair_style="bun", seated=seated)
     if seated:
-        p.box((0.14, 0.07, 0.12), (0.3, 0.05, 0.62), C["red"])  # bag on the seat beside her
+        p.box((0.16, 0.08, 0.13), (0.33, 0.05, 0.62), C["red"])                               # bag beside her
     else:
-        p.box((0.14, 0.07, 0.12), (0.33, 0, 0.82), C["red"])
-        p.box((0.02, 0.02, 0.25), (0.3, 0, 1.0), C["red"], rot=(0, 0.3, 0))
+        p.box((0.16, 0.08, 0.13), (0.33, 0, 0.42), C["red"])
+        p.box((0.02, 0.02, 0.22), (0.30, 0, 0.58), C["red"], rot=(0, 0.3, 0))
     return p.to_object("Customer_Tita" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
 def build_customer_office(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_light"], C["blue"], C["khaki"], C["hair_black"], seated=seated)
-    p.box((0.2, 0.015, 0.035), (0, -0.152, 1.54 - d), C["phone"])
-    p.box((0.05, 0.01, 0.28), (0, -0.115, 1.16 - d), C["navy"])
+    tz = TORSO_C - d
+    p.box((0.16, 0.03, 0.05), (0, -0.19, tz + 0.18), C["white"])                              # collar
+    p.box((0.05, 0.012, 0.24), (0, -0.21, tz + 0.03), C["navy"])                              # tie
     return p.to_object("Customer_Office" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
 def build_customer_vlogger(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_mid"], C["lavender"], C["denim"], C["hair_brown"], hair_style="long", seated=seated)
-    p.sphere(0.165, (0, 0.0, 1.6 - d), C["navy"], scale=(1, 1, 0.7), seg=10, rings=6, half=True)
-    p.box((0.2, 0.14, 0.02), (0, -0.17, 1.62 - d), C["navy"])
+    tz, hz = TORSO_C - d, HEAD_Z - d
+    p.sphere(HEAD_R * 1.09, (0, 0.0, hz + 0.05), C["navy"], scale=(1.03, 1.03, 0.75), seg=16, rings=8, half=True)   # cap
+    p.box((0.26, 0.18, 0.025), (0, -0.27, hz + 0.06), C["navy"])                                                    # cap visor
     if seated:
-        p.box((0.075, 0.012, 0.14), (0.2, -0.3, 1.0), C["phone"], rot=(0.5, 0, 0))  # filming the food
+        p.box((0.075, 0.012, 0.14), (0.2, -0.36, 0.95), C["phone"], rot=(0.5, 0, 0))             # filming the food
     else:
-        p.box((0.075, 0.012, 0.14), (0.2, -0.22, 1.22), C["phone"], rot=(0.3, 0, 0))
+        p.box((0.075, 0.012, 0.14), (0.27, -0.13, tz - 0.08), C["phone"], rot=(0.3, 0, 0))
     return p.to_object("Customer_Vlogger" + ("_Seated" if seated else ""), mat, coll=coll)
 
 def build_motorbike(mat, coll):
     """Delivery scooter. Front faces -Y (like every prop). Origin on the ground between the wheels."""
     p = Part()
     for y in (-0.62, 0.58):
-        p.cyl(0.24, 0.1, (0, y, 0.24), C["black"], seg=14, rot=(0, math.pi / 2, 0))     # tyre
-        p.cyl(0.12, 0.11, (0, y, 0.24), C["steel"], seg=10, rot=(0, math.pi / 2, 0))    # hub
-    p.box((0.16, 0.34, 0.04), (0, -0.62, 0.5), C["red"])                                  # front fender
-    p.box((0.3, 0.62, 0.08), (0, -0.05, 0.34), C["steel_dark"])                           # floorboard
-    p.box((0.38, 0.62, 0.36), (0, 0.38, 0.55), C["red"])                                  # rear body
-    p.box((0.32, 0.58, 0.08), (0, 0.32, 0.77), C["black"])                                # seat
-    p.box((0.36, 0.12, 0.62), (0, -0.42, 0.66), C["red"], rot=(-0.25, 0, 0))              # leg shield
-    p.cyl(0.03, 0.42, (0, -0.52, 0.95), C["steel"], seg=8, rot=(-0.3, 0, 0))              # steering column
-    p.box((0.62, 0.05, 0.05), (0, -0.48, 1.13), C["black"])                               # handlebar
-    p.sphere(0.07, (0, -0.58, 0.98), C["white"], seg=8, rings=5)                          # headlight
-    p.box((0.18, 0.04, 0.06), (0, 0.69, 0.62), C["red"])                                  # tail light
-    p.box((0.46, 0.44, 0.4), (0, 0.6, 1.02), C["lpg_orange"])                             # delivery box
-    p.box((0.47, 0.45, 0.04), (0, 0.6, 1.23), C["white"])                                 # lid stripe
+        p.cyl(0.24, 0.12, (0, y, 0.24), C["black"], seg=16, rot=(0, math.pi / 2, 0))     # tyre
+        p.cyl(0.12, 0.13, (0, y, 0.24), C["steel"], seg=12, rot=(0, math.pi / 2, 0))    # hub
+    p.box((0.18, 0.36, 0.05), (0, -0.62, 0.5), C["red"])                                  # front fender
+    p.box((0.32, 0.62, 0.09), (0, -0.05, 0.34), C["steel_dark"])                          # floorboard
+    p.box((0.40, 0.64, 0.38), (0, 0.38, 0.56), C["red"])                                  # rear body
+    p.box((0.34, 0.60, 0.09), (0, 0.32, 0.78), C["cocoa"])                                # seat
+    p.box((0.38, 0.13, 0.62), (0, -0.42, 0.66), C["red"], rot=(-0.25, 0, 0))              # leg shield
+    p.cyl(0.035, 0.42, (0, -0.52, 0.95), C["steel"], seg=8, rot=(-0.3, 0, 0))             # steering column
+    p.box((0.64, 0.06, 0.06), (0, -0.48, 1.13), C["cocoa"])                               # handlebar
+    p.sphere(0.08, (0, -0.58, 0.98), C["butter"], seg=10, rings=6)                        # headlight
+    p.box((0.18, 0.04, 0.07), (0, 0.69, 0.62), C["awning_red"])                           # tail light
+    p.box((0.48, 0.46, 0.42), (0, 0.6, 1.03), C["lpg_orange"])                            # delivery box
+    p.box((0.49, 0.47, 0.05), (0, 0.6, 1.25), C["cream_white"])                           # lid stripe
     return p.to_object("Motorbike", mat, coll=coll)
 
 
@@ -603,15 +670,16 @@ def build_rider(mat, coll, seated=False):
     """Delivery rider: orange jacket, red helmet. Seated version rides the Motorbike."""
     p = Part()
     d = person(p, C["skin_mid"], C["lpg_orange"], C["navy"], C["hair_black"], hair_style="none", seated=seated)
-    p.sphere(0.19, (0, 0.0, 1.55 - d), C["red"], scale=(1, 1.05, 1.05), seg=12, rings=7, half=True)   # helmet
-    p.cyl(0.19, 0.08, (0, 0.0, 1.52 - d), C["red"], seg=12)
-    p.box((0.26, 0.03, 0.09), (0, -0.175, 1.56 - d), C["black"])                                      # visor
-    p.box((0.4, 0.235, 0.12), (0, 0, 1.28 - d), C["white"])                                           # jacket stripe
+    tz, hz = TORSO_C - d, HEAD_Z - d
+    p.sphere(HEAD_R * 1.13, (0, 0.01, hz + 0.0), C["red"], scale=(1.04, 1.06, 1.06), seg=16, rings=8, half=True)   # helmet
+    p.cyl(HEAD_R * 1.13, 0.06, (0, 0.01, hz - 0.01), C["red"], seg=16)
+    p.box((0.30, 0.04, 0.07), (0, -HEAD_R * 1.08, hz + 0.1), C["black"])                                           # visor (up)
+    p.cyl(0.215, 0.06, (0, 0, tz + 0.08), C["cream_white"], seg=16)                                                # jacket stripe
     return p.to_object("Rider" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
 def build_staff(mat, coll, role):
-    """Carinderia staff: apron + cap, shirt color by job. role: Cleaner / Stocker / Cook."""
+    """Carinderia staff: apron + cap, shirt colour by job. role: Cleaner / Stocker / Cook."""
     shirt, cap, skin, hair = {
         "Cleaner": (C["teal"], C["teal"], C["skin_mid"], C["hair_black"]),
         "Stocker": (C["green"], C["paint_green"], C["skin_tan"], C["hair_black"]),
@@ -619,17 +687,18 @@ def build_staff(mat, coll, role):
     }[role]
     p = Part()
     person(p, skin, shirt, C["navy"], hair, hair_style="short")
-    p.box((0.34, 0.03, 0.62), (0, -0.125, 0.98), C["white"])                         # apron
-    p.box((0.36, 0.02, 0.04), (0, -0.12, 1.2), C["steel_dark"])                      # apron tie
-    p.cyl(0.16, 0.09, (0, 0.0, 1.66), cap, seg=12)                                  # cap
-    p.box((0.2, 0.12, 0.02), (0, -0.16, 1.62), cap)                                 # cap visor
+    tz, hz = TORSO_C, HEAD_Z
+    p.box((0.30, 0.03, 0.42), (0, -0.205, tz - 0.08), C["cream_white"])               # apron
+    p.box((0.34, 0.02, 0.035), (0, -0.19, tz + 0.12), C["steel_dark"])                # apron tie
+    p.cyl(0.21, 0.10, (0, 0.0, hz + HEAD_R * 0.86), cap, seg=16)                      # cap
+    p.box((0.22, 0.13, 0.025), (0, -0.21, hz + HEAD_R * 0.8), cap)                    # cap visor
     if role == "Cleaner":
-        p.cyl(0.015, 1.0, (0.3, -0.05, 0.6), C["wood"], seg=6)                     # broom handle
-        p.box((0.22, 0.06, 0.1), (0.3, -0.05, 0.07), C["tarp_yellow"])              # broom head
+        p.cyl(0.018, 0.92, (0.33, -0.05, 0.52), C["wood"], seg=6)                     # broom handle
+        p.box((0.24, 0.07, 0.11), (0.33, -0.05, 0.07), C["butter"])                   # broom head
     elif role == "Stocker":
-        p.box((0.12, 0.02, 0.16), (-0.12, -0.15, 1.02), C["steel"])                 # clipboard
+        p.box((0.13, 0.02, 0.17), (-0.13, -0.22, tz - 0.04), C["steel"])              # clipboard
     else:
-        p.box((0.03, 0.03, 0.3), (0.27, -0.1, 0.9), C["wood"], rot=(0.4, 0, 0))     # sandok
+        p.box((0.035, 0.035, 0.30), (0.28, -0.1, tz - 0.12), C["wood"], rot=(0.4, 0, 0))   # sandok
     return p.to_object("Staff_" + role, mat, coll=coll)
 
 

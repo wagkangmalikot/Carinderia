@@ -89,8 +89,8 @@ namespace Carinderia
                 go = new GameObject("Customer (" + pick + ")");
                 ModelLibrary.Spawn(pick, go.transform, Vector3.zero, 0f, Vector3.one);
                 var cap = go.AddComponent<CapsuleCollider>();
-                cap.center = new Vector3(0f, 0.85f, 0f);
-                cap.height = 1.7f;
+                cap.center = new Vector3(0f, 0.72f, 0f);   // chibi: ~1.45 m tall
+                cap.height = 1.45f;
                 cap.radius = 0.32f;
                 isModel = true;
             }

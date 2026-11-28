@@ -73,7 +73,7 @@ namespace Carinderia
 
         static readonly Color Wood = new Color(0.55f, 0.38f, 0.22f);
         static readonly Color Concrete = new Color(0.62f, 0.62f, 0.6f);
-        static readonly Color Street = new Color(0.32f, 0.32f, 0.34f);
+        static readonly Color Street = new Color(0.62f, 0.64f, 0.69f);
         static readonly Color Wall = new Color(0.9f, 0.85f, 0.7f);
         static readonly Color Steel = new Color(0.75f, 0.77f, 0.8f);
 
@@ -132,17 +132,24 @@ namespace Carinderia
             cam.transform.position = pos;
             cam.transform.rotation = Quaternion.Euler(40f, 0f, 0f);
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.55f, 0.75f, 0.9f);
+            cam.backgroundColor = new Color(0.74f, 0.88f, 0.96f);   // soft pastel sky
             gm.Cam = cam;
 
-            if (FindFirstObjectByType<Light>() == null)
+            // Cozy lighting: warm sun, soft light shadows, bright ambient so nothing goes dark.
+            var light = FindFirstObjectByType<Light>();
+            if (light == null)
             {
                 var lightGo = new GameObject("Sun");
-                var light = lightGo.AddComponent<Light>();
+                light = lightGo.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.intensity = 1.1f;
                 lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
+            light.color = new Color(1f, 0.96f, 0.9f);
+            light.intensity = 1.05f;
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.45f;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.66f, 0.64f, 0.62f);
         }
 
         // =====================================================================
@@ -164,7 +171,7 @@ namespace Carinderia
             traySpacing = 1.15f;
 
             // Street/ground
-            Box("Ground", new Vector3(0f, -0.05f, -2f), new Vector3(40f, 0.1f, 30f), new Color(0.66f, 0.66f, 0.64f));
+            Box("Ground", new Vector3(0f, -0.05f, -2f), new Vector3(40f, 0.1f, 30f), new Color(0.88f, 0.86f, 0.81f));
             Box("Street", new Vector3(0f, -0.04f, -6.0f), new Vector3(40f, 0.1f, 3.4f), Street);
 
             // Stall shell (roof hidden so the camera sees inside)
@@ -432,9 +439,9 @@ namespace Carinderia
             StorageFocus = new Vector3(cx, 0.55f, cz - 0.2f);
             StorageHalfWidth = w / 2f + 0.5f;
 
-            var wall = new Color(0.86f, 0.8f, 0.66f);
-            var trim = new Color(0.18f, 0.48f, 0.34f);
-            Box("Bodega floor", new Vector3(cx, floor / 2f, cz), new Vector3(w, Mathf.Max(floor, 0.02f), d), new Color(0.6f, 0.6f, 0.58f));
+            var wall = new Color(0.99f, 0.94f, 0.84f);
+            var trim = new Color(0.47f, 0.77f, 0.66f);
+            Box("Bodega floor", new Vector3(cx, floor / 2f, cz), new Vector3(w, Mathf.Max(floor, 0.02f), d), new Color(0.93f, 0.86f, 0.78f));
             Box("Bodega back wall", new Vector3(cx, 1.2f, maxZ), new Vector3(w, 2.4f, 0.12f), wall);
             Box("Bodega side wall", new Vector3(minX, 1.2f, cz), new Vector3(0.12f, 2.4f, d), wall);
             // Front: low wall with a doorway so the camera can see inside.
@@ -444,8 +451,8 @@ namespace Carinderia
             Box("Bodega front R", new Vector3(maxX - rightW / 2f, 0.5f, minZ), new Vector3(rightW, 1f, 0.12f), wall);
             Box("Bodega trim", new Vector3(cx, 1.02f, minZ), new Vector3(w, 0.06f, 0.14f), trim);
             // Shelf with rice sacks and bottles along the back wall (decor).
-            Box("Shelf", new Vector3(cx, 0.9f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.58f, 0.4f, 0.23f));
-            Box("Shelf top", new Vector3(cx, 1.5f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.58f, 0.4f, 0.23f));
+            Box("Shelf", new Vector3(cx, 0.9f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
+            Box("Shelf top", new Vector3(cx, 1.5f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
             for (int i = 0; i < 3; i++)
             {
                 Box("Rice sack", new Vector3(minX + 0.45f + i * 0.5f, floor + 0.3f, maxZ - 0.35f), new Vector3(0.42f, 0.6f, 0.32f), new Color(0.95f, 0.93f, 0.85f));

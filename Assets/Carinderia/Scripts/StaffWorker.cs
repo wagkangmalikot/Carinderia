@@ -187,7 +187,7 @@ namespace Carinderia
             string text = Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
                         : Role == StaffRole.Stocker ? Lang.T("Nagtatabi...", "Unpacking...")
                         : Lang.T("Nagsasaing...", "Cooking rice...");
-            gm.WorldLabel(transform.position + Vector3.up * 2.0f, text, 120f);
+            gm.WorldLabel(transform.position + Vector3.up * 1.75f, text, 130f);
         }
     }
 }

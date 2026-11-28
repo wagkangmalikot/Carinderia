@@ -2,7 +2,7 @@
 
 A cozy 3D mobile game about running a Filipino carinderia: shop at the palengke, cook ulam in the kaldero, serve combo orders, give the right sukli, and grow your stall.
 
-Built with **Unity 6000.6.11f1** and low-poly models made in **Blender**.
+Built with **Unity 6000.6.11f1** and cute low-poly chibi models made in **Blender** (pastel palette, soft beveled edges, checkered floor).
 
 ## Play it
 
