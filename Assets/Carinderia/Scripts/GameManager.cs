@@ -692,6 +692,19 @@ namespace Carinderia
             return sp.z > Cam.nearClipPlane;
         }
 
+        /// <summary>Slides a world label sideways/down so it never hides under the HUD buttons or top bar.</summary>
+        Rect KeepClearOfHud(Rect r)
+        {
+            const float pad = 6f;
+            float left = LeftSlot(0).xMax + pad, right = RightColumn.x - pad, top = M + TopH + pad;
+            if (r.y < top) r.y = top;
+            bool besideLeftColumn = r.yMax > LeftSlot(0).y && r.y < LeftSlot(1).yMax;
+            bool besideRightColumn = r.yMax > RightColumn.y && r.y < RightColumn.yMax;
+            if (besideLeftColumn && r.x < left) r.x = left;
+            if (besideRightColumn && r.xMax > right) r.x = right - r.width;
+            return r;
+        }
+
         /// <summary>Zoomed out, world labels become small icon chips so they don't cover the stall.</summary>
         public bool CompactLabels => Rig != null && Rig.View == CameraView.Overview;
 
@@ -707,7 +720,7 @@ namespace Carinderia
             var old = GUI.color;
             if (highlight) GUI.color = new Color(1f, 0.93f, 0.55f);
             float h = sWorldLabel.CalcHeight(new GUIContent(text), width) + 4f;
-            GUI.Box(new Rect(p.x - width / 2f, p.y - h, width, h), text, sWorldLabel);
+            GUI.Box(KeepClearOfHud(new Rect(p.x - width / 2f, p.y - h, width, h)), text, sWorldLabel);
             GUI.color = old;
         }
 
@@ -913,11 +926,11 @@ namespace Carinderia
             float bh = 44f * K, by = VirtualHeight - M - bh;
             float x0 = 100f * K, x1 = w - 100f * K;
             string held = string.IsNullOrEmpty(SelectedItem) ? Lang.T("Wala", "Nothing") : GameDatabase.DisplayName(SelectedItem);
-            float hw = Mathf.Max(200f, UiKit.PillWidth(held, false) + 10f);
+            float hw = Mathf.Max(220f, UiKit.PillWidth(held, false) + 34f);
             UiKit.PillBox(new Rect(x0, by, hw, bh), null, held, Lang.T("Hawak", "Holding"));
 
             string earned = GameDatabase.Peso(dayEarnings + dayTips);
-            float ew = Mathf.Max(220f, UiKit.PillWidth(earned, false) + 30f);
+            float ew = Mathf.Max(240f, UiKit.PillWidth(earned, false) + 44f);
             UiKit.PillBox(new Rect(x1 - ew, by, ew, bh), null, earned, Lang.T("Kita ngayon", "Earned today"), UiKit.DarkGreen);
 
             string msg = ToastActive ? toast : ServiceTimeLeft <= 0f ? Lang.T("Huling customers na! Pagsilbihan sila.", "Last customers! Serve them before closing.") : null;

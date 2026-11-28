@@ -331,8 +331,11 @@ namespace Carinderia
                 GUI.Label(new Rect(x, r.y, r.xMax - x - 12f, r.height - 5f), text, Label(25, tc, TextAnchor.MiddleLeft));
             else
             {
-                GUI.Label(new Rect(x, r.y + 5f, r.xMax - x - 10f, 22f), small, Label(16, Muted, TextAnchor.MiddleLeft));
-                GUI.Label(new Rect(x, r.y + 24f, r.xMax - x - 10f, r.height - 32f), text, Label(25, tc, TextAnchor.MiddleLeft));
+                // Two lines (small caption + value), padded away from the rounded corners and centred vertically.
+                float px = string.IsNullOrEmpty(icon) ? r.x + 24f : x + 4f;
+                float block = 22f + 32f, y0 = r.y + Mathf.Max(8f, (r.height - block) / 2f - 2f);
+                GUI.Label(new Rect(px, y0, r.xMax - px - 20f, 22f), small, Label(16, Muted, TextAnchor.MiddleLeft));
+                GUI.Label(new Rect(px, y0 + 22f, r.xMax - px - 20f, 32f), text, Label(25, tc, TextAnchor.MiddleLeft));
             }
         }
 

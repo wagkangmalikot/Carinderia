@@ -236,7 +236,7 @@ namespace Carinderia
             ModelLibrary.Spawn("LPGTank", root, new Vector3(3.5f, floor, 2.4f), 180f, Vector3.one * 1.3f);
 
             gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(-2.6f, potY, 2.24f), 0.65f));
-            gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(-1.6f, potY, 2.24f), 1.6f));
+            gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(-1.6f, potY, 2.24f), 0.65f));
             var b3 = MakeModelBurner("Kalan 3", new Vector3(0.45f, potY, 2.24f), 0.65f);
             gm.Burners.Add(b3);
             thirdBurnerObjects.Add(b3.gameObject);
@@ -250,7 +250,7 @@ namespace Carinderia
             var lid = ModelLibrary.FindDeep(ricePot.transform, "Lid");
             ModelLibrary.AddBoundsCollider(riceRoot, 1.2f);
             gm.RicePot = riceRoot.AddComponent<RicePot>();
-            gm.RicePot.labelHeight = 1.6f;
+            gm.RicePot.labelHeight = 0.65f;   // zoomed out uses chips, so labels no longer need staggering
             gm.RicePot.Init(kanin != null ? kanin.GetComponent<Renderer>() : null, lid != null ? lid.gameObject : null);
 
             // Dining area: 2 tables x 3 chairs, each chair is a Seat facing its table
