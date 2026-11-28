@@ -41,10 +41,15 @@ Built with **Unity 6000.6.11f1** and low-poly models made in **Blender**.
 
 Key scripts: `GameManager` (day loop, UI, saving), `StallBuilder` (layout), `GameData` (recipes, prices, balance), `Customer`/`CustomerSpawner`, `PaymentController` (sukli), `CookingMiniGame`, `Lang` (EN/FIL).
 
+## Credits
+
+- Font: [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka) by Milena Brandão, SIL Open Font License (`Resources/CarinderiaUI/Fredoka-OFL.txt`). Static SemiBold/Bold instances with an added ₱ glyph.
+- Icons: drawn for this game by `Tools/UI/make_ui_icons.py`.
+
 ## Tests
 
 **Window → General → Test Runner → PlayMode → Run All.** Tests use their own save file, so your real save isn't touched.
 
 ## Status
 
-Playable prototype. The UI is temporary (Unity IMGUI) and will be replaced with a designed UI. Next up: test on Android, final UI, sound, and more recipes.
+Playable prototype with the cozy UI (rounded buttons, cream panels, Fredoka font, line icons), drawn with Unity IMGUI via `UiKit.cs`. Next up: test on Android, final UI, sound, and more recipes.

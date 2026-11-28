@@ -293,9 +293,7 @@ namespace Carinderia
             if (!TapInput.GetTapDown(out Vector2 pos)) return;
 
             Vector2 gui = ScreenToGui(pos);
-            if (gui.y < 64f || gui.y > VirtualHeight - 86f) return; // tap was on the HUD bars
-
-            if (ViewButtonsRect(VW).Contains(gui) || ZoomOutRect.Contains(gui)) return; // tap was on the zoom buttons
+            if (TapIsOnHud(gui)) return;
 
             Ray ray = Cam.ScreenPointToRay(pos);
             Vector3 point;
@@ -320,39 +318,60 @@ namespace Carinderia
             Rig.ZoomToward(point);
         }
 
-        // ---- Zoom buttons (right edge, during prep and lunch) -----------------------------------
-        static Rect ViewButtonsRect(float w) => new Rect(w - 166f, 130f, 154f, 4 * 64f);
-        static readonly Rect ZoomOutRect = new Rect(12f, 70f, 190f, 58f);
+        // ---- HUD layout ------------------------------------------------------------------------
+        // Laid out from the "Kain Na! - Final game UI" mockups (390 px tall phone) scaled by K.
+        const float K = VirtualHeight / 390f;
+        static float M => 10f * K;                         // screen margin
+        static float TopH => 44f * K;                      // round top-bar buttons
+        float VWNow => VW;
+        Rect PauseRect => new Rect(M, M, TopH, TopH);
+        Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
+        Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
+        Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 200f);
+        float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
+        bool settingsOpen;
 
+        bool TapIsOnHud(Vector2 gui)
+        {
+            if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
+            if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui)) return true;
+            return settingsOpen && SettingsPanelRect.Contains(gui);
+        }
+
+        /// <summary>Right column: Kitchen / Dining / Counter / Storage, with a badge when something needs you.</summary>
         void DrawViewButtons(float w)
         {
-            Rect area = ViewButtonsRect(w);
+            Rect col = RightColumn;
+            float bh = 56f * K, gap = 8f * K;
             int waiting = Spawner.WaitingCount + Spawner.QueueCount;   // at the counter + lined up
             bool foodReady = Burners.Exists(b => b.gameObject.activeInHierarchy &&
                                                  (b.State == BurnerState.Done || b.State == BurnerState.Burnt));
-            string kitchen = Lang.T("Kusina", "Kitchen") + (foodReady && Rig.View != CameraView.Kitchen ? "  (!)" : "");
-            string counter = Lang.T("Kahera", "Counter") + (waiting > 0 && Rig.View != CameraView.Counter ? "  (" + waiting + ")" : "");
             int mess = Builder.DiningTasks;
-            string dining = Lang.T("Kainan", "Dining") + (mess > 0 && Rig.View != CameraView.Dining ? "  (" + mess + ")" : "");
             int boxes = Builder.DeliveryBoxes.Count;
-            string storage = Lang.T("Bodega", "Storage") + (boxes > 0 && Rig.View != CameraView.Storage ? "  (" + boxes + ")" : "");
-            ViewButton(new Rect(area.x, area.y, area.width, 56f), kitchen, CameraView.Kitchen);
-            ViewButton(new Rect(area.x, area.y + 64f, area.width, 56f), dining, CameraView.Dining);
-            ViewButton(new Rect(area.x, area.y + 128f, area.width, 56f), counter, CameraView.Counter);
-            ViewButton(new Rect(area.x, area.y + 192f, area.width, 56f), storage, CameraView.Storage);
+            ViewButton(new Rect(col.x, col.y, col.width, bh), Lang.T("Kusina", "Kitchen"), UiKit.Red, "pot", CameraView.Kitchen,
+                       foodReady ? "!" : null, UiKit.Yellow);
+            ViewButton(new Rect(col.x, col.y + (bh + gap), col.width, bh), Lang.T("Kainan", "Dining"), UiKit.Teal, "table", CameraView.Dining,
+                       mess > 0 ? mess.ToString() : null, UiKit.Red);
+            ViewButton(new Rect(col.x, col.y + 2 * (bh + gap), col.width, bh), Lang.T("Kahera", "Counter"), UiKit.Yellow, "basket", CameraView.Counter,
+                       waiting > 0 ? waiting.ToString() : null, UiKit.Red);
+            ViewButton(new Rect(col.x, col.y + 3 * (bh + gap), col.width, bh), Lang.T("Bodega", "Storage"), UiKit.Purple, "box", CameraView.Storage,
+                       boxes > 0 ? boxes.ToString() : null, UiKit.Red);
 
-            // Zoom out: the only way back to the whole-stall view.
+            // Left column: Zoom out (the only way back to the whole stall) and, during lunch, Order.
             if (Rig.View != CameraView.Overview &&
-                GUI.Button(ZoomOutRect, Lang.T("<  Lumayo", "<  Zoom out"), sButton))
+                UiKit.IconButton(LeftSlot(0), Lang.T("Lumayo", "Zoom out"), UiKit.Card, "back", fontSize: 20))
                 Rig.SetView(CameraView.Overview);
+            if (CurrentPhase == Phase.Service &&
+                UiKit.IconButton(LeftSlot(1), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
+                                 InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 20))
+                OpenOrderScreen();
         }
 
-        void ViewButton(Rect r, string label, CameraView v)
+        void ViewButton(Rect r, string label, Color color, string icon, CameraView v, string badge, Color badgeColor)
         {
-            var old = GUI.backgroundColor;
-            if (Rig.View == v) GUI.backgroundColor = new Color(1f, 0.85f, 0.3f);
-            if (GUI.Button(r, label, sLabelSmallButton)) Rig.SetView(v);
-            GUI.backgroundColor = old;
+            bool here = Rig.View == v;
+            if (UiKit.IconButton(r, label, color, icon, here ? null : badge, badgeColor, here, 19)) Rig.SetView(v);
         }
 
         public void Select(string itemId)
@@ -669,34 +688,19 @@ namespace Carinderia
         {
             if (!WorldToGui(world, out Vector2 p)) return;
             var old = GUI.color;
-            if (highlight) GUI.color = new Color(1f, 0.95f, 0.4f);
-            float h = sWorldLabel.CalcHeight(new GUIContent(text), width);
+            if (highlight) GUI.color = new Color(1f, 0.93f, 0.55f);
+            float h = sWorldLabel.CalcHeight(new GUIContent(text), width) + 4f;
             GUI.Box(new Rect(p.x - width / 2f, p.y - h, width, h), text, sWorldLabel);
             GUI.color = old;
         }
 
-        public void Bar(Rect r, float fill, Color c)
-        {
-            var old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.6f);
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = c;
-            GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(fill), r.height), Texture2D.whiteTexture);
-            GUI.color = old;
-        }
+        public void Bar(Rect r, float fill, Color c) => UiKit.Bar(r, fill, c);
 
-        static readonly Color PanelColor = new Color(0.13f, 0.12f, 0.11f, 1f);
-
-        /// <summary>Solid (opaque) background so the 3D stall doesn't show through menus.</summary>
-        public void Panel(Rect r)
-        {
-            var old = GUI.color;
-            GUI.color = PanelColor;
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = old;
-        }
+        /// <summary>Opaque cream panel so the 3D stall doesn't show through menus.</summary>
+        public void Panel(Rect r) => GUI.Box(r, GUIContent.none, UiKit.Panel);
 
         public GUIStyle StyleBox => sBox;
+        public GUIStyle StyleBubble => UiKit.CardBox;
         public GUIStyle StyleLabel => sLabel;
         public GUIStyle StyleLabelSmall => sLabelSmall;
         public GUIStyle StyleButton => sButton;
@@ -706,15 +710,14 @@ namespace Carinderia
         void EnsureStyles()
         {
             if (sBox != null) return;
-            sBox = new GUIStyle(GUI.skin.box) { fontSize = 20, alignment = TextAnchor.UpperLeft, padding = new RectOffset(16, 16, 12, 12) };
-            sLabel = new GUIStyle(GUI.skin.label) { fontSize = 22, wordWrap = true };
-            sLabelSmall = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
-            sButton = new GUIStyle(GUI.skin.button) { fontSize = 22 };
-            sLabelSmallButton = new GUIStyle(GUI.skin.button) { fontSize = 18 };
-            sBigButton = new GUIStyle(GUI.skin.button) { fontSize = 30, fontStyle = FontStyle.Bold };
-            sTitle = new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, wordWrap = true };
-            sWorldLabel = new GUIStyle(GUI.skin.box) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            sWorldLabel.normal.textColor = Color.white;
+            sBox = UiKit.Panel;
+            sLabel = UiKit.Label(24, UiKit.Brown);
+            sLabelSmall = UiKit.Label(20, UiKit.Brown);
+            sTitle = UiKit.Label(34, UiKit.Brown, TextAnchor.UpperLeft, true);
+            sButton = UiKit.Button(UiKit.Blue, 22);
+            sLabelSmallButton = UiKit.Button(UiKit.Blue, 19);
+            sBigButton = UiKit.Button(UiKit.Green, 30);
+            sWorldLabel = new GUIStyle(UiKit.CardBox) { fontSize = 18, padding = new RectOffset(10, 10, 6, 10) };
         }
 
         // =====================================================================
@@ -740,6 +743,8 @@ namespace Carinderia
                 Builder.DrawStaffLabels();
             }
 
+            bool hudOn = ActiveModal == Modal.None && !quitPrompt;
+            GUI.enabled = hudOn;
             DrawTopBar(w);
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None)
                 DrawViewButtons(w);
@@ -748,9 +753,10 @@ namespace Carinderia
             {
                 case Phase.Prep: DrawPrepBar(w); break;
                 case Phase.Service: DrawServiceBar(w); break;
-                case Phase.Closing: DrawClosing(w); break;
-                case Phase.Upgrades: DrawUpgrades(w); break;
+                case Phase.Closing: GUI.enabled = true; DrawClosing(w); break;
+                case Phase.Upgrades: GUI.enabled = true; DrawUpgrades(w); break;
             }
+            GUI.enabled = true;
 
             if (ActiveModal == Modal.RecipePicker) DrawRecipePicker(w);
             else if (ActiveModal == Modal.MiniGame) MiniGame.DrawModal(w);
@@ -761,29 +767,42 @@ namespace Carinderia
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)
             {
-                var tr = new Rect(w / 2f - 360f, 64f, 720f, 50f);
-                Panel(tr);
-                GUI.Box(tr, toast, sBox);
+                float tw = Mathf.Min(820f, w - 80f);
+                GUI.Box(new Rect(w / 2f - tw / 2f, VirtualHeight - 150f, tw, 58f), toast, UiKit.Message);
             }
 
+            if (settingsOpen && hudOn) DrawSettings();
             if (quitPrompt) DrawQuitPrompt(w);
+        }
+
+        void DrawSettings()
+        {
+            Rect r = SettingsPanelRect;
+            GUI.Box(r, GUIContent.none, UiKit.Panel);
+            float x = r.x + 20f, bw = r.width - 40f;
+            if (GUI.Button(new Rect(x, r.y + 22f, bw, 70f),
+                           Sfx.Muted ? Lang.T("Tunog: OFF", "Sound: OFF") : Lang.T("Tunog: ON", "Sound: ON"),
+                           UiKit.Button(Sfx.Muted ? UiKit.Gray : UiKit.Green, 24)))
+            {
+                Sfx.Muted = !Sfx.Muted;
+                Sfx.Play("tap");
+            }
+            if (GUI.Button(new Rect(x, r.y + 104f, bw, 70f), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
+                Lang.English = !Lang.English;
         }
 
         void DrawQuitPrompt(float w)
         {
-            // Swallow taps behind the box.
-            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none);
-            Rect r = new Rect(w / 2f - 280f, VirtualHeight / 2f - 130f, 560f, 260f);
-            Panel(r);
-            GUI.Box(r, GUIContent.none, sBox);
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
+            Rect r = new Rect(w / 2f - 320f, VirtualHeight / 2f - 170f, 640f, 340f);
             bool midDay = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service || CurrentPhase == Phase.Closing;
-            GUI.Label(new Rect(r.x + 24, r.y + 20, r.width - 48, 44), Lang.T("Aalis na?", "Quit the game?"), sTitle);
-            GUI.Label(new Rect(r.x + 24, r.y + 70, r.width - 48, 70),
-                midDay ? Lang.T("Uulitin ang araw na ito sa susunod.", "This day will restart next time.")
-                       : Lang.T("Naka-save ang laro.", "Your game is saved."), sLabelSmall);
-            if (GUI.Button(new Rect(r.x + 24, r.yMax - 84, 240, 64), Lang.T("Hindi, laro pa", "No, keep playing"), sButton))
+            UiKit.PanelWithHeader(r, Lang.T("Naka-pause", "Paused"), null, UiKit.Blue, "pause", false);
+            GUI.Label(new Rect(r.x + 32, r.y + 118, r.width - 64, 90),
+                midDay ? Lang.T("Kung aalis ka ngayon, uulitin ang araw na ito sa susunod.", "If you quit now, this day restarts next time.")
+                       : Lang.T("Naka-save ang laro.", "Your game is saved."), sLabel);
+            if (GUI.Button(new Rect(r.x + 28, r.yMax - 104, 280, 76), Lang.T("Ituloy", "Resume"), UiKit.Button(UiKit.Green, 28)))
                 SetQuitPrompt(false);
-            if (GUI.Button(new Rect(r.xMax - 264, r.yMax - 84, 240, 64), Lang.T("Oo, umalis", "Yes, quit"), sBigButton))
+            if (GUI.Button(new Rect(r.xMax - 308, r.yMax - 104, 280, 76), Lang.T("Umalis", "Quit game"), UiKit.Button(UiKit.Red, 28)))
             {
                 if (!midDay) SaveGame();
                 Application.Quit();
@@ -791,39 +810,42 @@ namespace Carinderia
             }
         }
 
-        // Freezes cooking timers, patience and the lunch clock while the quit box is open.
+        // Freezes cooking timers, patience and the lunch clock while the pause box is open.
         void SetQuitPrompt(bool open)
         {
             quitPrompt = open;
             Time.timeScale = open ? 0f : 1f;
         }
 
+        /// <summary>Top bar: pause, reputation, day + phase tag, money, settings.</summary>
         void DrawTopBar(float w)
         {
-            GUI.Box(new Rect(0, 0, w, 60f), GUIContent.none);
-            string phase = CurrentPhase switch
-            {
-                Phase.Palengke => Lang.T("Palengke", "Market"),
-                Phase.Prep => Lang.T("Paghahanda", "Prep"),
-                Phase.Service => Lang.T("Tanghalian ", "Lunch rush ") + ClockText(),
-                Phase.Closing => Lang.T("Sarado", "Closed"),
-                _ => "Upgrades",
-            };
-            GUI.Label(new Rect(16, 12, w - 340, 40),
-                Lang.T("Araw ", "Day ") + Data.day + "   |   " + GameDatabase.Peso(Data.money) +
-                "   |   Rep " + Data.reputation.ToString("0.0") + "/5   |   " + phase, sLabel);
+            float ph = 36f * K, py = M + (TopH - ph) / 2f - 2f;
+            if (UiKit.RoundButton(PauseRect, UiKit.Blue, "pause")) SetQuitPrompt(true);
 
-            // Language switch (saved on the device)
-            if (GUI.Button(new Rect(w - 160f, 8f, 148f, 44f), Lang.English ? "EN  |  fil" : "en  |  FIL", sButton))
-                Lang.English = !Lang.English;
+            string rep = Data.reputation.ToString("0.0");
+            UiKit.PillBox(new Rect(M + TopH + 12f, py, UiKit.PillWidth(rep, true), ph), "star", rep);
 
-            // Sound on/off (saved on the device)
-            string snd = Sfx.Muted ? Lang.T("Tunog: OFF", "Sound: OFF") : Lang.T("Tunog: ON", "Sound: ON");
-            if (GUI.Button(new Rect(w - 320f, 8f, 150f, 44f), snd, sButton))
+            string day = Lang.T("Araw ", "Day ") + Data.day + (CurrentPhase == Phase.Service ? "  ·  " + ClockText() : "");
+            string tag; Color tagColor;
+            switch (CurrentPhase)
             {
-                Sfx.Muted = !Sfx.Muted;
-                Sfx.Play("tap");
+                case Phase.Service: tag = ServiceTimeLeft > 0f ? Lang.T("Tanghalian", "Lunch rush") : Lang.T("Huling customer", "Last customers"); tagColor = UiKit.Green; break;
+                case Phase.Prep: tag = Lang.T("Sarado pa", "Closed"); tagColor = UiKit.Gray; break;
+                case Phase.Closing: tag = Lang.T("Sarado na", "Closed"); tagColor = UiKit.Gray; break;
+                default: tag = "Upgrades"; tagColor = UiKit.Blue; break;
             }
+            var tagStyle = UiKit.Button(tagColor, 22);
+            float dw = UiKit.PillWidth(day, true);
+            float tw = tagStyle.CalcSize(new GUIContent(tag)).x + 20f;
+            float x0 = w / 2f - (dw + 12f + tw) / 2f;
+            UiKit.PillBox(new Rect(x0, py, dw, ph), "clock", day);
+            GUI.Box(new Rect(x0 + dw + 12f, py, tw, ph + 6f), tag, tagStyle);
+
+            string money = GameDatabase.Peso(Data.money);
+            float mw = UiKit.PillWidth(money, true);
+            UiKit.PillBox(new Rect(w - M - TopH - 12f - mw, py, mw, ph), "coin", money);
+            if (UiKit.RoundButton(SettingsRect, UiKit.Purple, Sfx.Muted ? "mute" : "sound")) settingsOpen = !settingsOpen;
         }
 
         string ClockText()
@@ -838,42 +860,52 @@ namespace Carinderia
 
         bool ToastActive => !string.IsNullOrEmpty(toast) && Time.time < toastUntil;
 
-        /// <summary>Bottom bar: status on the first line, latest message on the second (so nothing covers the orders).</summary>
-        void DrawBottomBar(float w, float textWidth, string status)
-        {
-            Panel(new Rect(0, VirtualHeight - 84f, w, 84f));
-            GUI.Box(new Rect(0, VirtualHeight - 84f, w, 84f), GUIContent.none);
-            GUI.Label(new Rect(16, VirtualHeight - 80f, textWidth, 36), status, sLabel);
-            if (ToastActive)
-            {
-                var old = GUI.color;
-                GUI.color = new Color(1f, 0.88f, 0.4f);
-                GUI.Label(new Rect(16, VirtualHeight - 44f, textWidth, 40), toast, sLabelSmall);
-                GUI.color = old;
-            }
-        }
-
+        /// <summary>Prep: Upgrades / Staff / Order bottom-left, Open the stall! bottom-right, hint above.</summary>
         void DrawPrepBar(float w)
         {
-            DrawBottomBar(w, w - 860f, Lang.T("Paghahanda: magluto bago magbukas. Kanin: ", "Prep: cook before opening. Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups"));
-            if (ActiveModal != Modal.None) return;
-            if (GUI.Button(new Rect(w - 816, VirtualHeight - 74, 200, 64), "Upgrades", sButton))
+            float bw = 84f * K, bh = 62f * K, by = VirtualHeight - M - bh, gap = 10f * K;
+            if (UiKit.IconButton(new Rect(M, by, bw, bh), "Upgrades", UiKit.Blue, "upgrade", fontSize: 21))
                 OpenUpgradesScreen();
-            if (GUI.Button(new Rect(w - 604, VirtualHeight - 74, 252, 64), OrderButtonLabel(), sButton))
+            if (UiKit.IconButton(new Rect(M + bw + gap, by, bw, bh), "Staff", UiKit.DarkGreen, "staff", fontSize: 21))
+            {
+                OpenUpgradesScreen();
+                upgradeScroll.y = 99999f;   // jump to the staff section
+            }
+            if (UiKit.IconButton(new Rect(M + 2 * (bw + gap), by, bw, bh), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
+                                 InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 21))
                 OpenOrderScreen();
-            if (GUI.Button(new Rect(w - 340, VirtualHeight - 74, 324, 64), Lang.T("Buksan na!", "Open the stall!"), sBigButton))
-                OpenStall();
+
+            // Open the stall!
+            string open = Lang.T("Buksan na!", "Open the stall!");
+            var st = UiKit.Button(UiKit.Red, 36);
+            float ow = UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true).CalcSize(new GUIContent(open)).x + 130f;
+            Rect orr = new Rect(w - M - ow, by, ow, bh);
+            if (GUI.Button(orr, GUIContent.none, st)) OpenStall();
+            UiKit.DrawIcon(new Rect(orr.x + 30f, orr.y + (bh - 7f - 52f) / 2f, 52f, 52f), "store", Color.white);
+            GUI.Label(new Rect(orr.x + 94f, orr.y, orr.width - 100f, bh - 7f), open, UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
+
+            string hint = ToastActive ? toast
+                : Lang.T("Paghahanda: magluto bago magbukas.  Kanin: ", "Prep: cook before you open.  Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups");
+            float hw = Mathf.Min(1000f, w - 2f * (74f * K + 3f * M));
+            GUI.Box(new Rect(w / 2f - hw / 2f, by - 76f, hw, 58f), hint, UiKit.Message);
         }
 
+        /// <summary>Lunch: holding pill, message strip, earnings pill along the bottom.</summary>
         void DrawServiceBar(float w)
         {
-            string sel = string.IsNullOrEmpty(SelectedItem) ? Lang.T("wala", "none") : GameDatabase.DisplayName(SelectedItem);
-            string ending = ServiceTimeLeft <= 0f ? Lang.T("   (Huling customers na!)", "   (Last customers!)") : "";
-            DrawBottomBar(w, w - 300f,
-                Lang.T("Napili: ", "Selected: ") + sel + Lang.T("   |   Kita ngayon: ", "   |   Earned today: ") + GameDatabase.Peso(dayEarnings + dayTips) + ending);
-            if (ActiveModal == Modal.None &&
-                GUI.Button(new Rect(w - 268, VirtualHeight - 74, 252, 64), OrderButtonLabel(), sButton))
-                OpenOrderScreen();
+            float bh = 44f * K, by = VirtualHeight - M - bh;
+            float x0 = 100f * K, x1 = w - 100f * K;
+            string held = string.IsNullOrEmpty(SelectedItem) ? Lang.T("Wala", "Nothing") : GameDatabase.DisplayName(SelectedItem);
+            float hw = Mathf.Max(200f, UiKit.PillWidth(held, false) + 10f);
+            UiKit.PillBox(new Rect(x0, by, hw, bh), null, held, Lang.T("Hawak", "Holding"));
+
+            string earned = GameDatabase.Peso(dayEarnings + dayTips);
+            float ew = Mathf.Max(220f, UiKit.PillWidth(earned, false) + 30f);
+            UiKit.PillBox(new Rect(x1 - ew, by, ew, bh), null, earned, Lang.T("Kita ngayon", "Earned today"), UiKit.DarkGreen);
+
+            string msg = ToastActive ? toast : ServiceTimeLeft <= 0f ? Lang.T("Huling customers na! Pagsilbihan sila.", "Last customers! Serve them before closing.") : null;
+            if (!string.IsNullOrEmpty(msg))
+                GUI.Box(new Rect(x0 + hw + 16f, by + 4f, (x1 - ew - 16f) - (x0 + hw + 16f), bh - 8f), msg, UiKit.Message);
         }
 
         void DrawRecipePicker(float w)
@@ -916,13 +948,10 @@ namespace Carinderia
 
         void DrawClosing(float w)
         {
-            float pw = Mathf.Min(900f, w - 40f);
-            Rect r = new Rect(w / 2f - pw / 2f, 76f, pw, VirtualHeight - 96f);
-            Panel(r);
-            GUI.Box(r, GUIContent.none, sBox);
-            float x = r.x + 28, y = r.y + 20, lw = pw - 56;
-
-            GUI.Label(new Rect(x, y, lw, 44), Lang.T("Sarado na! Araw ", "Closed! Day ") + Data.day, sTitle); y += 56;
+            float pw = Mathf.Min(920f, w - 40f);
+            Rect r = new Rect(w / 2f - pw / 2f, M + TopH + 10f, pw, VirtualHeight - (M + TopH + 10f) - 14f);
+            UiKit.PanelWithHeader(r, Lang.T("Sarado na! Araw ", "Closed! Day ") + Data.day, null, UiKit.Red, "store", false);
+            float x = r.x + 28, y = r.y + 108, lw = pw - 56;
             string stats =
                 Lang.T("Kita: ", "Earnings: ") + GameDatabase.Peso(dayEarnings) + "    Tips: " + GameDatabase.Peso(dayTips) + "\n" +
                 Lang.T("Napagsilbihan: ", "Customers served: ") + served + Lang.T("    Umalis: ", "    Left: ") + lost + "\n" +
@@ -937,7 +966,7 @@ namespace Carinderia
                 stats += Lang.T("\nSahod ng staff: -", "\nStaff wages: -") + GameDatabase.Peso(wagesPaidToday);
             if (messLeftToday > 0)
                 stats += Lang.T("\nKalat sa sahig na hindi nawalis: ", "\nSpills left on the floor: ") + messLeftToday + "  (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)";
-            GUI.Label(new Rect(x, y, lw, 220), stats, sLabel); y += 224;
+            GUI.Label(new Rect(x, y, lw, 214), stats, UiKit.Label(21, UiKit.Brown)); y += 214;
 
             int leftovers = Trays.Values.Sum(t => t.Servings);
             if (leftovers > 0 && !leftoversHandled)
@@ -993,20 +1022,19 @@ namespace Carinderia
 
         void DrawUpgrades(float w)
         {
-            float pw = Mathf.Min(900f, w - 40f);
-            Rect r = new Rect(w / 2f - pw / 2f, 76f, pw, VirtualHeight - 96f);
-            Panel(r);
-            GUI.Box(r, GUIContent.none, sBox);
-            float x = r.x + 28, y = r.y + 20, lw = pw - 56;
+            float pw = Mathf.Min(960f, w - 40f);
+            Rect r = new Rect(w / 2f - pw / 2f, M + TopH + 10f, pw, VirtualHeight - (M + TopH + 10f) - 14f);
             GUI.enabled = ActiveModal == Modal.None;   // nothing under the order screen is clickable
-            GUI.Label(new Rect(x, y, lw, 44), "Upgrades", sTitle); y += 60;
-            DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 92f - y));
+            UiKit.PanelWithHeader(r, "Upgrades", Lang.T("Bilhin bago ang susunod na araw", "Buy before the next day"), UiKit.Blue, "upgrade", false);
+            float x = r.x + 28, y = r.y + 112, lw = pw - 56;
+            DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 100f - y));
 
-            if (GUI.Button(new Rect(x, r.yMax - 80, 200, 60), Lang.T("I-reset ang save", "Reset save"), sButton)) { GUI.enabled = true; ResetSave(); return; }
+            float by = r.yMax - 92f;
+            if (GUI.Button(new Rect(x, by, 200, 72), Lang.T("I-reset", "Reset save"), UiKit.Button(UiKit.Gray, 20))) { GUI.enabled = true; ResetSave(); return; }
             int tomorrow = Data.morningDelivery.Sum(e => e.value);
             string orderLabel = Lang.T("Umorder para bukas", "Order for tomorrow") + (tomorrow > 0 ? " (" + tomorrow + ")" : "");
-            if (GUI.Button(new Rect(x + 212, r.yMax - 80, 250, 60), orderLabel, sButton)) OpenOrderScreen();
-            if (GUI.Button(new Rect(r.xMax - 400, r.yMax - 80, 372, 60), Lang.T("Susunod na araw (", "Next day (") + Data.day + ") >", sBigButton))
+            if (GUI.Button(new Rect(x + 214, by, 270, 72), orderLabel, UiKit.Button(UiKit.Orange, 21))) OpenOrderScreen();
+            if (GUI.Button(new Rect(r.xMax - 388, by, 360, 72), Lang.T("Susunod na araw (", "Next day (") + Data.day + ") >", UiKit.Button(UiKit.Green, 26)))
                 StartDay();
             GUI.enabled = true;
         }
@@ -1021,25 +1049,20 @@ namespace Carinderia
 
         void DrawUpgradesModal(float w)
         {
-            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none);   // swallow taps behind
-            float pw = Mathf.Min(900f, w - 40f);
-            Rect r = new Rect(w / 2f - pw / 2f, 76f, pw, VirtualHeight - 96f);
-            Panel(r);
-            GUI.Box(r, GUIContent.none, sBox);
-            float x = r.x + 28, y = r.y + 20, lw = pw - 56;
-            GUI.Label(new Rect(x, y, lw, 44), "Upgrades", sTitle);
-            GUI.Label(new Rect(x + 200, y + 10, lw - 200, 34), Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), sLabel);
-            y += 60;
-            DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 92f - y));
-            if (GUI.Button(new Rect(r.xMax - 300, r.yMax - 80, 272, 60), Lang.T("Isara", "Close"), sBigButton))
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));   // dim + swallow taps behind
+            float pw = Mathf.Min(960f, w - 40f);
+            Rect r = new Rect(w / 2f - pw / 2f, 24f, pw, VirtualHeight - 48f);
+            if (UiKit.PanelWithHeader(r, "Upgrades", Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), UiKit.Blue, "upgrade"))
                 ActiveModal = Modal.None;
+            float x = r.x + 28, y = r.y + 112, lw = pw - 56;
+            DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 24f - y));
         }
 
         /// <summary>The list of things to buy (shared by the end-of-day screen and the prep Upgrades button). Scrolls.</summary>
         void DrawUpgradeRows(Rect area)
         {
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (4 + recipes + 3) * 60f + 44f + 64f;
+            float contentH = (4 + recipes + 3) * 72f + 44f + 72f;
             float lw = area.width - 24f;
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
             float x = 0f, y = 0f;
@@ -1056,7 +1079,7 @@ namespace Carinderia
             }
 
             // Staff: each one does a single job; wage is paid every closing.
-            GUI.Label(new Rect(x, y + 8, lw, 34), Lang.T("Staff (isang trabaho bawat isa, may sahod araw-araw)", "Staff (one job each, paid daily)"), sLabel);
+            GUI.Label(new Rect(x, y + 8, lw, 34), Lang.T("Staff (isang trabaho bawat isa, may sahod araw-araw)", "Staff (one job each, paid daily)"), UiKit.Label(22, UiKit.Muted, TextAnchor.UpperLeft, true));
             y += 44;
             y = UpgradeRow(x, y, lw, Lang.T("Tagalinis: pinggan, mesa, kalat  (", "Cleaner: plates, tables, spills  (") + GameDatabase.Peso(GameDatabase.CleanerWage) + Lang.T("/araw)", "/day)"),
                            GameDatabase.CleanerHire, Data.staffCleaner, () => Data.staffCleaner = true, Lang.T("Naka-hire", "Hired"));
@@ -1065,7 +1088,9 @@ namespace Carinderia
             y = UpgradeRow(x, y, lw, Lang.T("Tagasaing: laging may kanin  (", "Rice cook: keeps rice going  (") + GameDatabase.Peso(GameDatabase.CookWage) + Lang.T("/araw)", "/day)"),
                            GameDatabase.CookHire, Data.staffCook, () => Data.staffCook = true, Lang.T("Naka-hire", "Hired"));
 
-            bool hard = GUI.Toggle(new Rect(x, y + 8, lw, 40), Data.hideChange, Lang.T("  Hard mode: itago ang halaga ng sukli", "  Hard mode: hide the change amount"), sButton);
+            bool hard = GUI.Toggle(new Rect(x, y + 6, lw, 60), Data.hideChange,
+                (Data.hideChange ? "ON  -  " : "OFF  -  ") + Lang.T("Hard mode: itago ang halaga ng sukli", "Hard mode: hide the change amount"),
+                UiKit.Button(Data.hideChange ? UiKit.Purple : UiKit.Gray, 20));
             if (hard != Data.hideChange) { Data.hideChange = hard; SaveGame(); }
             GUI.EndScrollView();
         }
@@ -1093,20 +1118,22 @@ namespace Carinderia
 
         float UpgradeRow(float x, float y, float lw, string label, int cost, bool owned, System.Action apply, string ownedText = null)
         {
-            GUI.Label(new Rect(x, y + 10, lw - 260, 50), label, sLabel);
+            UiKit.RowCard(new Rect(x, y, lw, 64f));
+            GUI.Label(new Rect(x + 16, y + 4, lw - 280, 52), label, UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleLeft));
             if (owned)
             {
-                GUI.Label(new Rect(x + lw - 240, y + 10, 240, 50), ownedText ?? Lang.T("Meron na", "Owned"), sLabel);
+                UiKit.DrawIcon(new Rect(x + lw - 236, y + 12, 34, 34), "check", UiKit.DarkGreen);
+                GUI.Label(new Rect(x + lw - 196, y + 4, 190, 52), ownedText ?? Lang.T("Meron na", "Owned"), UiKit.Label(22, UiKit.DarkGreen, TextAnchor.MiddleLeft, true));
             }
             else
             {
                 bool prev = GUI.enabled;   // keep a parent "disabled" (e.g. under the order screen)
                 GUI.enabled = prev && Data.money >= cost;
-                if (GUI.Button(new Rect(x + lw - 240, y, 240, 54), Lang.T("Bili ", "Buy ") + GameDatabase.Peso(cost), sButton))
+                if (GUI.Button(new Rect(x + lw - 240, y + 2, 232, 60), Lang.T("Bili ", "Buy ") + GameDatabase.Peso(cost), UiKit.Button(UiKit.Green, 22)))
                     TryBuyUpgrade(cost, apply);
                 GUI.enabled = prev;
             }
-            return y + 60f;
+            return y + 72f;
         }
     }
 }

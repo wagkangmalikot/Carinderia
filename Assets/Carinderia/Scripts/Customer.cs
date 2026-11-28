@@ -271,9 +271,9 @@ namespace Carinderia
             if (State == CustomerState.Eating)
             {
                 if (!gm.WorldToGui(transform.position + Vector3.up * 1.55f, out Vector2 e)) return;
-                GUI.Box(new Rect(e.x - 55f, e.y - 34f, 110f, 34f), GUIContent.none, gm.StyleBox);
-                GUI.Label(new Rect(e.x - 50f, e.y - 34f, 100f, 24f), Lang.T("Kumakain...", "Eating..."), gm.StyleLabelSmall);
-                gm.Bar(new Rect(e.x - 48f, e.y - 10f, 96f, 6f), 1f - eatTime / eatTotal, new Color(1f, 0.8f, 0.3f));
+                GUI.Box(new Rect(e.x - 62f, e.y - 50f, 124f, 50f), GUIContent.none, gm.StyleBubble);
+                GUI.Label(new Rect(e.x - 58f, e.y - 49f, 116f, 26f), Lang.T("Kumakain...", "Eating..."), UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter));
+                gm.Bar(new Rect(e.x - 50f, e.y - 21f, 100f, 9f), 1f - eatTime / eatTotal, UiKit.Yellow);
                 return;
             }
             // Orders are only readable up close: zoomed into the counter, and only once the
@@ -295,16 +295,17 @@ namespace Carinderia
             // (like a speech bubble) and stays between the top and bottom bars.
             Vector3 head = new Vector3(transform.position.x, HeadTopY() + 0.12f, transform.position.z);
             if (!gm.WorldToGui(head, out Vector2 p)) return;
-            const float w = 125f;
-            float h = gm.StyleLabelSmall.CalcHeight(new GUIContent(text), w - 12f) + 22f;
+            const float w = 150f;
+            var txt = UiKit.Label(18, UiKit.Brown);
+            float h = txt.CalcHeight(new GUIContent(text), w - 16f) + 30f;
             p.y -= h;
             p.y = Mathf.Clamp(p.y, 66f, GameManager.VirtualHeight - GameManager.BottomBarHeight - 6f - h);
-            GUI.Box(new Rect(p.x - w / 2f, p.y, w, h), GUIContent.none, gm.StyleBox);
-            GUI.Label(new Rect(p.x - w / 2f + 6f, p.y + 2f, w - 12f, h - 16f), text, gm.StyleLabelSmall);
+            GUI.Box(new Rect(p.x - w / 2f, p.y, w, h), GUIContent.none, gm.StyleBubble);
+            GUI.Label(new Rect(p.x - w / 2f + 8f, p.y + 4f, w - 16f, h - 24f), text, txt);
 
             float fill = MaxPatience > 0f ? Patience / MaxPatience : 0f;
-            Color c = fill > 0.5f ? Color.green : fill > 0.25f ? Color.yellow : Color.red;
-            gm.Bar(new Rect(p.x - w / 2f + 6f, p.y + h - 12f, w - 12f, 8f), fill, c);
+            Color c = fill > 0.5f ? UiKit.Green : fill > 0.25f ? UiKit.Yellow : UiKit.Red;
+            gm.Bar(new Rect(p.x - w / 2f + 10f, p.y + h - 20f, w - 20f, 9f), fill, c);
         }
     }
 }

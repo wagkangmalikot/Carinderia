@@ -84,7 +84,7 @@ namespace Carinderia
             float bw = (lw - 7 * 10f) / 8f;
             for (int i = 0; i < SukliMoney.Length; i++)
             {
-                if (GUI.Button(new Rect(x + i * (bw + 10f), y, bw, 80), GameDatabase.Peso(SukliMoney[i]), gm.StyleButton))
+                if (GUI.Button(new Rect(x + i * (bw + 10f), y, bw, 80), GameDatabase.Peso(SukliMoney[i]), UiKit.Button(SukliMoney[i] >= 20 ? UiKit.Green : UiKit.Yellow, 24)))
                 {
                     given.Add(SukliMoney[i]);
                     Sfx.Play("coin", 0.6f);

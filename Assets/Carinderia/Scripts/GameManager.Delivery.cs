@@ -187,70 +187,88 @@ namespace Carinderia
 
         void DrawOrderModal(float w)
         {
-            // Swallow taps behind the panel.
-            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none);
-            Rect r = new Rect(12f, 66f, w - 24f, VirtualHeight - 78f);
-            Panel(r);
-            GUI.Box(r, GUIContent.none, sBox);
-            float top = r.y + 10f;
+            // Dim the game and swallow taps behind the panel.
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
+            Rect r = new Rect(40f, 26f, w - 80f, VirtualHeight - 52f);
             string when = DayDelivery
-                ? Lang.T("Delivery: darating sa " + (int)DeliverySeconds + "s, bayad " + GameDatabase.Peso(DeliveryFee),
-                         "Delivery: arrives in " + (int)DeliverySeconds + "s, fee " + GameDatabase.Peso(DeliveryFee))
-                : Lang.T("Delivery: bukas ng umaga, libre", "Delivery: tomorrow morning, free");
-            GUI.Label(new Rect(r.x + 16, top, r.width - 32, 44), Lang.T("Umorder ng sangkap", "Order ingredients"), sTitle);
-            GUI.Label(new Rect(r.x + 16, top + 40, r.width - 32, 30), when, sLabelSmall);
+                ? Lang.T("Darating sa " + (int)DeliverySeconds + "s  ·  " + GameDatabase.Peso(DeliveryFee) + " delivery",
+                         "Arrives in " + (int)DeliverySeconds + "s  ·  " + GameDatabase.Peso(DeliveryFee) + " delivery")
+                : Lang.T("Darating bukas ng umaga  ·  libreng delivery", "Arrives tomorrow morning  ·  free delivery");
+            if (UiKit.PanelWithHeader(r, Lang.T("Umorder ng sangkap", "Order ingredients"), when, UiKit.Orange, "truck"))
+            {
+                orderCart.Clear();
+                ActiveModal = Modal.None;
+                return;
+            }
 
-            // Left: ingredient list
-            float listW = Mathf.Min(780f, r.width * 0.62f);
-            Rect view = new Rect(r.x + 16, top + 76, listW, r.height - 176);
-            float rowH = 46f;
+            // Left: ingredient rows
+            float top = r.y + 116f;
+            float rightW = 430f;
+            float listW = r.width - rightW - 70f;
+            Rect view = new Rect(r.x + 26f, top, listW + 26f, r.yMax - top - 26f);
+            float rowH = 84f;
             var items = MarketIngredients();
-            Rect content = new Rect(0, 0, listW - 30, rowH * items.Count);
+            Rect content = new Rect(0, 0, listW, rowH * items.Count);
             orderScroll = GUI.BeginScrollView(view, orderScroll, content);
+            var small = UiKit.Label(17, UiKit.Muted, TextAnchor.UpperLeft);
+            var name = UiKit.Label(23, UiKit.Brown, TextAnchor.UpperLeft, true);
+            var price = UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleLeft, true);
+            var count = UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleCenter, true);
             for (int i = 0; i < items.Count; i++)
             {
                 var ing = items[i];
                 float y = i * rowH;
-                string tag = ing.perishable ? Lang.T(" (nasisira)", " (spoils)") : "";
+                UiKit.RowCard(new Rect(0, y, listW, rowH - 12f));
                 int pending = PendingOf(ing.id);
-                string have = Lang.T("Meron: ", "Have: ") + GetPantry(ing.id) + (pending > 0 ? " (+" + pending + ")" : "");
-                GUI.Label(new Rect(0, y + 8, 310, rowH), ing.Name + tag, sLabelSmall);
-                GUI.Label(new Rect(310, y + 8, 80, rowH), GameDatabase.Peso(ing.price), sLabelSmall);
-                GUI.Label(new Rect(390, y + 8, 150, rowH), have, sLabelSmall);
+                string info = (ing.perishable ? Lang.T("Nasisira magdamag  ·  ", "Spoils overnight  ·  ") : "") +
+                              Lang.T("Meron ", "Have ") + GetPantry(ing.id) + (pending > 0 ? Lang.T("  ·  +" + pending + " parating", "  ·  +" + pending + " on the way") : "");
+                GUI.Label(new Rect(18, y + 8, listW - 330, 32), ing.Name, name);
+                GUI.Label(new Rect(18, y + 38, listW - 330, 26), info, small);
+                GUI.Label(new Rect(listW - 310, y, 100, rowH - 16), GameDatabase.Peso(ing.price), price);
                 int inCart = CartOf(ing.id);
                 GUI.enabled = inCart > 0;
-                if (GUI.Button(new Rect(540, y + 4, 54, rowH - 8), "-", sButton)) RemoveFromCart(ing);
+                if (GUI.Button(new Rect(listW - 200, y + 6, 62, 58), GUIContent.none, UiKit.Button(UiKit.Gray, 20))) RemoveFromCart(ing);
+                UiKit.DrawIcon(new Rect(listW - 186, y + 15, 34, 34), "minus", Color.white);
                 GUI.enabled = true;
-                GUI.Label(new Rect(600, y + 8, 40, rowH), inCart.ToString(), sLabel);
-                if (GUI.Button(new Rect(640, y + 4, 90, rowH - 8), "+", sButton)) AddToCart(ing);
+                GUI.Label(new Rect(listW - 136, y, 54, rowH - 16), inCart.ToString(), count);
+                if (GUI.Button(new Rect(listW - 80, y + 6, 62, 58), GUIContent.none, UiKit.Button(UiKit.Green, 20))) AddToCart(ing);
+                UiKit.DrawIcon(new Rect(listW - 66, y + 15, 34, 34), "plus", Color.white);
             }
             GUI.EndScrollView();
 
-            // Right: quick add per recipe, cart total, place order
-            float rx = r.x + 16 + listW + 20;
-            float rw = r.xMax - rx - 16;
-            float ry = top + 76;
-            GUI.Label(new Rect(rx, ry, rw, 30), Lang.T("Mabilis na dagdag", "Quick add"), sLabel); ry += 34;
+            // Right: quick add, total, place order
+            float rx = r.xMax - rightW - 26f, ry = top;
+            GUI.Label(new Rect(rx, ry, rightW, 28), Lang.T("Mabilis na dagdag", "Quick add"), UiKit.Label(20, UiKit.Muted, TextAnchor.UpperLeft, true));
+            ry += 34;
+            Color[] quick = { UiKit.Wood, UiKit.Gold, UiKit.Red, UiKit.DarkGreen };
+            int qi = 0;
             foreach (var rec in UnlockedRecipes)
             {
-                if (GUI.Button(new Rect(rx, ry, rw, 46), Lang.T("+ Para sa 1 ", "+ For 1 ") + rec.name, sButton)) AddMissingToCart(rec);
-                ry += 54;
+                if (GUI.Button(new Rect(rx, ry, rightW, 60), Lang.T("+ Para sa 1 ", "+ For 1 ") + rec.name, UiKit.Button(quick[qi++ % quick.Length], 22)))
+                    AddMissingToCart(rec);
+                ry += 66;
             }
-            if (Data.loan > 0)
-                GUI.Label(new Rect(rx, ry + 4, rw, 30), Lang.T("Utang sa suki: ", "Suki loan: ") + GameDatabase.Peso(Data.loan), sLabelSmall);
 
-            float by = r.yMax - 84f;
-            string total = Lang.T("Kabuuan: ", "Total: ") + GameDatabase.Peso(CartTotal) +
-                           (OrderFeeNow > 0 ? " + " + GameDatabase.Peso(OrderFeeNow) + Lang.T(" delivery", " delivery") : "") +
-                           Lang.T("    Pera: ", "    Money: ") + GameDatabase.Peso(Data.money);
-            GUI.Label(new Rect(r.x + 16, by + 14, r.width - 620, 40), total, sLabel);
-            if (GUI.Button(new Rect(r.xMax - 580, by, 220, 64), Lang.T("Isara", "Close"), sButton))
+            float by = r.yMax - 26f - 84f;
+            float boxH = OrderFeeNow > 0 ? 128f : 96f;
+            Rect tot = new Rect(rx, by - 14f - boxH, rightW, boxH);
+            UiKit.RowCard(tot);
+            var line = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleLeft);
+            var lineR = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleRight);
+            float ly = tot.y + 8f;
+            GUI.Label(new Rect(tot.x + 16, ly, 200, 30), Lang.T("Sangkap", "Items"), line);
+            GUI.Label(new Rect(tot.xMax - 216, ly, 200, 30), GameDatabase.Peso(CartTotal), lineR); ly += 32;
+            if (OrderFeeNow > 0)
             {
-                orderCart.Clear();
-                ActiveModal = Modal.None;
+                GUI.Label(new Rect(tot.x + 16, ly, 200, 30), "Delivery", line);
+                GUI.Label(new Rect(tot.xMax - 216, ly, 200, 30), GameDatabase.Peso(OrderFeeNow), lineR); ly += 32;
             }
+            GUI.Label(new Rect(tot.x + 16, ly, 200, 36), "Total", UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            GUI.Label(new Rect(tot.xMax - 236, ly, 220, 36), GameDatabase.Peso(CartTotal + OrderFeeNow) + "  /  " + GameDatabase.Peso(Data.money),
+                      UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleRight));
+
             GUI.enabled = CartCount > 0;
-            if (GUI.Button(new Rect(r.xMax - 344, by, 328, 64), Lang.T("I-order (", "Place order (") + CartCount + ")", sBigButton))
+            if (GUI.Button(new Rect(rx, by, rightW, 84), Lang.T("I-order (", "Place order (") + CartCount + ")", UiKit.Button(UiKit.Green, 30)))
                 PlaceOrder();
             GUI.enabled = true;
         }

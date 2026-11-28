@@ -1,0 +1,348 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Carinderia
+{
+    /// <summary>
+    /// The game's cozy UI look: chunky rounded buttons with a white outline and a drop shadow,
+    /// cream panels and pills, the Fredoka font and line icons. Button/panel images are drawn
+    /// in code (any colour, no import settings); icons and the font come from Resources/CarinderiaUI.
+    /// Sizes are in the virtual 720-px-tall GUI space used by GameManager.
+    /// </summary>
+    public static class UiKit
+    {
+        // ---- Palette ----------------------------------------------------------------------------
+        public static readonly Color Brown = Hex(0x5A3A22);
+        public static readonly Color Muted = Hex(0x9A6A4E);
+        public static readonly Color Cream = Hex(0xFFF6E5);
+        public static readonly Color Paper = Hex(0xFFF1DA);
+        public static readonly Color Card = Hex(0xFFFDF6);
+        public static readonly Color CardEdge = Hex(0xE7D6BA);
+        public static readonly Color Green = Hex(0x6CC24A);
+        public static readonly Color DarkGreen = Hex(0x3E9B3A);
+        public static readonly Color Orange = Hex(0xFFA62B);
+        public static readonly Color Red = Hex(0xE8584A);
+        public static readonly Color Blue = Hex(0x4FA3E3);
+        public static readonly Color Teal = Hex(0x3CC1B5);
+        public static readonly Color Yellow = Hex(0xFFC93C);
+        public static readonly Color Purple = Hex(0x9B7BE3);
+        public static readonly Color Gray = Hex(0xB49A82);
+        public static readonly Color Wood = Hex(0x7A4A2A);
+        public static readonly Color Gold = Hex(0xD9A04A);
+        public static readonly Color YellowText = Hex(0x6A4210);
+        static readonly Color White = Color.white;
+        static readonly Color ShadowCol = new Color(0.27f, 0.16f, 0.08f, 0.35f);
+
+        public static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
+
+        // ---- Fonts --------------------------------------------------------------------------------
+        static Font semi, bold;
+        static bool fontsTried;
+        public static Font Semi { get { LoadFonts(); return semi; } }
+        public static Font Bold { get { LoadFonts(); return bold; } }
+
+        static void LoadFonts()
+        {
+            if (fontsTried) return;
+            fontsTried = true;
+            semi = Resources.Load<Font>("CarinderiaUI/Fredoka-SemiBold");
+            bold = Resources.Load<Font>("CarinderiaUI/Fredoka-Bold") ?? semi;
+        }
+
+        // ---- Icons --------------------------------------------------------------------------------
+        static readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
+
+        public static Texture2D Icon(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (!icons.TryGetValue(name, out var t))
+            {
+                t = Resources.Load<Texture2D>("CarinderiaUI/icon_" + name);
+                icons[name] = t;
+            }
+            return t;
+        }
+
+        /// <summary>Draws a white line icon tinted with the given colour (or a coloured icon as is).</summary>
+        public static void DrawIcon(Rect r, string name, Color? tint = null)
+        {
+            var tex = Icon(name);
+            if (tex == null) return;
+            var old = GUI.color;
+            if (tint.HasValue) GUI.color = new Color(tint.Value.r, tint.Value.g, tint.Value.b, tint.Value.a * old.a);
+            GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit, true);
+            GUI.color = old;
+        }
+
+        // ---- Rounded-rect textures ---------------------------------------------------------------
+        const int TexSize = 128;
+        static readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
+
+        /// <summary>
+        /// A rounded rectangle with an optional outline and a drop shadow below it, drawn with a
+        /// signed-distance function so the edges are smooth. pressed = shadow mostly gone, body lowered.
+        /// </summary>
+        static Texture2D RoundTex(Color fill, Color outline, float radius, float outlineW, float shadow, Color shadowCol, bool pressed = false)
+        {
+            string key = ColorUtility.ToHtmlStringRGBA(fill) + ColorUtility.ToHtmlStringRGBA(outline) + radius + "_" + outlineW + "_" + shadow + "_" + pressed;
+            if (texCache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+            int n = TexSize;
+            var px = new Color32[n * n];
+            float bodyShift = pressed ? shadow * 0.7f : 0f;          // pressed: body moves down
+            float sh = pressed ? shadow * 0.3f : shadow;
+            // Body occupies y in [shadow, n] (texture y grows upward), shadow is the body moved down by sh.
+            float bx0 = 1f, bx1 = n - 1f, by0 = shadow + 1f - bodyShift, by1 = n - 1f - bodyShift;
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float fx = x + 0.5f, fy = y + 0.5f;
+                    float dS = Sdf(fx, fy + sh, bx0, by0, bx1, by1, radius);
+                    float dB = Sdf(fx, fy, bx0, by0, bx1, by1, radius);
+                    float dI = Sdf(fx, fy, bx0 + outlineW, by0 + outlineW, bx1 - outlineW, by1 - outlineW, Mathf.Max(1f, radius - outlineW));
+                    Color c = new Color(0, 0, 0, 0);
+                    c = Over(c, shadowCol, Cov(dS) * (sh > 0.01f ? 1f : 0f));
+                    c = Over(c, outline, Cov(dB));
+                    c = Over(c, fill, Cov(dI));
+                    px[y * n + x] = c;
+                }
+            }
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "UiKit " + key };
+            tex.SetPixels32(px);
+            tex.Apply();
+            texCache[key] = tex;
+            return tex;
+        }
+
+        static float Sdf(float px, float py, float x0, float y0, float x1, float y1, float r)
+        {
+            float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+            float hx = (x1 - x0) * 0.5f - r, hy = (y1 - y0) * 0.5f - r;
+            float qx = Mathf.Abs(px - cx) - hx, qy = Mathf.Abs(py - cy) - hy;
+            float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        static float Cov(float d) => Mathf.Clamp01(0.5f - d);
+
+        static Color Over(Color under, Color top, float cov)
+        {
+            float a = top.a * cov;
+            float outA = a + under.a * (1f - a);
+            if (outA <= 0.0001f) return new Color(0, 0, 0, 0);
+            Color c = (top * a + under * under.a * (1f - a)) / outA;
+            c.a = outA;
+            return c;
+        }
+
+        static Color Lighter(Color c, float k) => Color.Lerp(c, Color.white, k);
+
+        // ---- Styles ---------------------------------------------------------------------------------
+        // Buttons: radius 26, white outline 5, shadow 7 -> 9-slice borders keep the corners crisp.
+        const float BtnRadius = 26f, BtnOutline = 5f, BtnShadow = 7f;
+        static readonly Dictionary<string, GUIStyle> styles = new Dictionary<string, GUIStyle>();
+
+        /// <summary>A chunky button in any colour. Text is white unless the fill is light.</summary>
+        public static GUIStyle Button(Color fill, int fontSize = 22, Color? text = null)
+        {
+            string key = "btn" + ColorUtility.ToHtmlStringRGB(fill) + fontSize + (text.HasValue ? ColorUtility.ToHtmlStringRGB(text.Value) : "");
+            if (styles.TryGetValue(key, out var st)) return st;
+            Color tc = text ?? (Luma(fill) > 0.72f ? Brown : White);
+            st = new GUIStyle(GUI.skin.button)
+            {
+                font = Bold,
+                fontSize = fontSize,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+                border = new RectOffset(30, 30, 30, 37),
+                padding = new RectOffset(12, 12, 6, 6 + (int)BtnShadow),
+                margin = new RectOffset(0, 0, 0, 0),
+            };
+            st.normal.background = RoundTex(fill, White, BtnRadius, BtnOutline, BtnShadow, ShadowCol);
+            st.hover.background = RoundTex(Lighter(fill, 0.08f), White, BtnRadius, BtnOutline, BtnShadow, ShadowCol);
+            st.active.background = RoundTex(Color.Lerp(fill, Color.black, 0.06f), White, BtnRadius, BtnOutline, BtnShadow, ShadowCol, true);
+            st.onNormal.background = st.normal.background;
+            st.onHover.background = st.hover.background;
+            st.onActive.background = st.active.background;
+            st.normal.textColor = st.hover.textColor = st.active.textColor = st.onNormal.textColor = st.onHover.textColor = st.onActive.textColor = tc;
+            styles[key] = st;
+            return st;
+        }
+
+        static float Luma(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+
+        /// <summary>Cream pill (top bar counters, holding / earnings).</summary>
+        public static GUIStyle Pill => Cached("pill", () => Box(Cream, White, 26f, 5f, 5f, new RectOffset(28, 28, 28, 33), 20, TextAnchor.MiddleLeft, Brown, new RectOffset(16, 16, 4, 9)));
+
+        /// <summary>Big cream panel for popups.</summary>
+        public static GUIStyle Panel => Cached("panel", () => Box(Paper, White, 40f, 7f, 10f, new RectOffset(44, 44, 44, 54), 22, TextAnchor.UpperLeft, Brown, new RectOffset(24, 24, 18, 24)));
+
+        /// <summary>Small card: list rows, speech bubbles, world labels.</summary>
+        public static GUIStyle CardBox => Cached("card", () =>
+        {
+            var s = Box(Card, Card, 14f, 0f, 4f, new RectOffset(16, 16, 16, 19), 18, TextAnchor.MiddleCenter, Brown, new RectOffset(8, 8, 4, 8));
+            s.normal.background = RoundTex(Card, Card, 14f, 0f, 4f, CardEdge);
+            return s;
+        });
+
+        /// <summary>Dark translucent strip for messages/hints.</summary>
+        public static GUIStyle Message => Cached("msg", () =>
+        {
+            var s = Box(new Color(0.35f, 0.23f, 0.13f, 0.86f), new Color(0.35f, 0.23f, 0.13f, 0.86f), 22f, 0f, 0f, new RectOffset(24, 24, 24, 24), 21, TextAnchor.MiddleCenter, Cream, new RectOffset(18, 18, 4, 4));
+            return s;
+        });
+
+        public static GUIStyle Label(int size, Color color, TextAnchor align = TextAnchor.UpperLeft, bool boldFont = false)
+        {
+            string key = "lbl" + size + ColorUtility.ToHtmlStringRGBA(color) + align + boldFont;
+            if (styles.TryGetValue(key, out var st)) return st;
+            st = new GUIStyle(GUI.skin.label) { font = boldFont ? Bold : Semi, fontSize = size, alignment = align, wordWrap = true, clipping = TextClipping.Clip };
+            st.normal.textColor = st.hover.textColor = color;
+            styles[key] = st;
+            return st;
+        }
+
+        static GUIStyle Box(Color fill, Color outline, float radius, float outlineW, float shadow, RectOffset border, int fontSize, TextAnchor align, Color text, RectOffset padding)
+        {
+            var s = new GUIStyle(GUI.skin.box) { font = Semi, fontSize = fontSize, alignment = align, wordWrap = true, border = border, padding = padding };
+            s.normal.background = RoundTex(fill, outline, radius, outlineW, shadow, ShadowCol);
+            s.normal.textColor = text;
+            return s;
+        }
+
+        static GUIStyle Cached(string key, System.Func<GUIStyle> make)
+        {
+            if (!styles.TryGetValue(key, out var s)) { s = make(); styles[key] = s; }
+            return s;
+        }
+
+        /// <summary>A 9-sliced rounded fill (no text). border = corner size kept unstretched.</summary>
+        public static GUIStyle Slice(Color fill, float radius, int border, Color? outline = null, float outlineW = 0f)
+        {
+            string key = "slice" + ColorUtility.ToHtmlStringRGBA(fill) + radius + border + (outline.HasValue ? ColorUtility.ToHtmlStringRGBA(outline.Value) : "") + outlineW;
+            return Cached(key, () =>
+            {
+                var st = new GUIStyle(GUI.skin.box) { border = new RectOffset(border, border, border, border), padding = new RectOffset(0, 0, 0, 0) };
+                st.normal.background = RoundTex(fill, outline ?? fill, radius, outlineW, 0f, ShadowCol);
+                return st;
+            });
+        }
+
+        /// <summary>Plain filled rounded bar (progress bars, patience).</summary>
+        public static void Bar(Rect r, float fill, Color c)
+        {
+            GUI.Box(r, GUIContent.none, Slice(CardEdge, 4f, 5));
+            if (fill <= 0f) return;
+            var fr = new Rect(r.x, r.y, Mathf.Max(Mathf.Min(r.height, 10f), r.width * Mathf.Clamp01(fill)), r.height);
+            GUI.Box(fr, GUIContent.none, Slice(c, 4f, 5));
+        }
+
+        // ---- Widgets ---------------------------------------------------------------------------------
+        /// <summary>Icon-over-label square button (HUD). Returns true when tapped.</summary>
+        public static bool IconButton(Rect r, string label, Color fill, string icon, string badge = null, Color? badgeColor = null,
+                                      bool selected = false, int fontSize = 19)
+        {
+            var st = Button(fill, fontSize);
+            if (selected)   // a brown ring around the chosen one
+                GUI.Box(new Rect(r.x - 6f, r.y - 6f, r.width + 12f, r.height + 4f), GUIContent.none, Slice(Brown, BtnRadius + 4f, 32));
+            bool hit = GUI.Button(r, GUIContent.none, st);
+            Color tc = st.normal.textColor;
+            float iconSize = Mathf.Min(r.height * 0.42f, 46f);
+            bool hasLabel = !string.IsNullOrEmpty(label);
+            float top = r.y + (hasLabel ? r.height * 0.14f : (r.height - BtnShadow - iconSize) / 2f);
+            DrawIcon(new Rect(r.center.x - iconSize / 2f, top, iconSize, iconSize), icon, tc);
+            if (hasLabel)
+                GUI.Label(new Rect(r.x + 4f, top + iconSize - 2f, r.width - 8f, r.height - iconSize - BtnShadow - r.height * 0.1f), label,
+                          Label(fontSize, tc, TextAnchor.UpperCenter, true));
+            if (!string.IsNullOrEmpty(badge)) Badge(r, badge, badgeColor ?? Red);
+            return hit;
+        }
+
+        /// <summary>Round button with just an icon (pause, settings, close).</summary>
+        public static bool RoundButton(Rect r, Color fill, string icon)
+        {
+            var st = Cached("round" + ColorUtility.ToHtmlStringRGB(fill), () =>
+            {
+                var s = new GUIStyle(GUI.skin.button) { border = new RectOffset(0, 0, 0, 0), padding = new RectOffset(0, 0, 0, 0) };
+                s.normal.background = RoundTex(fill, White, 63f, 6f, 6f, ShadowCol);
+                s.hover.background = RoundTex(Lighter(fill, 0.08f), White, 63f, 6f, 6f, ShadowCol);
+                s.active.background = RoundTex(fill, White, 63f, 6f, 6f, ShadowCol, true);
+                return s;
+            });
+            bool hit = GUI.Button(r, GUIContent.none, st);
+            float s2 = r.width * 0.44f;
+            DrawIcon(new Rect(r.center.x - s2 / 2f, r.center.y - s2 / 2f - 3f, s2, s2), icon, Luma(fill) > 0.72f ? Brown : White);
+            return hit;
+        }
+
+        /// <summary>Small round counter badge on the top-right corner of a button.</summary>
+        public static void Badge(Rect btn, string text, Color c)
+        {
+            var st = Cached("badge" + ColorUtility.ToHtmlStringRGB(c), () =>
+            {
+                var s = Box(c, White, 20f, 4f, 0f, new RectOffset(20, 20, 20, 20), 19, TextAnchor.MiddleCenter, Luma(c) > 0.72f ? YellowText : White, new RectOffset(6, 6, 0, 2));
+                s.font = Bold;
+                return s;
+            });
+            float w = Mathf.Max(40f, st.CalcSize(new GUIContent(text)).x + 4f);
+            GUI.Box(new Rect(btn.xMax - w + 12f, btn.y - 14f, w, 40f), text, st);
+        }
+
+        /// <summary>Cream pill with an optional icon on the left and one or two lines of text.</summary>
+        public static void PillBox(Rect r, string icon, string text, string small = null, Color? textColor = null)
+        {
+            GUI.Box(r, GUIContent.none, Pill);
+            float x = r.x + 12f;
+            if (!string.IsNullOrEmpty(icon))
+            {
+                float s = r.height - 18f;
+                DrawIcon(new Rect(r.x + 8f, r.y + 4f, s, s), icon);
+                x = r.x + 14f + s;
+            }
+            Color tc = textColor ?? Brown;
+            if (string.IsNullOrEmpty(small))
+                GUI.Label(new Rect(x, r.y, r.xMax - x - 12f, r.height - 5f), text, Label(25, tc, TextAnchor.MiddleLeft));
+            else
+            {
+                GUI.Label(new Rect(x, r.y + 5f, r.xMax - x - 10f, 22f), small, Label(16, Muted, TextAnchor.MiddleLeft));
+                GUI.Label(new Rect(x, r.y + 24f, r.xMax - x - 10f, r.height - 32f), text, Label(25, tc, TextAnchor.MiddleLeft));
+            }
+        }
+
+        public static float PillWidth(string text, bool hasIcon, int size = 25)
+        {
+            float w = Label(size, Brown).CalcSize(new GUIContent(text)).x + 34f;
+            return hasIcon ? w + 50f : w;
+        }
+
+        /// <summary>Panel with a coloured header strip (title, subtitle, icon) and a close button. Returns true if closed.</summary>
+        public static bool PanelWithHeader(Rect r, string title, string subtitle, Color headerColor, string icon, bool closeButton = true)
+        {
+            GUI.Box(r, GUIContent.none, Panel);
+            var hr = new Rect(r.x + 7f, r.y + 7f, r.width - 14f, 92f);
+            GUI.Box(hr, GUIContent.none, Slice(headerColor, 34f, 36));
+            var old = GUI.color;                                            // square off the bottom corners
+            GUI.color = headerColor;
+            GUI.DrawTexture(new Rect(hr.x, hr.y + 50f, hr.width, hr.height - 50f), Texture2D.whiteTexture);
+            GUI.color = old;
+            float x = hr.x + 22f;
+            if (!string.IsNullOrEmpty(icon)) { DrawIcon(new Rect(x, hr.y + 18f, 56f, 56f), icon, Color.white); x += 70f; }
+            if (string.IsNullOrEmpty(subtitle))
+                GUI.Label(new Rect(x, hr.y, hr.width - (x - hr.x) - 100f, hr.height), title, Label(36, Color.white, TextAnchor.MiddleLeft, true));
+            else
+            {
+                GUI.Label(new Rect(x, hr.y + 10f, hr.width - (x - hr.x) - 100f, 44f), title, Label(34, Color.white, TextAnchor.MiddleLeft, true));
+                GUI.Label(new Rect(x, hr.y + 52f, hr.width - (x - hr.x) - 100f, 30f), subtitle, Label(20, Lighter(headerColor, 0.75f), TextAnchor.MiddleLeft));
+            }
+            return closeButton && RoundButton(new Rect(hr.xMax - 90f, hr.y + 10f, 74f, 74f), Red, "close");
+        }
+
+        /// <summary>A list row card (returns the inner rect).</summary>
+        public static Rect RowCard(Rect r)
+        {
+            GUI.Box(r, GUIContent.none, CardBox);
+            return new Rect(r.x + 12f, r.y + 4f, r.width - 24f, r.height - 10f);
+        }
+    }
+}
