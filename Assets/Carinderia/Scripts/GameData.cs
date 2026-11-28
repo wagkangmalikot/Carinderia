@@ -150,5 +150,6 @@ namespace Carinderia
         public List<IntEntry> mastery = new List<IntEntry>();
         public List<string> unlockedRecipes = new List<string> { "adobo", "sinigang" };
         public int loan; // suki loan still owed
+        public List<IntEntry> morningDelivery = new List<IntEntry>(); // ordered after closing, arrives next morning
     }
 }

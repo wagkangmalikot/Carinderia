@@ -13,12 +13,15 @@ Built with **Unity 6000.6.11f1** and low-poly models made in **Blender**.
 
 ## What's in the game
 
-- **Palengke (market):** buy ingredients; only those for recipes you've unlocked are shown.
+- **Ingredient delivery:** order any time with the Order button. During the day a box arrives in the kitchen after 15 s (₱20 fee); tap it to unpack. Orders placed after closing arrive free the next morning.
 - **Cooking:** a timing mini-game for each step; 1–3 stars; food burns if left too long.
 - **Rice:** cook 8 cups per kilo; the pot refills itself during the lunch rush while you have bigas.
 - **Serving:** combo orders (ulam + rice), patience bars, wrong-item frowns.
 - **Sukli:** customers pay with bills; the change due is shown, and you build it from coins and bills. Short change must be fixed; too much loses money (unless the customer is honest).
 - **Dine-in:** about 6 in 10 customers sit and eat, then leave a dirty plate to clean.
+- **Zoom:** tap the kitchen, dining area or counter to zoom in (you must be zoomed in to cook, serve or clean). Orders show only at the counter.
+- **Cleanup:** clear plates, wipe tables, sweep spills.
+- **Sound:** 17 original effects (Tools/Audio/make_sfx.py), Sound ON/OFF.
 - **Closing:** earnings summary, sell leftovers, perishables spoil overnight.
 - **Upgrades:** 3rd burner, extra counter spot, electric fan, tarp signage, new recipes (Menudo, Pinakbet).
 - **Suki loan:** if you're too broke to cook, your suki vendor lends you ₱250, repaid from sales.

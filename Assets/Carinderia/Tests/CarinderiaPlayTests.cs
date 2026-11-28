@@ -99,7 +99,7 @@ namespace Carinderia.Tests
         [UnityTest]
         public IEnumerator T01_Boot_BuildsStallWithModels()
         {
-            Assert.AreEqual(Phase.Palengke, gm.CurrentPhase, "day starts at the market");
+            Assert.AreEqual(Phase.Prep, gm.CurrentPhase, "day starts at the stall (ingredients are delivered)");
             Assert.AreEqual(1, gm.Data.day);
             Assert.AreEqual(1000, gm.Data.money);
             Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
@@ -611,6 +611,70 @@ namespace Carinderia.Tests
             Assert.IsFalse(c.OrderVisible, "order hidden in the kitchen");
             gm.Rig.SetView(CameraView.Counter, true);
             Assert.IsTrue(c.OrderVisible, "order shown when zoomed into the counter");
+        }
+
+        [UnityTest]
+        public IEnumerator T26_Delivery_DuringTheDay_BoxArrivesInKitchen()
+        {
+            Assert.AreEqual(Phase.Prep, gm.CurrentPhase);
+            gm.OpenOrderScreen();
+            Assert.AreEqual(Modal.Order, gm.ActiveModal);
+            gm.AddMissingToCart(GameDatabase.GetRecipe("adobo"));
+            Assert.AreEqual(175, gm.CartTotal, "adobo ingredients for 1 batch");
+            Assert.AreEqual(1000, gm.Data.money, "nothing paid until the order is placed");
+
+            Assert.IsTrue(gm.PlaceOrder());
+            Assert.AreEqual(1000 - 175 - GameManager.DeliveryFee, gm.Data.money, "ingredients + delivery fee");
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            Assert.AreEqual(0, gm.BatchesPossible(GameDatabase.GetRecipe("adobo")), "not in the pantry yet");
+            Assert.AreEqual(1, gm.PendingOf("baboy"), "pork is on the way");
+
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.Builder.DeliveryBoxes.Count == 1, 10f, "delivery box to arrive");
+            Time.timeScale = 1f;
+            var box = gm.Builder.DeliveryBoxes[0];
+            Assert.AreEqual(CameraView.Kitchen, gm.Rig.AreaOf(box.transform.position), "box is in the kitchen");
+
+            box.GetComponent<Tappable>().Tap();
+            Assert.AreEqual(1, gm.BatchesPossible(GameDatabase.GetRecipe("adobo")), "unpacked into the pantry");
+            Assert.AreEqual(0, gm.Builder.DeliveryBoxes.Count);
+            Assert.AreEqual(0, gm.PendingOf("baboy"));
+
+            // Can order in the middle of lunch too; anything not unpacked by closing goes to the pantry.
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.OpenOrderScreen();
+            gm.AddToCart(GameDatabase.GetIngredient("toyo"));
+            Assert.IsTrue(gm.PlaceOrder());
+            int toyo = gm.GetPantry("toyo");
+            gm.Test_CloseDay();
+            Assert.AreEqual(toyo + 1, gm.GetPantry("toyo"), "undelivered order received at closing");
+        }
+
+        [UnityTest]
+        public IEnumerator T27_Delivery_OrderAfterClosing_ArrivesFreeNextMorning()
+        {
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Test_CloseDay();
+            gm.Test_FinishClosing();
+            Assert.AreEqual(Phase.Upgrades, gm.CurrentPhase);
+
+            int money = gm.Data.money;
+            gm.OpenOrderScreen();
+            gm.AddToCart(GameDatabase.GetIngredient("baboy"));   // perishable: would spoil if it came tonight
+            Assert.IsTrue(gm.PlaceOrder());
+            Assert.AreEqual(money - GameDatabase.GetIngredient("baboy").price, gm.Data.money, "no delivery fee for morning orders");
+            Assert.AreEqual(1, gm.Data.morningDelivery.Count, "saved with the game");
+
+            gm.Test_StartDay();
+            Assert.AreEqual(Phase.Prep, gm.CurrentPhase);
+            Assert.AreEqual(1, gm.Builder.DeliveryBoxes.Count, "box waiting in the kitchen in the morning");
+            Assert.AreEqual(0, gm.Data.morningDelivery.Count);
+            int pork = gm.GetPantry("baboy");
+            gm.Builder.DeliveryBoxes[0].GetComponent<Tappable>().Tap();
+            Assert.AreEqual(pork + 1, gm.GetPantry("baboy"), "fresh pork, not spoiled");
+            yield return null;
         }
 
         // ---------------------------------------------------------------- 13. Full day (soak)

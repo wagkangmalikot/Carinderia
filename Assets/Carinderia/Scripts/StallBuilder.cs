@@ -27,6 +27,8 @@ namespace Carinderia
         public readonly System.Collections.Generic.List<DiningTable> Tables = new System.Collections.Generic.List<DiningTable>();
         readonly System.Collections.Generic.List<GameObject> litter = new System.Collections.Generic.List<GameObject>();
         public float LitterChance = 0.4f;   // chance a finished meal also leaves a spill on the floor
+        readonly System.Collections.Generic.List<DeliveryBox> deliveryBoxes = new System.Collections.Generic.List<DeliveryBox>();
+        public System.Collections.Generic.IReadOnlyList<DeliveryBox> DeliveryBoxes { get { deliveryBoxes.RemoveAll(b => b == null); return deliveryBoxes; } }
         public int LitterCount { get { litter.RemoveAll(l => l == null); return litter.Count; } }
         public System.Collections.Generic.IReadOnlyList<GameObject> LitterItems { get { litter.RemoveAll(l => l == null); return litter; } }
 
@@ -77,6 +79,7 @@ namespace Carinderia
             Seats.Clear();
             Tables.Clear();
             RiceCounter = null;
+            deliveryBoxes.Clear();
             litter.Clear();
             trayOrder.Clear();
 
@@ -403,6 +406,47 @@ namespace Carinderia
             if (item == null || !litter.Remove(item)) return false;
             Destroy(item);
             return true;
+        }
+
+        /// <summary>A cardboard box of ingredients in front of the kitchen tables. Tap it to put things away.</summary>
+        public DeliveryBox SpawnDeliveryBox(System.Collections.Generic.Dictionary<string, int> items)
+        {
+            deliveryBoxes.RemoveAll(b => b == null);
+            int slot = deliveryBoxes.Count;
+            float z = UsingModels ? 1.45f : KitchenEdgeZ + 0.12f;
+            var go = new GameObject("Delivery box");
+            go.transform.SetParent(root, false);
+            go.transform.position = new Vector3(-3.3f + 0.75f * (slot % 6), floorY, z);
+            var box = Box("Carton", Vector3.zero, Vector3.one, new Color(0.72f, 0.55f, 0.35f), go.transform);
+            box.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+            box.transform.localScale = new Vector3(0.55f, 0.44f, 0.5f);
+            var tape = Box("Tape", Vector3.zero, Vector3.one, new Color(0.9f, 0.85f, 0.7f), go.transform);
+            tape.transform.localPosition = new Vector3(0f, 0.445f, 0f);
+            tape.transform.localScale = new Vector3(0.12f, 0.01f, 0.51f);
+            Destroy(box.GetComponent<Collider>());
+            Destroy(tape.GetComponent<Collider>());
+            var col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.3f, 0f);
+            col.size = new Vector3(0.9f, 0.8f, 0.9f);
+            var db = go.AddComponent<DeliveryBox>();
+            db.items = new System.Collections.Generic.Dictionary<string, int>(items);
+            go.AddComponent<Tappable>().onTap = () => GameManager.Instance.ReceiveBox(db);
+            deliveryBoxes.Add(db);
+            return db;
+        }
+
+        public void RemoveDeliveryBox(DeliveryBox box)
+        {
+            deliveryBoxes.Remove(box);
+            if (box != null) Destroy(box.gameObject);
+        }
+
+        public void DrawDeliveryLabels()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            foreach (var b in DeliveryBoxes)
+                gm.WorldLabel(b.transform.position + Vector3.up * 0.9f, Lang.T("Delivery\n(tap)", "Delivery\n(tap)"), 90f, true);
         }
 
         public void ResetSeats()
