@@ -112,7 +112,7 @@ namespace Carinderia
             if (gm == null) return;
             if (gm.CompactLabels)
             {
-                Vector3 at = transform.position + Vector3.up * labelHeight;
+                Vector3 at = transform.position + Vector3.up * Mathf.Min(labelHeight, 0.65f);   // level with the stove chips
                 if (cooking) gm.WorldChip(at, "clock", Mathf.CeilToInt(timer) + "s", UiKit.Orange);
                 else gm.WorldChip(at, "pot", Cups > 0 ? Cups.ToString() : null, Cups > 0 ? UiKit.Card : UiKit.Gray);
                 return;

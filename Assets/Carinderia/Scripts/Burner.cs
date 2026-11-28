@@ -127,7 +127,8 @@ namespace Carinderia
             if (gm == null || (State != BurnerState.Empty && Recipe == null)) return;
             if (gm.CompactLabels)
             {
-                Vector3 at = transform.position + Vector3.up * labelHeight;
+                // Same height for every stove (the big labels are staggered so they don't overlap; chips don't need that).
+                Vector3 at = transform.position + Vector3.up * Mathf.Min(labelHeight, 0.65f);
                 switch (State)
                 {
                     case BurnerState.Empty:   gm.WorldChip(at, "pot", null, UiKit.Card); break;                     // free stove
