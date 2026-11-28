@@ -90,10 +90,10 @@ PALETTE = [
     ("cream_white",  (1.00, 0.97, 0.90)),  # 57
     ("cocoa",        (0.45, 0.30, 0.22)),  # 58
     ("leaf_light",   (0.50, 0.78, 0.42)),  # 59
-    ("spare1",       (0.50, 0.50, 0.50)),  # 60
-    ("spare2",       (0.50, 0.50, 0.50)),  # 61
-    ("spare3",       (0.50, 0.50, 0.50)),  # 62
-    ("spare4",       (0.50, 0.50, 0.50)),  # 63
+    ("soy",          (0.24, 0.13, 0.08)),  # 60 soy sauce / dark bottles
+    ("chili",        (0.86, 0.22, 0.16)),  # 61
+    ("leaf_dark",    (0.30, 0.56, 0.32)),  # 62
+    ("cardboard",    (0.80, 0.64, 0.44)),  # 63
 ]
 C = {name: i for i, (name, _) in enumerate(PALETTE)}
 PAL_COLS, PAL_ROWS, SW = 8, 8, 32
@@ -124,7 +124,18 @@ def make_palette_image(path):
 
 
 GLASS_MAT = None
-SOFT_BEVEL = 0.018   # metres; 0 turns the soft edges off
+SOFT_BEVEL = 0.0     # (old modifier bevel; boxes and cylinders are now rounded per part, see ROUND_*)
+ROUND_FRAC = 0.24    # every box edge is rounded by this fraction of its smallest side...
+ROUND_MAX = 0.09     # ...up to this many metres (big walls stay crisp-ish, small parts become pebbles)
+ROUND_MIN = 0.004    # thinner than this: no rounding (paper-thin trims)
+ROUND_SEG = 3
+SMOOTH_ANGLE = 38.0  # degrees: edges flatter than this shade smooth (round things), sharper ones stay crisp
+
+
+def round_segments(seg, r, lo=12, hi=48):
+    """More segments for bigger round parts so heads and pots look smooth; tiny details stay light."""
+    want = int(round(r * 110))          # ~ one segment per 6 cm of circumference-ish
+    return max(lo, min(hi, max(seg * 2, want)))
 
 
 def make_glass_material():
@@ -186,16 +197,46 @@ class Part:
         self.bone = BONES.index(bone_name)
         return self
 
-    def box(self, size, loc, ci, rot=(0, 0, 0)):
-        verts = bmesh.ops.create_cube(self.bm, size=1.0)["verts"]
-        return self._finish(verts, ci, loc, rot, size)
+    def _round(self, verts, radius):
+        """Bevels every edge of a freshly made part (in its own size, before placing it) so corners are round."""
+        if radius < ROUND_MIN:
+            return verts
+        before = set(self.bm.verts) - set(verts)
+        edges = list({e for v in verts for e in v.link_edges})
+        bmesh.ops.bevel(self.bm, geom=list(verts) + edges, offset=radius, offset_type="OFFSET",
+                        segments=ROUND_SEG, profile=0.5, affect="EDGES", clamp_overlap=True)
+        return [v for v in self.bm.verts if v not in before]
 
-    def cyl(self, r, h, loc, ci, seg=12, r_top=None, rot=(0, 0, 0), caps=True):
+    def box(self, size, loc, ci, rot=(0, 0, 0), rnd=None):
+        verts = bmesh.ops.create_cube(self.bm, size=1.0)["verts"]
+        bmesh.ops.scale(self.bm, vec=Vector(size), verts=verts)
+        r = min(ROUND_MAX, ROUND_FRAC * min(size)) if rnd is None else rnd
+        verts = self._round(verts, r)
+        return self._finish(verts, ci, loc, rot, (1, 1, 1))
+
+    def cyl(self, r, h, loc, ci, seg=12, r_top=None, rot=(0, 0, 0), caps=True, rnd=None):
+        seg = round_segments(seg, max(r, r_top or 0.0))
         verts = bmesh.ops.create_cone(self.bm, cap_ends=caps, cap_tris=False, segments=seg,
                                       radius1=r, radius2=r if r_top is None else r_top, depth=h)["verts"]
+        if caps:   # round the rim of the caps (only the cap edges, so the sides stay one smooth surface)
+            rr = min(ROUND_MAX, ROUND_FRAC * min(h, 2 * min(r, r_top if r_top is not None else r))) if rnd is None else rnd
+            if rr >= ROUND_MIN:
+                before = set(self.bm.verts) - set(verts)
+                for f in {f for v in verts for f in v.link_faces}:
+                    f.normal_update()
+                rim = [e for e in {e for v in verts for e in v.link_edges}
+                       if len(e.link_faces) == 2 and abs(e.link_faces[0].normal.dot(e.link_faces[1].normal)) < 0.5]
+                if rim:
+                    bmesh.ops.bevel(self.bm, geom=rim + list({v for e in rim for v in e.verts}), offset=rr,
+                                    offset_type="OFFSET", segments=ROUND_SEG, profile=0.5, affect="EDGES",
+                                    clamp_overlap=True)
+                    verts = [v for v in self.bm.verts if v not in before]
         return self._finish(verts, ci, loc, rot, (1, 1, 1))
 
     def sphere(self, r, loc, ci, scale=(1, 1, 1), seg=10, rings=6, half=False):
+        size = r * max(scale)
+        seg = round_segments(seg, size, lo=14, hi=40)
+        rings = max(rings * 2, seg // 2) if size > 0.04 else max(rings, 8)
         verts = bmesh.ops.create_uvsphere(self.bm, u_segments=seg, v_segments=rings, radius=r)["verts"]
         if half:
             below = [v for v in verts if v.co.z < -1e-4]
@@ -249,13 +290,18 @@ class Part:
         if self.rigged:
             for bn in BONES:   # vertex groups in BONES order = the deform-layer indices
                 ob.vertex_groups.new(name=bn)
+        # Smooth shading everywhere; the EdgeSplit below keeps flat faces flat and corners crisp.
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
         if SOFT_BEVEL > 0:   # rounded, toy-like edges on every hard corner (applied on export)
             bv = ob.modifiers.new("Soft", "BEVEL")
             bv.width = SOFT_BEVEL
-            bv.segments = 2
+            bv.segments = 3
             bv.limit_method = "ANGLE"
             bv.angle_limit = math.radians(50)
             bv.use_clamp_overlap = True
+        es = ob.modifiers.new("SmoothEdges", "EDGE_SPLIT")
+        es.split_angle = math.radians(SMOOTH_ANGLE)
+        es.use_edge_sharp = True
         return ob
 
 
@@ -294,8 +340,11 @@ def build_kaldero(mat, coll):
     p = Part()
     body = p.cyl(0.25, 0.24, (0, 0, 0.12), C["steel"], seg=16)
     p.hollow(body, 0.012, 0.21)
+    p.cyl(0.253, 0.012, (0, 0, 0.06), C["steel_dark"], seg=16, caps=False)        # base band
     for sx in (-1, 1):
         p.box((0.07, 0.035, 0.025), (sx * 0.28, 0, 0.2), C["black"])
+        for dy in (-0.012, 0.012):
+            p.sphere(0.007, (sx * 0.252, dy, 0.2), C["steel_dark"], seg=6, rings=4)   # rivets
     ob = p.to_object("Kaldero", mat, coll=coll)
     laman = Part()
     laman.cyl(0.236, 0.02, (0, 0, 0.17), C["white"], seg=16)  # white so Unity can tint it per dish
@@ -307,6 +356,7 @@ def build_rice_pot(mat, coll):
     p = Part()
     body = p.cyl(0.22, 0.27, (0, 0, 0.135), C["steel"], seg=16)
     p.hollow(body, 0.01, 0.24)
+    p.cyl(0.224, 0.025, (0, 0, 0.09), C["steel_dark"], seg=16, caps=False)        # band
     for sx in (-1, 1):
         p.box((0.06, 0.04, 0.03), (sx * 0.245, 0, 0.23), C["black"])
     ob = p.to_object("RicePot", mat, coll=coll)
@@ -400,6 +450,8 @@ def build_monobloc_chair(mat, coll):
             leg_splay(p, x, y, 0.44, 0.022, 0.034, ci)
     p.box((0.42, 0.03, 0.36), (0, 0.21, 0.64), ci, rot=(-0.15, 0, 0))
     p.box((0.46, 0.05, 0.05), (0, 0.24, 0.83), ci, rot=(-0.15, 0, 0))
+    for x in (-0.12, 0.0, 0.12):   # back vent slots
+        p.box((0.06, 0.035, 0.16), (x, 0.205, 0.66), C["steel"], rot=(-0.15, 0, 0))
     for sx in (-1, 1):
         p.box((0.04, 0.36, 0.03), (sx * 0.23, 0.01, 0.63), ci)
         p.box((0.04, 0.04, 0.18), (sx * 0.23, -0.16, 0.53), ci)
@@ -414,6 +466,18 @@ def build_monobloc_table(mat, coll):
     for x in (-0.34, 0.34):
         for y in (-0.34, 0.34):
             leg_splay(p, x, y, 0.67, 0.026, 0.04, ci, a=0.05)
+    top = 0.7375
+    p.box((0.2, 0.12, 0.012), (0, 0.02, top + 0.006), C["wood"])                       # little tray
+    p.cyl(0.022, 0.12, (-0.06, 0.02, top + 0.072), C["soy"], seg=10)                    # toyo
+    p.cyl(0.009, 0.03, (-0.06, 0.02, top + 0.147), C["red"], seg=8)
+    p.cyl(0.022, 0.12, (0.0, 0.02, top + 0.072), C["cream_white"], seg=10)              # suka
+    p.cyl(0.009, 0.03, (0.0, 0.02, top + 0.147), C["blue"], seg=8)
+    p.cyl(0.018, 0.06, (0.06, 0.02, top + 0.042), C["leaf_light"], seg=10)              # toothpick jar
+    for i in range(5):
+        p.cyl(0.0025, 0.05, (0.06 + (i - 2) * 0.006, 0.02, top + 0.09), C["wood"], seg=4, rnd=0)
+    p.box((0.1, 0.05, 0.08), (0.0, -0.1, top + 0.04), C["white"])                     # napkin holder
+    for i in range(3):
+        p.sphere(0.016, (-0.1 + i * 0.03, -0.12, top + 0.016), C["leaf_dark"], seg=8, rings=6)   # calamansi
     return p.to_object("MonoblocTable", mat, coll=coll)
 
 
@@ -429,9 +493,12 @@ def build_gas_stove(mat, coll):
             p.box((0.09, 0.018, 0.02), (x + math.cos(ang) * 0.08, 0.02 + math.sin(ang) * 0.08, 0.15),
                   C["black"], rot=(0, 0, ang))
         p.cyl(0.022, 0.025, (x, -0.22, 0.06), C["black"], seg=8, rot=(math.pi / 2, 0, 0))
+        p.box((0.006, 0.01, 0.018), (x, -0.236, 0.07), C["white"], rnd=0)                 # knob marker
+        p.cyl(0.11, 0.008, (x, 0.02, 0.122), C["steel_dark"], seg=16, caps=False)         # drip ring
     for x in (-0.42, 0.42):
         for y in (-0.15, 0.15):
             p.box((0.04, 0.04, 0.012), (x, y, 0.006), C["black"])
+    p.box((0.16, 0.006, 0.035), (0, -0.212, 0.06), C["red"], rnd=0.004)                   # brand plate
     return p.to_object("GasStove", mat, coll=coll)
 
 
@@ -442,6 +509,9 @@ def build_lpg_tank(mat, coll):
     p.cyl(0.15, 0.07, (0, 0, 0.515), C["lpg_orange"], seg=14, r_top=0.07)
     p.cyl(0.085, 0.08, (0, 0, 0.59), C["lpg_orange"], seg=10, caps=True)
     p.cyl(0.02, 0.05, (0, 0, 0.6), C["steel"], seg=6)
+    p.cyl(0.152, 0.07, (0, 0, 0.3), C["cream_white"], seg=14, caps=False)               # label band
+    p.cyl(0.1, 0.06, (0, 0, 0.66), C["steel_dark"], seg=12, caps=False)                  # carry collar
+    p.box((0.05, 0.03, 0.012), (0.02, 0, 0.64), C["red"])                                # valve lever
     return p.to_object("LPGTank", mat, coll=coll)
 
 
@@ -469,12 +539,24 @@ def build_display_counter(mat, coll):
     p.box((3.0, 0.6, 0.9), (0, 0, 0.45), C["wood"])
     p.box((3.1, 0.66, 0.04), (0, 0, 0.92), C["wood_dark"])
     p.box((3.0, 0.012, 0.12), (0, -0.305, 0.72), C["paint_green"])
-    p.box((2.95, 0.53, 0.03), (0, 0.02, 1.355), C["steel"])
+    for i in range(1, 6):                                                               # plank seams
+        p.box((0.012, 0.01, 0.56), (-1.5 + i * 0.5, -0.304, 0.36), C["wood_dark"], rnd=0)
+    p.box((3.02, 0.04, 0.08), (0, -0.29, 0.04), C["wood_dark"])                        # kick plate
+    for x in (-1.1, -0.37, 0.37, 1.1):                                                  # price tags
+        p.box((0.16, 0.012, 0.1), (x, -0.335, 0.86), C["white"], rot=(0.25, 0, 0))
+        p.box((0.16, 0.014, 0.025), (x, -0.336, 0.9), C["red"], rot=(0.25, 0, 0))
+    p.cyl(0.015, 2.9, (0, -0.36, 0.98), C["steel"], seg=10, rot=(0, math.pi / 2, 0))   # handrail
+    for x in (-1.3, 1.3):
+        p.box((0.025, 0.06, 0.025), (x, -0.335, 0.97), C["steel"])
+    # Tall open display section (0.72 m) so the food on the trays is fully visible under the roof.
+    p.box((2.95, 0.53, 0.03), (0, 0.02, 1.675), C["steel"])
+    p.box((3.0, 0.03, 0.09), (0, -0.25, 1.72), C["awning_red"])                         # roof trim
+    p.box((3.0, 0.032, 0.03), (0, -0.252, 1.755), C["cream_white"])
     for x in (-1.45, 1.45):
-        p.box((0.03, 0.5, 0.4), (x, 0.02, 1.14), C["steel"])
+        p.box((0.03, 0.5, 0.72), (x, 0.02, 1.30), C["steel"])
     ob = p.to_object("DisplayCounter", mat, coll=coll)
     glass = Part()
-    glass.box((2.88, 0.47, 0.38), (0, 0.02, 1.14), C["glass"])
+    glass.box((2.88, 0.47, 0.70), (0, 0.02, 1.30), C["glass"])
     g_ob = glass.to_object("Glass", GLASS_MAT, ob, coll)  # give this a transparent material in Unity
     return ob
 
@@ -498,6 +580,31 @@ def build_stall(mat, coll):
         p.box((8 / n, 0.22, 0.28), (x, -3.9, 2.88), col)                          # front beam
         for sx in (-1, 1):
             p.box((0.22, 8 / n, 0.32), (sx * 3.92, x, 2.84), col)                 # side walls
+    # Menu board on the back wall (chalkboard in a wooden frame) with "dish lines"
+    p.box((1.6, 0.05, 0.9), (-1.6, 3.83, 2.05), C["wood_dark"])
+    p.box((1.45, 0.04, 0.76), (-1.6, 3.8, 2.05), C["leaf_dark"])
+    for i in range(5):
+        p.box((0.8, 0.02, 0.035), (-1.82, 3.78, 2.3 - i * 0.12), C["cream_white"], rnd=0.008)
+        p.box((0.22, 0.02, 0.035), (-1.08, 3.78, 2.3 - i * 0.12), C["butter"], rnd=0.008)
+    # Wall clock
+    p.cyl(0.17, 0.05, (1.9, 3.83, 2.25), C["white"], seg=20, rot=(math.pi / 2, 0, 0))
+    p.cyl(0.18, 0.03, (1.9, 3.84, 2.25), C["red"], seg=20, rot=(math.pi / 2, 0, 0), caps=False)
+    p.box((0.015, 0.01, 0.1), (1.9, 3.8, 2.29), C["black"], rnd=0)
+    p.box((0.08, 0.01, 0.015), (1.93, 3.8, 2.25), C["black"], rnd=0)
+    # Shelf with jars on the left side wall, above the green wainscot
+    p.box((0.22, 1.6, 0.04), (-3.74, 1.0, 1.65), C["wood"])
+    for i, col in enumerate(("chili", "butter", "leaf_light", "soy", "peach", "cream_white", "chili")):
+        y = 0.35 + i * 0.22
+        p.cyl(0.055, 0.14, (-3.74, y, 1.74), C[col], seg=12)
+        p.cyl(0.058, 0.025, (-3.74, y, 1.82), C["steel_dark"], seg=12)                  # lids
+    # String lights along the front beam
+    for i in range(24):
+        x = -3.7 + i * (7.4 / 23)
+        sag = 0.1 * math.sin(math.pi * ((i % 6) / 5.0))
+        p.sphere(0.035, (x, -3.95, 2.66 - sag), (C["butter"], C["peach"], C["mint"], C["sky"])[i % 4], seg=10, rings=6)
+    # Trash bin by the left front post
+    p.cyl(0.17, 0.5, (-3.45, -3.35, 0.37), C["leaf_dark"], seg=16, r_top=0.19)
+    p.cyl(0.2, 0.04, (-3.45, -3.35, 0.64), C["leaf_dark"], seg=16)
     ob = p.to_object("CarinderiaStall", mat, coll=coll)
 
     roof = Part()
@@ -581,7 +688,8 @@ def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=F
             w = 0.15 if skirt is None else 0.11
             p.on("Thigh." + side).box((w, w + 0.01, 0.23), (sx * 0.09, 0, 0.375), leg)          # 0.26 - 0.49
             p.on("Shin." + side).box((w - 0.01, w, 0.21), (sx * 0.09, 0, 0.175), leg)           # 0.07 - 0.28
-            p.box((0.15, 0.23, 0.09), (sx * 0.09, -0.03, 0.045), C["shoe"])
+            p.box((0.15, 0.23, 0.09), (sx * 0.09, -0.03, 0.05), C["shoe"])
+            p.box((0.155, 0.235, 0.025), (sx * 0.09, -0.03, 0.0125), C["cream_white"])            # sole
         if skirt is not None:
             p.on("Hips").cyl(0.25, 0.30, (0, 0, 0.50), skirt, seg=14, r_top=0.20)
     else:
@@ -595,6 +703,11 @@ def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=F
 
     tz = TORSO_C - d
     p.on("Spine").cyl(0.21, TORSO_H, (0, 0, tz), shirt, seg=16, r_top=0.18)          # bean body
+    if skirt is None:
+        p.cyl(0.214, 0.04, (0, 0, tz - TORSO_H / 2 + 0.03), C["cocoa"], seg=16, caps=False)   # belt
+        p.box((0.05, 0.02, 0.035), (0, -0.212, tz - TORSO_H / 2 + 0.03), C["butter"], rnd=0.006)  # buckle
+    for i in range(2):                                                                     # shirt buttons
+        p.sphere(0.012, (0, -0.197 + i * 0.006, tz + 0.08 - i * 0.1), C["cream_white"], seg=6, rings=4)
     for sx, side in ((1, "L"), (-1, "R")):
         if not seated:
             p.on("Arm." + side).box((0.10, 0.11, 0.28), (sx * 0.245, 0, tz - 0.02), shirt, rot=(0, sx * 0.18, 0))
@@ -611,6 +724,9 @@ def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=F
         p.sphere(0.014, (sx * 0.095 - 0.013, face - 0.018, hz + 0.018), C["white"], seg=6, rings=4)   # eye shine
         p.sphere(0.046, (sx * 0.165, -HEAD_R * 0.84, hz - 0.08), C["blush"], scale=(1.0, 0.35, 0.65), seg=8, rings=5)
     p.box((0.055, 0.02, 0.018), (0, -HEAD_R * 0.96, hz - 0.085), C["cocoa"])                      # smile
+    for sx in (-1, 1):
+        p.box((0.06, 0.02, 0.016), (sx * 0.095, -HEAD_R * 0.9, hz + 0.065), hair, rot=(0, sx * -0.15, 0))  # eyebrows
+        p.sphere(0.045, (sx * HEAD_R * 1.02, 0.01, hz - 0.02), skin, scale=(0.5, 0.8, 1.0), seg=10, rings=6)  # ears
     if hair_style in ("short", "bun", "long"):
         p.sphere(HEAD_R * 1.06, (0, 0.015, hz + 0.02), hair, scale=(1.04, 1.04, 0.92), seg=16, rings=8, half=True)
         p.box((0.40, 0.12, 0.24), (0, 0.17, hz - 0.03), hair)                                     # back of the head

@@ -13,6 +13,10 @@ namespace Carinderia
         // Layout values the customer spawner reads (set by whichever build runs).
         public bool UsingModels { get; private set; }
         public float CustomerSlotZ { get; private set; } = -4.2f;
+        /// <summary>X of the first serving spot. 0 = centred on the counter; the model stall uses a cashier
+        /// spot beside the display case so the counter view sees customers' faces with nothing in between.</summary>
+        public float CustomerSlotX { get; private set; } = 0f;
+        public Vector3 CashierSpot { get; private set; }
 
         // Camera close-ups (used by CameraRig). Edge Z values decide which half of the stall a tap zooms.
         public Vector3 KitchenFocus { get; private set; }
@@ -102,7 +106,7 @@ namespace Carinderia
                 SetupCamera(gm, 5.15f, new Vector3(0f, 10f, -11.78f));
                 BuildWithModels(gm);
                 KitchenFocus = new Vector3(0.4f, 1.3f, 2.2f); KitchenHalfWidth = 3.6f; KitchenEdgeZ = 1.2f;
-                CounterFocus = new Vector3(0f, 1.25f, -3.3f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;
+                CounterFocus = new Vector3(1.3f, 1.2f, -3.6f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;   // focus between trays and cashier
                 DiningFocus = new Vector3(0f, 0.6f, -0.35f);  DiningHalfWidth = 3.1f;
                 BuildStorageRoom(-6.6f, -4.0f, -1.4f, 2.6f, floorY);
             }
@@ -164,9 +168,13 @@ namespace Carinderia
             const float trayK = 2.2f;
             Vector3 kScale = Vector3.one * K;
 
-            CustomerSlotZ = -3.9f;
+            // Cashier spot: right of the display case (inside the front-right corner). Customers line up in front
+            // of it, so in the counter view there is no glass case between the camera and their faces.
+            CustomerSlotX = 3.3f;
+            CustomerSlotZ = -4.4f;
+            CashierSpot = new Vector3(CustomerSlotX, floor, -3.35f);
             StreetZ = -6f;
-            SlotSpacing = 2.0f;
+            SlotSpacing = 1.1f;      // 2nd serving spot (upgrade) right beside the cashier
             CustomerY = 0f;
             traySpacing = 1.15f;
 
@@ -183,6 +191,7 @@ namespace Carinderia
 
             // Counter + ulam trays
             ModelLibrary.Spawn("DisplayCounter", root, new Vector3(0f, floor, -2.6f), 180f, new Vector3(1.75f, 1f, 1.6f));
+            BuildCashier(CashierSpot);
             int n = GameDatabase.Recipes.Count;
             for (int i = 0; i < n; i++)
             {
@@ -458,7 +467,6 @@ namespace Carinderia
                 Box("Rice sack", new Vector3(minX + 0.45f + i * 0.5f, floor + 0.3f, maxZ - 0.35f), new Vector3(0.42f, 0.6f, 0.32f), new Color(0.95f, 0.93f, 0.85f));
                 Box("Bottles", new Vector3(minX + 0.5f + i * 0.7f, 1.06f, maxZ - 0.3f), new Vector3(0.3f, 0.28f, 0.12f), new Color(0.2f, 0.12f, 0.06f));
             }
-            AddSign("BODEGA", new Vector3(cx, 1.35f, minZ - 0.08f));
 
             // Drop spots for delivery boxes (3 x 3), leaving the doorway clear.
             for (int row = 0; row < 3; row++)
@@ -618,7 +626,8 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (gm == null) return;
             foreach (var b in DeliveryBoxes)
-                gm.WorldLabel(b.transform.position + Vector3.up * 0.9f, Lang.T("Delivery\n(tap)", "Delivery\n(tap)"), 90f, true);
+                if (gm.CompactLabels) gm.WorldChip(b.transform.position + Vector3.up * 0.9f, "box", null, UiKit.Purple, true);
+                else gm.WorldLabel(b.transform.position + Vector3.up * 0.9f, Lang.T("Delivery\n(tap)", "Delivery\n(tap)"), 90f, true);
         }
 
         public void ResetSeats()
@@ -644,12 +653,19 @@ namespace Carinderia
             {
                 int plates = t.DirtyPlates;
                 string text = null;
+                if (gm.CompactLabels)
+                {
+                    if (plates > 0) gm.WorldChip(t.center + Vector3.up * 1.0f, "table", plates.ToString(), UiKit.Teal);
+                    else if (t.stained) gm.WorldChip(t.center + Vector3.up * 1.0f, "broom", null, UiKit.Teal);
+                    continue;
+                }
                 if (plates > 0) text = Lang.T("Ligpitin ang pinggan", "Clear plates") + (plates > 1 ? " x" + plates : "") + "\n(tap)";
                 else if (t.stained) text = Lang.T("Punasan ang mesa", "Wipe table") + "\n(tap)";
                 if (text != null) gm.WorldLabel(t.center + Vector3.up * 1.3f, text, 130f, true);
             }
             foreach (var l in LitterItems)
-                gm.WorldLabel(l.transform.position + Vector3.up * 0.55f, Lang.T("Walisin", "Sweep"), 80f, true);
+                if (gm.CompactLabels) gm.WorldChip(l.transform.position + Vector3.up * 0.4f, "broom", null, UiKit.Orange);
+                else gm.WorldLabel(l.transform.position + Vector3.up * 0.55f, Lang.T("Walisin", "Sweep"), 80f, true);
         }
 
         Burner MakeModelBurner(string name, Vector3 pos, float labelHeight)
@@ -849,6 +865,17 @@ namespace Carinderia
             var burner = go.AddComponent<Burner>();
             burner.Init(contents.GetComponent<Renderer>());
             return burner;
+        }
+
+        /// <summary>Small wooden cashier table with a till, where customers order and pay.</summary>
+        void BuildCashier(Vector3 p)
+        {
+            var desk = Box("Cashier table", p + new Vector3(0f, 0.42f, 0f), new Vector3(0.9f, 0.84f, 0.55f), Wood);
+            Destroy(desk.GetComponent<Collider>());
+            var till = Box("Cash register", p + new Vector3(0f, 0.95f, 0.08f), new Vector3(0.38f, 0.22f, 0.3f), new Color(0.36f, 0.38f, 0.44f));
+            Destroy(till.GetComponent<Collider>());
+            var screen = Box("Register screen", p + new Vector3(0f, 1.12f, 0.16f), new Vector3(0.26f, 0.14f, 0.03f), new Color(0.45f, 0.8f, 0.6f));
+            Destroy(screen.GetComponent<Collider>());
         }
 
         GameObject Box(string name, Vector3 pos, Vector3 scale, Color c, Transform parent = null)

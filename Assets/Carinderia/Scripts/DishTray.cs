@@ -79,6 +79,13 @@ namespace Carinderia
             // Counter close-up (vendor's view): labels go on the counter front, under the food,
             // so they never cover the customers' faces.
             var rig = GameManager.Instance.Rig;
+            if (GameManager.Instance.CompactLabels)
+            {
+                // Just the servings left; red when the tray is empty.
+                GameManager.Instance.WorldChip(transform.position + Vector3.up * 0.35f, null, Servings.ToString(),
+                    Servings > 0 ? (selected ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
+                return;
+            }
             Vector3 anchor = rig != null && rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
                                                                 : transform.position + Vector3.up * labelHeight;
             GameManager.Instance.WorldLabel(anchor,

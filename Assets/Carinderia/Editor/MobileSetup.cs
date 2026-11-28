@@ -68,9 +68,14 @@ namespace Carinderia.EditorTools
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
                 // Empty scene is enough: GameManager.AutoStart builds the camera, light and stall at runtime.
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                // Unity refuses an additive new scene while an untitled scene is open, so in that case
+                // replace the untitled scene (nothing to lose) and keep Main open.
+                var active = EditorSceneManager.GetActiveScene();
+                bool untitled = string.IsNullOrEmpty(active.path);
+                if (untitled && active.isDirty) return;   // don't throw away unsaved work; try again next load
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, untitled ? NewSceneMode.Single : NewSceneMode.Additive);
                 EditorSceneManager.SaveScene(scene, ScenePath);
-                EditorSceneManager.CloseScene(scene, true);
+                if (!untitled) EditorSceneManager.CloseScene(scene, true);
                 AssetDatabase.Refresh();
             }
 

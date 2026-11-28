@@ -534,13 +534,15 @@ namespace Carinderia.Tests
             gm.Rig.SetView(CameraView.Kitchen);
             yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom into the kitchen");
             Assert.Less(gm.Cam.orthographicSize, overview * 0.7f, "kitchen close-up is zoomed in");
-            Assert.Greater(gm.Cam.transform.position.z, -11f, "camera moved toward the kitchen");
+            Vector3 aim = gm.Cam.transform.position + gm.Cam.transform.forward * 20f;   // rig sits 20 m back along its view
+            Assert.Less(Vector3.Distance(aim, gm.Builder.KitchenFocus), 0.5f, "camera is aimed at the kitchen");
 
             gm.Rig.SetView(CameraView.Counter);
             yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom to the counter");
             Assert.Less(gm.Cam.orthographicSize, overview * 0.7f);
 
             // Middle of the stall (between kitchen and counter) is the dining area.
+            gm.Rig.SetView(CameraView.Overview);            // Zoom out button
             gm.Rig.ZoomToward(new Vector3(0f, 0f, -0.3f));   // from the whole-stall view
             Assert.AreEqual(CameraView.Dining, gm.Rig.View);
             yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom to the dining tables");
@@ -733,16 +735,19 @@ namespace Carinderia.Tests
 
             Time.timeScale = 5f;
             yield return WaitFor(() => first.State == CustomerState.Queued && second.State == CustomerState.Queued, 10f, "customers to reach the line");
-            Assert.Less(second.transform.position.z, first.transform.position.z, "second is behind the first");
-            Assert.Less(first.transform.position.z, gm.Builder.CustomerSlotZ - 0.5f, "line is behind the counter spots");
+            // "Further down the line" = further from the serving spot (works for the sideways cashier line too).
+            var spot = new Vector3(gm.Builder.CustomerSlotX, 0f, gm.Builder.CustomerSlotZ);
+            float Dist(Customer c) { var p = c.transform.position; p.y = 0f; return Vector3.Distance(p, spot); }
+            Assert.Greater(Dist(second), Dist(first), "second is further down the line than the first");
+            Assert.Less(first.transform.position.z, gm.Builder.CustomerSlotZ - 0.3f, "line is behind the counter spots");
 
             // A counter customer leaves: the front of the line steps up, the next moves forward.
-            float secondZ = second.transform.position.z;
+            float secondDist = Dist(second);
             atCounter[0].Leave(true);
             yield return WaitFor(() => first.State == CustomerState.Waiting, 10f, "front of the line to reach the counter");
             Assert.IsFalse(first.InQueue);
             Assert.AreEqual(1, gm.Spawner.QueueCount);
-            yield return WaitFor(() => second.State == CustomerState.Queued && second.transform.position.z > secondZ + 0.5f, 10f, "line to move up");
+            yield return WaitFor(() => second.State == CustomerState.Queued && Dist(second) < secondDist - 0.5f, 10f, "line to move up");
             Time.timeScale = 1f;
 
             // Line has a limit; past it, people just walk by.
@@ -782,7 +787,8 @@ namespace Carinderia.Tests
             // Cleaner: plate -> wipe -> spill, all without the player.
             gm.Builder.LitterChance = 1f;
             var seat = gm.Builder.Seats[0];
-            gm.Builder.MarkDirty(seat);
+            gm.Builder.ServePlate(seat);          // a customer ate here...
+            gm.Builder.MarkDirty(seat);           // ...and left: plate + crumbs + spill
             Assert.AreEqual(3, gm.Builder.DiningTasks);
             // Stocker: a box waiting in the bodega.
             int toyo = gm.GetPantry("toyo");
@@ -806,6 +812,48 @@ namespace Carinderia.Tests
         }
 
         // ---------------------------------------------------------------- 13. Full day (soak)
+        [UnityTest]
+        public IEnumerator T34_Cashier_LineFormsBesideTheDisplayCase()
+        {
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            var first = gm.Spawner.Test_Spawn(Order(("adobo", 1)));
+            var second = gm.Spawner.Test_Spawn(Order(("adobo", 1)));
+            Time.timeScale = 5f;
+            yield return WaitFor(() => first.State == CustomerState.Waiting, 10f, "first customer to reach the cashier");
+            yield return new WaitForSeconds(3f);     // second one settles into the line
+            Time.timeScale = 1f;
+            Assert.Greater(first.transform.position.x, 2.8f, "serving spot is beside the display case, not behind it");
+            Assert.Less(second.transform.position.x, first.transform.position.x - 0.5f, "the line runs sideways along the display case");
+            Assert.Greater(Vector3.Dot(second.transform.forward, Vector3.forward), 0.9f, "people in line face the food");
+            Assert.Less(second.transform.position.z, first.transform.position.z, "second customer waits behind the first");
+            Assert.AreEqual(CameraView.Counter, gm.Rig.AreaOf(gm.Builder.CashierSpot), "cashier is part of the counter area");
+        }
+
+        /// <summary>Not part of the normal run: select it in the Test Runner to look at the day summary
+        /// screen for 20 s (uses the test save, so your real game is untouched).</summary>
+        [UnityTest, Explicit]
+        public IEnumerator Z_Preview_DaySummary()
+        {
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Trays["adobo"].Add(3, 2);          // some leftovers so the sell / give away row shows
+            gm.Test_CloseDay();
+            yield return new WaitForSecondsRealtime(20f);
+        }
+
+        [UnityTest]
+        public IEnumerator T33_UI_IconsAndFontsLoad()
+        {
+            foreach (var n in new[] { "back", "basket", "box", "broom", "check", "clock", "close", "coin", "minus", "mute",
+                                      "pause", "plus", "pot", "sound", "staff", "star", "store", "table", "truck", "upgrade" })
+                Assert.IsNotNull(UiKit.Icon(n), "icon " + n + " loads as a 2D texture");
+            Assert.IsNotNull(UiKit.Bold, "Fredoka Bold font loads");
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator T32_Characters_PlayRealAnimations()
         {

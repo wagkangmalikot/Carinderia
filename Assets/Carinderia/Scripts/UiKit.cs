@@ -289,6 +289,32 @@ namespace Carinderia
             GUI.Box(new Rect(btn.xMax - w + 12f, btn.y - 14f, w, 40f), text, st);
         }
 
+        /// <summary>
+        /// Small status chip for the zoomed-out stall view: an icon and/or a short number in a coloured pill,
+        /// sitting with its bottom centre on <paramref name="anchor"/>. Replaces the big text bubbles there.
+        /// </summary>
+        public static void Chip(Vector2 anchor, string icon, string text, Color fill, bool pulse = false)
+        {
+            Color fg = Luma(fill) > 0.72f ? YellowText : White;
+            var st = Cached("chip" + ColorUtility.ToHtmlStringRGB(fill), () =>
+                Box(fill, White, 19f, 3f, 0f, new RectOffset(19, 19, 19, 19), 18, TextAnchor.MiddleCenter, fg, new RectOffset(0, 0, 0, 0)));
+            var lab = Label(19, fg, TextAnchor.MiddleLeft, true);
+            const float h = 38f, iconS = 22f;
+            bool hasIcon = !string.IsNullOrEmpty(icon) && Icon(icon) != null;
+            bool hasText = !string.IsNullOrEmpty(text);
+            float tw = hasText ? lab.CalcSize(new GUIContent(text)).x : 0f;
+            float w = Mathf.Max(h, 11f + (hasIcon ? iconS : 0f) + (hasIcon && hasText ? 4f : 0f) + tw + 11f);
+            var r = new Rect(anchor.x - w / 2f, anchor.y - h, w, h);
+
+            var old = GUI.color;
+            if (pulse) GUI.color = new Color(old.r, old.g, old.b, old.a * (0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 8f)));
+            GUI.Box(r, GUIContent.none, st);
+            float x = r.x + (w - ((hasIcon ? iconS : 0f) + (hasIcon && hasText ? 4f : 0f) + tw)) / 2f;
+            if (hasIcon) { DrawIcon(new Rect(x, r.y + (h - iconS) / 2f - 1f, iconS, iconS), icon, fg); x += iconS + 4f; }
+            if (hasText) GUI.Label(new Rect(x, r.y, tw + 2f, h - 3f), text, lab);
+            GUI.color = old;
+        }
+
         /// <summary>Cream pill with an optional icon on the left and one or two lines of text.</summary>
         public static void PillBox(Rect r, string icon, string text, string small = null, Color? textColor = null)
         {

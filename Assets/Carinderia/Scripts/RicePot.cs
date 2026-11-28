@@ -110,6 +110,13 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
+            if (gm.CompactLabels)
+            {
+                Vector3 at = transform.position + Vector3.up * labelHeight;
+                if (cooking) gm.WorldChip(at, "clock", Mathf.CeilToInt(timer) + "s", UiKit.Orange);
+                else gm.WorldChip(at, "pot", Cups > 0 ? Cups.ToString() : null, Cups > 0 ? UiKit.Card : UiKit.Gray);
+                return;
+            }
             string text = cooking ? Lang.T("Nagsasaing\n", "Cooking rice\n") + Mathf.CeilToInt(timer) + "s"
                         : Cups > 0 ? Lang.T("Kanin\n" + Cups + " tasa", "Rice\n" + Cups + " cups")
                         : Lang.T("Kaldero ng kanin\n(tap: magsaing)", "Rice pot\n(tap to cook rice)");

@@ -57,3 +57,4 @@ Thumbs.db
 *.mobileprovision
 *.keystore
 *.jks
+TestResults/

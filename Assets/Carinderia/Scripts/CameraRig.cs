@@ -48,7 +48,8 @@ namespace Carinderia
             // Counter: the vendor's view. Camera behind the counter looking out to the street, so you see
             // the food trays up close and the customers' faces. The near plane starts just behind the
             // counter so the kitchen, dining tables and back wall don't block the shot.
-            counter = Aim(counterFocus, 18f, counterSize, 180f, Distance - 1.7f);
+            // Customers order at the cashier beside the display case, so a low angle sees their faces head-on.
+            counter = Aim(counterFocus, 22f, counterSize, 180f, Distance - 1.7f);
             storage = Aim(storageFocus, 58f, storageSize);   // look down into the bodega over its low front wall
             View = CameraView.Overview;
             target = overview;

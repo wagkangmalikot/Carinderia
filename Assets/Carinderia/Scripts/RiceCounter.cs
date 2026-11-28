@@ -43,6 +43,12 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (gm == null || gm.RicePot == null) return;
             int cups = gm.RicePot.Cups;
+            if (gm.CompactLabels)
+            {
+                gm.WorldChip(transform.position + Vector3.up * 0.35f, null, cups.ToString(),
+                    cups > 0 ? (gm.SelectedItem == GameDatabase.RiceId ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
+                return;
+            }
             string text = cups > 0 ? Lang.T("Kanin\n" + cups + " tasa", "Rice\n" + cups + (cups == 1 ? " cup" : " cups"))
                                    : Lang.T("Kanin\nubos", "Rice\nempty");
             Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? transform.position + Vector3.down * 0.45f

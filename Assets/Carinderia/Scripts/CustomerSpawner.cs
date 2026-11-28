@@ -144,13 +144,24 @@ namespace Carinderia
                 queue[i].MoveInQueue(QueuePosition(i, GameManager.Instance.Builder));
         }
 
-        /// <summary>Single file from just behind the middle of the counter out toward the street.</summary>
-        static Vector3 QueuePosition(int i, StallBuilder layout) =>
-            new Vector3(0f, layout.CustomerY, layout.CustomerSlotZ - 1.1f - i * QueueGap);
+        /// <summary>
+        /// With the side cashier, the line runs sideways along the front of the display case: everyone faces the
+        /// food (and the vendor), and in the counter view no head hides another. It sits 0.4 m further back than
+        /// the cashier spot so their faces clear the display case's roof. Centred layout: single file to the street.
+        /// </summary>
+        static Vector3 QueuePosition(int i, StallBuilder layout)
+        {
+            if (layout.CustomerSlotX == 0f)
+                return new Vector3(0f, layout.CustomerY, layout.CustomerSlotZ - 1.1f - i * QueueGap);
+            const float step = 0.85f;
+            return new Vector3(layout.CustomerSlotX - step * (i + 1), layout.CustomerY, layout.CustomerSlotZ - 0.4f);
+        }
 
         static Vector3 SlotPosition(int i, int count, StallBuilder layout)
         {
-            float x = (i - (count - 1) / 2f) * layout.SlotSpacing;
+            // Cashier layout: spots side by side going outward from the cashier. Centred layout: spread on the counter.
+            float x = layout.CustomerSlotX != 0f ? layout.CustomerSlotX + i * layout.SlotSpacing
+                                                 : (i - (count - 1) / 2f) * layout.SlotSpacing;
             return new Vector3(x, layout.CustomerY, layout.CustomerSlotZ);
         }
 

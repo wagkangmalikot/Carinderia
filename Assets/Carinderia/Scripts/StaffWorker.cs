@@ -99,12 +99,13 @@ namespace Carinderia
 
             foreach (var seat in gm.Builder.Seats)
             {
-                if (!seat.dirty || seat.plate == null) continue;
-                float d = (seat.plate.transform.position - here).sqrMagnitude;
+                if (!seat.dirty) continue;
+                Vector3 spot = seat.plate != null ? seat.plate.transform.position : Vector3.Lerp(seat.position, seat.tableCenter, 0.5f);
+                float d = (spot - here).sqrMagnitude;
                 if (d >= best) continue;
                 best = d; found = true;
                 var s = seat;
-                Set(StandNear(s.plate.transform.position, 0.6f), () => gm.CleanSeat(s), () => s.dirty);
+                Set(StandNear(spot, 0.6f), () => gm.CleanSeat(s), () => s.dirty);
             }
             foreach (var table in gm.Builder.Tables)
             {
@@ -189,6 +190,7 @@ namespace Carinderia
         {
             if (state != State.Working) return;
             var gm = GameManager.Instance;
+            if (gm.CompactLabels) return;   // zoomed out: you can see them working
             string text = Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
                         : Role == StaffRole.Stocker ? Lang.T("Nagtatabi...", "Unpacking...")
                         : Lang.T("Nagsasaing...", "Cooking rice...");

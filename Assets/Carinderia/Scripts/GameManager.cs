@@ -681,7 +681,17 @@ namespace Carinderia
         {
             Vector3 sp = Cam.WorldToScreenPoint(world);
             gui = ScreenToGui(sp);
-            return sp.z > 0f;
+            // Behind the near plane = clipped out of the shot (e.g. the kitchen in the counter view): no label.
+            return sp.z > Cam.nearClipPlane;
+        }
+
+        /// <summary>Zoomed out, world labels become small icon chips so they don't cover the stall.</summary>
+        public bool CompactLabels => Rig != null && Rig.View == CameraView.Overview;
+
+        public void WorldChip(Vector3 world, string icon, string text, Color fill, bool pulse = false)
+        {
+            if (!WorldToGui(world, out Vector2 p)) return;
+            UiKit.Chip(p, icon, text, fill, pulse);
         }
 
         public void WorldLabel(Vector3 world, string text, float width = 150f, bool highlight = false)
@@ -745,7 +755,7 @@ namespace Carinderia
 
             bool hudOn = ActiveModal == Modal.None && !quitPrompt;
             GUI.enabled = hudOn;
-            DrawTopBar(w);
+            if (CurrentPhase != Phase.Closing) DrawTopBar(w);   // the day summary uses the whole screen
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None)
                 DrawViewButtons(w);
 
@@ -948,34 +958,67 @@ namespace Carinderia
 
         void DrawClosing(float w)
         {
-            float pw = Mathf.Min(920f, w - 40f);
-            Rect r = new Rect(w / 2f - pw / 2f, M + TopH + 10f, pw, VirtualHeight - (M + TopH + 10f) - 14f);
+            // Uses (almost) the whole screen: header, a grid of big stat cards, notes, then leftovers + Continue.
+            Rect r = new Rect(M, M, w - 2f * M, VirtualHeight - 2f * M);
             UiKit.PanelWithHeader(r, Lang.T("Sarado na! Araw ", "Closed! Day ") + Data.day, null, UiKit.Red, "store", false);
-            float x = r.x + 28, y = r.y + 108, lw = pw - 56;
-            string stats =
-                Lang.T("Kita: ", "Earnings: ") + GameDatabase.Peso(dayEarnings) + "    Tips: " + GameDatabase.Peso(dayTips) + "\n" +
-                Lang.T("Napagsilbihan: ", "Customers served: ") + served + Lang.T("    Umalis: ", "    Left: ") + lost + "\n" +
-                Lang.T("Tamang sukli (unang subok): ", "Correct change (first try): ") + paymentsCorrect + "/" + paymentsTotal + "\n" +
-                "Reputation: " + Data.reputation.ToString("0.0") + "/5";
-            if (dayTips == 0 && served > 0)
-                stats += Lang.T("\n(Tip: ang 2-3 star na ulam ay may tip)", "\n(Hint: 2-3 star dishes earn tips)");
-            if (loanPaidToday > 0 || Data.loan > 0)
-                stats += Lang.T("\nBayad sa suki: ", "\nSuki loan paid: ") + GameDatabase.Peso(loanPaidToday) +
-                         Lang.T("  (natitira: ", "  (left: ") + GameDatabase.Peso(Data.loan) + ")";
-            if (wagesPaidToday > 0)
-                stats += Lang.T("\nSahod ng staff: -", "\nStaff wages: -") + GameDatabase.Peso(wagesPaidToday);
-            if (messLeftToday > 0)
-                stats += Lang.T("\nKalat sa sahig na hindi nawalis: ", "\nSpills left on the floor: ") + messLeftToday + "  (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)";
-            GUI.Label(new Rect(x, y, lw, 214), stats, UiKit.Label(21, UiKit.Brown)); y += 214;
+            float pad = 26f, x = r.x + pad, lw = r.width - 2f * pad, y = r.y + 104f;
 
+            // ---- Stat cards (3 x 2)
+            var stats = new (string icon, string label, string value, Color tint)[]
+            {
+                ("coin",  Lang.T("Kita", "Earnings"),        GameDatabase.Peso(dayEarnings), UiKit.DarkGreen),
+                ("star",  "Tips",                            GameDatabase.Peso(dayTips),     UiKit.Gold),
+                ("check", Lang.T("Napagsilbihan", "Served"), served.ToString(),              UiKit.Blue),
+                ("close", Lang.T("Umalis", "Left"),          lost.ToString(),                lost > 0 ? UiKit.Red : UiKit.Muted),
+                ("coin",  Lang.T("Tamang sukli", "Correct change"), paymentsCorrect + "/" + paymentsTotal, UiKit.Teal),
+                ("star",  "Reputation",                      Data.reputation.ToString("0.0") + " / 5", UiKit.Orange),
+            };
+            const int cols = 3;
+            float gap = 14f, cw = (lw - gap * (cols - 1)) / cols, ch = 96f;
+            for (int i = 0; i < stats.Length; i++)
+            {
+                var c = new Rect(x + (i % cols) * (cw + gap), y + (i / cols) * (ch + gap), cw, ch);
+                GUI.Box(c, GUIContent.none, UiKit.CardBox);
+                float ic = 52f;
+                var bubble = new Rect(c.x + 16f, c.y + (ch - ic) / 2f - 2f, ic, ic);
+                GUI.Box(bubble, GUIContent.none, UiKit.Slice(stats[i].tint, 26f, 26));
+                UiKit.DrawIcon(new Rect(bubble.x + 11f, bubble.y + 10f, ic - 22f, ic - 22f), stats[i].icon, Color.white);
+                float tx = bubble.xMax + 14f;
+                GUI.Label(new Rect(tx, c.y + 12f, c.xMax - tx - 10f, 28f), stats[i].label, UiKit.Label(19, UiKit.Muted, TextAnchor.MiddleLeft));
+                GUI.Label(new Rect(tx, c.y + 38f, c.xMax - tx - 10f, 44f), stats[i].value, UiKit.Label(32, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            }
+            y += 2f * ch + gap + 16f;
+
+            // ---- Notes (only the ones that apply)
+            var notes = new System.Collections.Generic.List<string>();
+            if (dayTips == 0 && served > 0) notes.Add(Lang.T("Tip: ang 2-3 star na ulam ay may tip", "Hint: 2-3 star dishes earn tips"));
+            if (loanPaidToday > 0 || Data.loan > 0)
+                notes.Add(Lang.T("Bayad sa suki: ", "Suki loan paid: ") + GameDatabase.Peso(loanPaidToday) + Lang.T(" (natitira ", " (left ") + GameDatabase.Peso(Data.loan) + ")");
+            if (wagesPaidToday > 0) notes.Add(Lang.T("Sahod ng staff: -", "Staff wages: -") + GameDatabase.Peso(wagesPaidToday));
+            if (messLeftToday > 0)
+                notes.Add(Lang.T("Kalat na hindi nawalis: ", "Spills left: ") + messLeftToday + " (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)");
+            var spoiling = GameDatabase.Ingredients.Where(i => i.perishable && GetPantry(i.id) > 0)
+                                                    .Select(i => i.Name + " x" + GetPantry(i.id)).ToList();
+            if (spoiling.Count > 0)
+                notes.Add(Lang.T("Masisira bukas: ", "Spoils overnight: ") + string.Join(", ", spoiling));
+            if (notes.Count > 0)
+            {
+                GUI.Label(new Rect(x + 4f, y, lw - 8f, 60f), string.Join("   •   ", notes), UiKit.Label(19, UiKit.Brown));
+                y += 60f;
+            }
+
+            // ---- Bottom row: leftovers on the left, Continue on the right
+            float by = r.yMax - 84f;
+            float contW = 280f;
             int leftovers = Trays.Values.Sum(t => t.Servings);
             if (leftovers > 0 && !leftoversHandled)
             {
                 string list = string.Join(", ", Trays.Values.Where(t => t.Servings > 0).Select(t => t.Recipe.name + " x" + t.Servings));
-                GUI.Label(new Rect(x, y, lw, 60), Lang.T("Tira: ", "Leftovers: ") + list, sLabel); y += 64;
-                if (GUI.Button(new Rect(x, y, lw / 2f - 8, 60), Lang.T("Ibenta nang mura (", "Sell cheap (") + GameDatabase.Peso(GameDatabase.LeftoverSalePrice) + Lang.T(" bawat isa)", " each)"), sButton))
+                GUI.Label(new Rect(x + 4f, by - 40f, lw - contW - 20f, 34f), Lang.T("Tira: ", "Leftovers: ") + list, UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
+                float bw = (lw - contW - 20f - 12f) / 2f;
+                if (GUI.Button(new Rect(x, by, bw, 64f), Lang.T("Ibenta (", "Sell cheap (") + GameDatabase.Peso(GameDatabase.LeftoverSalePrice) + Lang.T(" bawat isa)", " each)"), UiKit.Button(UiKit.Orange, 22)))
                     SellLeftovers();
-                if (GUI.Button(new Rect(x + lw / 2f + 8, y, lw / 2f - 8, 60), Lang.T("Ipamigay (+reputation)", "Give away (+reputation)"), sButton))
+                if (GUI.Button(new Rect(x + bw + 12f, by, bw, 64f), Lang.T("Ipamigay (+rep)", "Give away (+rep)"), UiKit.Button(UiKit.Teal, 22)))
                 {
                     float rep = Mathf.Min(0.5f, leftovers * 0.05f);
                     ChangeReputation(rep);
@@ -983,19 +1026,11 @@ namespace Carinderia
                     leftoverMessage = Lang.T("Ipinamigay ang tira: +", "Gave away leftovers: +") + rep.ToString("0.00") + " rep";
                     foreach (var t in Trays.Values) t.Clear();
                 }
-                y += 72;
             }
             else if (!string.IsNullOrEmpty(leftoverMessage))
-            {
-                GUI.Label(new Rect(x, y, lw, 40), leftoverMessage, sLabel); y += 48;
-            }
+                GUI.Label(new Rect(x + 4f, by, lw - contW - 20f, 64f), leftoverMessage, UiKit.Label(21, UiKit.DarkGreen, TextAnchor.MiddleLeft, true));
 
-            var spoiling = GameDatabase.Ingredients.Where(i => i.perishable && GetPantry(i.id) > 0)
-                                                    .Select(i => i.Name + " x" + GetPantry(i.id)).ToList();
-            if (spoiling.Count > 0)
-                GUI.Label(new Rect(x, y, lw, 60), Lang.T("Masisira bukas (walang ref): ", "Will spoil overnight (no fridge): ") + string.Join(", ", spoiling), sLabelSmall);
-
-            if (GUI.Button(new Rect(r.xMax - 340, r.yMax - 80, 312, 60), Lang.T("Tuloy >", "Continue >"), sBigButton))
+            if (GUI.Button(new Rect(r.xMax - pad - contW, by, contW, 64f), Lang.T("Tuloy >", "Continue >"), sBigButton))
                 FinishClosing();
         }
 

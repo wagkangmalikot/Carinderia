@@ -125,6 +125,18 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null || (State != BurnerState.Empty && Recipe == null)) return;
+            if (gm.CompactLabels)
+            {
+                Vector3 at = transform.position + Vector3.up * labelHeight;
+                switch (State)
+                {
+                    case BurnerState.Empty:   gm.WorldChip(at, "pot", null, UiKit.Card); break;                     // free stove
+                    case BurnerState.Cooking: gm.WorldChip(at, "clock", Mathf.CeilToInt(timer) + "s", UiKit.Orange); break;
+                    case BurnerState.Done:    gm.WorldChip(at, "check", Mathf.CeilToInt(timer) + "s", UiKit.Green, true); break;
+                    default:                  gm.WorldChip(at, "close", null, UiKit.Red, true); break;               // burnt
+                }
+                return;
+            }
             string text = State switch
             {
                 BurnerState.Empty => Lang.T("Kalan\n(tap para magluto)", "Stove\n(tap to cook)"),
