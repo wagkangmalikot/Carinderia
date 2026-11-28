@@ -47,3 +47,13 @@ crashlytics-build.properties
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Signing keys and certificates - never commit
+*.p12
+*.key
+*.pem
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.keystore
+*.jks
