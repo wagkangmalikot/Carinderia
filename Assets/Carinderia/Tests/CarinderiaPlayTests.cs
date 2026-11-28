@@ -749,6 +749,24 @@ namespace Carinderia.Tests
             Assert.AreEqual(CustomerSpawner.MaxQueue, gm.Spawner.QueueCount);
         }
 
+        [UnityTest]
+        public IEnumerator T30_UpgradesButton_OnlyWhileClosed()
+        {
+            Assert.AreEqual(Phase.Prep, gm.CurrentPhase);
+            gm.OpenUpgradesScreen();
+            Assert.AreEqual(Modal.Upgrades, gm.ActiveModal, "upgrades open during prep (stall not open yet)");
+            gm.Data.money = 5000;
+            Assert.IsTrue(gm.Test_BuyThirdBurner());
+            Assert.IsTrue(gm.Burners[2].gameObject.activeInHierarchy, "3rd burner appears right away");
+            gm.ActiveModal = Modal.None;
+
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.OpenUpgradesScreen();
+            Assert.AreEqual(Modal.None, gm.ActiveModal, "no upgrades while the stall is open");
+            yield return null;
+        }
+
         // ---------------------------------------------------------------- 13. Full day (soak)
         [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()

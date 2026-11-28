@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -751,6 +751,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.MiniGame) MiniGame.DrawModal(w);
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
+            else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)
@@ -849,8 +850,10 @@ namespace Carinderia
 
         void DrawPrepBar(float w)
         {
-            DrawBottomBar(w, w - 640f, Lang.T("Paghahanda: magluto bago magbukas. Kanin: ", "Prep: cook before opening. Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups"));
+            DrawBottomBar(w, w - 860f, Lang.T("Paghahanda: magluto bago magbukas. Kanin: ", "Prep: cook before opening. Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups"));
             if (ActiveModal != Modal.None) return;
+            if (GUI.Button(new Rect(w - 816, VirtualHeight - 74, 200, 64), "Upgrades", sButton))
+                OpenUpgradesScreen();
             if (GUI.Button(new Rect(w - 604, VirtualHeight - 74, 252, 64), OrderButtonLabel(), sButton))
                 OpenOrderScreen();
             if (GUI.Button(new Rect(w - 340, VirtualHeight - 74, 324, 64), Lang.T("Buksan na!", "Open the stall!"), sBigButton))
@@ -990,7 +993,44 @@ namespace Carinderia
             float x = r.x + 28, y = r.y + 20, lw = pw - 56;
             GUI.enabled = ActiveModal == Modal.None;   // nothing under the order screen is clickable
             GUI.Label(new Rect(x, y, lw, 44), "Upgrades", sTitle); y += 60;
+            y = DrawUpgradeRows(x, y, lw);
 
+            if (GUI.Button(new Rect(x, r.yMax - 80, 200, 60), Lang.T("I-reset ang save", "Reset save"), sButton)) { GUI.enabled = true; ResetSave(); return; }
+            int tomorrow = Data.morningDelivery.Sum(e => e.value);
+            string orderLabel = Lang.T("Umorder para bukas", "Order for tomorrow") + (tomorrow > 0 ? " (" + tomorrow + ")" : "");
+            if (GUI.Button(new Rect(x + 212, r.yMax - 80, 250, 60), orderLabel, sButton)) OpenOrderScreen();
+            if (GUI.Button(new Rect(r.xMax - 400, r.yMax - 80, 372, 60), Lang.T("Susunod na araw (", "Next day (") + Data.day + ") >", sBigButton))
+                StartDay();
+            GUI.enabled = true;
+        }
+
+        /// <summary>Upgrades while the stall is closed during prep (before opening). Same list, plus a Close button.</summary>
+        public void OpenUpgradesScreen()
+        {
+            if (ActiveModal != Modal.None || CurrentPhase != Phase.Prep) return;
+            ActiveModal = Modal.Upgrades;
+            Sfx.Play("tap");
+        }
+
+        void DrawUpgradesModal(float w)
+        {
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none);   // swallow taps behind
+            float pw = Mathf.Min(900f, w - 40f);
+            Rect r = new Rect(w / 2f - pw / 2f, 76f, pw, VirtualHeight - 96f);
+            Panel(r);
+            GUI.Box(r, GUIContent.none, sBox);
+            float x = r.x + 28, y = r.y + 20, lw = pw - 56;
+            GUI.Label(new Rect(x, y, lw, 44), "Upgrades", sTitle);
+            GUI.Label(new Rect(x + 200, y + 10, lw - 200, 34), Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), sLabel);
+            y += 60;
+            DrawUpgradeRows(x, y, lw);
+            if (GUI.Button(new Rect(r.xMax - 300, r.yMax - 80, 272, 60), Lang.T("Isara", "Close"), sBigButton))
+                ActiveModal = Modal.None;
+        }
+
+        /// <summary>The list of things to buy (shared by the end-of-day screen and the prep Upgrades button).</summary>
+        float DrawUpgradeRows(float x, float y, float lw)
+        {
             y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
             y = UpgradeRow(x, y, lw, Lang.T("Dagdag na pwesto sa counter (+1 customer)", "Extra counter spot (+1 customer)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
@@ -1005,15 +1045,7 @@ namespace Carinderia
 
             bool hard = GUI.Toggle(new Rect(x, y + 8, lw, 40), Data.hideChange, Lang.T("  Hard mode: itago ang halaga ng sukli", "  Hard mode: hide the change amount"), sButton);
             if (hard != Data.hideChange) { Data.hideChange = hard; SaveGame(); }
-            y += 64;
-
-            if (GUI.Button(new Rect(x, r.yMax - 80, 200, 60), Lang.T("I-reset ang save", "Reset save"), sButton)) { GUI.enabled = true; ResetSave(); return; }
-            int tomorrow = Data.morningDelivery.Sum(e => e.value);
-            string orderLabel = Lang.T("Umorder para bukas", "Order for tomorrow") + (tomorrow > 0 ? " (" + tomorrow + ")" : "");
-            if (GUI.Button(new Rect(x + 212, r.yMax - 80, 250, 60), orderLabel, sButton)) OpenOrderScreen();
-            if (GUI.Button(new Rect(r.xMax - 400, r.yMax - 80, 372, 60), Lang.T("Susunod na araw (", "Next day (") + Data.day + ") >", sBigButton))
-                StartDay();
-            GUI.enabled = true;
+            return y + 64;
         }
 
         float UpgradeRow(float x, float y, float lw, string label, int cost, bool owned, System.Action apply)
@@ -1025,10 +1057,11 @@ namespace Carinderia
             }
             else
             {
-                GUI.enabled = Data.money >= cost;
+                bool prev = GUI.enabled;   // keep a parent "disabled" (e.g. under the order screen)
+                GUI.enabled = prev && Data.money >= cost;
                 if (GUI.Button(new Rect(x + lw - 240, y, 240, 54), Lang.T("Bili ", "Buy ") + GameDatabase.Peso(cost), sButton))
                     TryBuyUpgrade(cost, apply);
-                GUI.enabled = true;
+                GUI.enabled = prev;
             }
             return y + 60f;
         }
