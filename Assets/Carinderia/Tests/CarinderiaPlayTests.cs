@@ -452,6 +452,24 @@ namespace Carinderia.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator T19_BackButton_PausesGame_AndAppSwitchMidDayPauses()
+        {
+            gm.Test_SetQuitPrompt(true);
+            Assert.AreEqual(0f, Time.timeScale, "timers frozen while quit box is open");
+            gm.Test_SetQuitPrompt(false);
+            Assert.AreEqual(1f, Time.timeScale);
+
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Test_AppPause(true);
+            Assert.IsTrue(gm.Test_QuitPromptOpen, "switching apps mid-service opens the pause box");
+            Assert.AreEqual(0f, Time.timeScale);
+            gm.Test_SetQuitPrompt(false);
+            yield return null;
+        }
+
         // ---------------------------------------------------------------- 13. Full day (soak)
         [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()

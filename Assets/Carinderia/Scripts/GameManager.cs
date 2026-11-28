@@ -58,8 +58,18 @@ namespace Carinderia
 
         public static string SaveFileName = "carinderia_save.json"; // tests use a different file
         string SavePath => Path.Combine(Application.persistentDataPath, SaveFileName);
-        float S => Screen.height / VirtualHeight;
-        float VW => Screen.width / S;
+        // UI lives inside the phone's safe area (no notch / rounded corners / home bar).
+        static Rect SafeRect
+        {
+            get
+            {
+                Rect sa = Screen.safeArea;
+                return (sa.width < 1f || sa.height < 1f) ? new Rect(0, 0, Screen.width, Screen.height) : sa;
+            }
+        }
+        float S => SafeRect.height / VirtualHeight;
+        float VW => SafeRect.width / S;
+        bool quitPrompt;
 
         // Auto-start in any scene of this project when you press Play (nothing to set up).
         // To stop a scene from starting the game, add a GameObject named "NoCarinderia" to it.
@@ -81,7 +91,13 @@ namespace Carinderia
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
             Application.targetFrameRate = 60;
-            Screen.orientation = ScreenOrientation.LandscapeLeft;
+            // Landscape either way up; screen stays on while playing.
+            Screen.autorotateToLandscapeLeft = true;
+            Screen.autorotateToLandscapeRight = true;
+            Screen.autorotateToPortrait = false;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.orientation = ScreenOrientation.AutoRotation;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
             Spawner = gameObject.AddComponent<CustomerSpawner>();
             Payment = gameObject.AddComponent<PaymentController>();
@@ -99,6 +115,9 @@ namespace Carinderia
 
         void Update()
         {
+            if (TapInput.BackPressed()) SetQuitPrompt(!quitPrompt);
+            if (quitPrompt) return;
+
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
                 HandleWorldTap();
 
@@ -120,6 +139,9 @@ namespace Carinderia
             // Only save between days. Quitting mid-day restarts that day from the last save.
             if (paused && (CurrentPhase == Phase.Palengke || CurrentPhase == Phase.Upgrades))
                 SaveGame();
+            // Switching apps mid-day: come back to a paused game instead of angry customers.
+            if (paused && (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service))
+                SetQuitPrompt(true);
         }
 
         // =====================================================================
@@ -509,7 +531,11 @@ namespace Carinderia
             toastUntil = Time.time + 2.5f;
         }
 
-        public Vector2 ScreenToGui(Vector2 screen) => new Vector2(screen.x / S, (Screen.height - screen.y) / S);
+        public Vector2 ScreenToGui(Vector2 screen)
+        {
+            Rect sa = SafeRect;
+            return new Vector2((screen.x - sa.x) / S, (sa.yMax - screen.y) / S);
+        }
 
         public bool WorldToGui(Vector3 world, out Vector2 gui)
         {
@@ -576,7 +602,8 @@ namespace Carinderia
         {
             if (Data == null || Cam == null) return;
             EnsureStyles();
-            GUI.matrix = Matrix4x4.Scale(new Vector3(S, S, 1f));
+            Rect sa = SafeRect;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(sa.x, Screen.height - sa.yMax, 0f), Quaternion.identity, new Vector3(S, S, 1f));
             float w = VW;
 
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
@@ -610,6 +637,37 @@ namespace Carinderia
                 Panel(tr);
                 GUI.Box(tr, toast, sBox);
             }
+
+            if (quitPrompt) DrawQuitPrompt(w);
+        }
+
+        void DrawQuitPrompt(float w)
+        {
+            // Swallow taps behind the box.
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none);
+            Rect r = new Rect(w / 2f - 280f, VirtualHeight / 2f - 130f, 560f, 260f);
+            Panel(r);
+            GUI.Box(r, GUIContent.none, sBox);
+            bool midDay = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service || CurrentPhase == Phase.Closing;
+            GUI.Label(new Rect(r.x + 24, r.y + 20, r.width - 48, 44), Lang.T("Aalis na?", "Quit the game?"), sTitle);
+            GUI.Label(new Rect(r.x + 24, r.y + 70, r.width - 48, 70),
+                midDay ? Lang.T("Uulitin ang araw na ito sa susunod.", "This day will restart next time.")
+                       : Lang.T("Naka-save ang laro.", "Your game is saved."), sLabelSmall);
+            if (GUI.Button(new Rect(r.x + 24, r.yMax - 84, 240, 64), Lang.T("Hindi, laro pa", "No, keep playing"), sButton))
+                SetQuitPrompt(false);
+            if (GUI.Button(new Rect(r.xMax - 264, r.yMax - 84, 240, 64), Lang.T("Oo, umalis", "Yes, quit"), sBigButton))
+            {
+                if (!midDay) SaveGame();
+                Application.Quit();
+                SetQuitPrompt(false); // editor: Quit does nothing
+            }
+        }
+
+        // Freezes cooking timers, patience and the lunch clock while the quit box is open.
+        void SetQuitPrompt(bool open)
+        {
+            quitPrompt = open;
+            Time.timeScale = open ? 0f : 1f;
         }
 
         void DrawTopBar(float w)

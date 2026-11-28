@@ -24,5 +24,16 @@ namespace Carinderia
             screenPos = default;
             return false;
         }
+
+        /// <summary>Android back button / gesture (Escape key in the editor).</summary>
+        public static bool BackPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            return kb != null && kb.escapeKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.Escape);
+#endif
+        }
     }
 }
