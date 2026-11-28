@@ -246,6 +246,9 @@ namespace Carinderia
             if (!gm.WorldToGui(transform.position + Vector3.down * (feetOffset + 0.2f), out Vector2 p)) return;
             const float w = 125f;
             float h = gm.StyleLabelSmall.CalcHeight(new GUIContent(text), w - 12f) + 22f;
+            // Never let the bubble slide under the bottom bar: push it up over the customer's legs instead.
+            float maxY = GameManager.VirtualHeight - GameManager.BottomBarHeight - 6f - h;
+            if (p.y > maxY) p.y = maxY;
             GUI.Box(new Rect(p.x - w / 2f, p.y, w, h), GUIContent.none, gm.StyleBox);
             GUI.Label(new Rect(p.x - w / 2f + 6f, p.y + 2f, w - 12f, h - 16f), text, gm.StyleLabelSmall);
 

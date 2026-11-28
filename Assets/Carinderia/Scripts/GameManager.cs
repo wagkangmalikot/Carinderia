@@ -18,6 +18,7 @@ namespace Carinderia
         public static GameManager Instance { get; private set; }
 
         public const float VirtualHeight = 720f;
+        public const float BottomBarHeight = 84f;
         public const float ServiceSeconds = 150f; // 10:30 AM -> 2:00 PM
 
         // ---------- state ----------

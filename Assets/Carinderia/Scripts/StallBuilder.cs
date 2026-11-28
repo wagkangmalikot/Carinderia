@@ -89,7 +89,7 @@ namespace Carinderia
                 SetupCamera(gm, 5.15f, new Vector3(0f, 10f, -11.78f));
                 BuildWithModels(gm);
                 KitchenFocus = new Vector3(0.4f, 1.3f, 2.2f); KitchenHalfWidth = 3.6f; KitchenEdgeZ = 1.2f;
-                CounterFocus = new Vector3(0f, 1.1f, -3.3f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;
+                CounterFocus = new Vector3(0f, 0.75f, -3.75f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;
                 DiningFocus = new Vector3(0f, 0.6f, -0.35f);  DiningHalfWidth = 3.1f;
             }
             else
