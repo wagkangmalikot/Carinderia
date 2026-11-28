@@ -36,47 +36,88 @@ namespace Carinderia
 
         float Needle => Mathf.PingPong((Time.time - stepStart) * speed, 1f);
 
+        float resultTime = -10f;
+        bool lastHit;
+
         public void DrawModal(float w)
         {
             var gm = GameManager.Instance;
             if (recipe == null) { gm.ActiveModal = Modal.None; return; }
 
-            float pw = 900f, ph = 520f;
-            Rect r = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight / 2f - ph / 2f + 20f, pw, ph);
-            gm.Panel(r);
-            GUI.Box(r, GUIContent.none, gm.StyleBox);
-            float x = r.x + 28, y = r.y + 18, lw = pw - 56;
+            int steps = recipe.Steps.Length;
+            float pw = Mathf.Min(980f, w - 60f), ph = 600f;
+            Rect r = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight / 2f - ph / 2f + 24f, pw, ph);
+            UiKit.PanelWithHeader(r, Lang.T("Nagluluto: ", "Cooking: ") + recipe.name,
+                                  Lang.T("Hakbang ", "Step ") + Mathf.Min(step + 1, steps) + Lang.T(" ng ", " of ") + steps,
+                                  UiKit.Orange, "pot", false);
+            float pad = 32f, x = r.x + pad, lw = pw - 2f * pad, y = r.y + 112f;
 
-            GUI.Label(new Rect(x, y, lw, 44), Lang.T("Nagluluto: ", "Cooking: ") + recipe.name, gm.StyleTitle); y += 54;
-            GUI.Label(new Rect(x, y, lw, 36),
-                Lang.T("Hakbang ", "Step ") + (step + 1) + "/" + recipe.Steps.Length + ": " + recipe.Steps[step], gm.StyleLabel); y += 50;
+            // ---- Step chips: done (green check) / current (orange) / to do (grey)
+            float chipW = Mathf.Min(220f, (lw - (steps - 1) * 12f) / steps);
+            float chipsX = r.center.x - (steps * chipW + (steps - 1) * 12f) / 2f;
+            for (int i = 0; i < steps; i++)
+            {
+                var c = new Rect(chipsX + i * (chipW + 12f), y, chipW, 40f);
+                Color fill = i < step ? UiKit.Green : i == step ? UiKit.Orange : UiKit.CardEdge;
+                GUI.Box(c, GUIContent.none, UiKit.Slice(fill, 20f, 20));
+                string t = i < step ? "" : (i + 1).ToString();
+                if (i < step) UiKit.DrawIcon(new Rect(c.center.x - 13f, c.y + 7f, 26f, 26f), "check", Color.white);
+                else GUI.Label(c, t, UiKit.Label(20, i == step ? Color.white : UiKit.Muted, TextAnchor.MiddleCenter, true));
+            }
+            y += 56f;
 
-            // Bar with green zone and needle
-            Rect bar = new Rect(x, y, lw, 56);
-            var old = GUI.color;
-            GUI.color = new Color(0.2f, 0.2f, 0.2f);
-            GUI.DrawTexture(bar, Texture2D.whiteTexture);
-            GUI.color = new Color(0.3f, 0.85f, 0.35f);
-            float zx = bar.x + (zoneCenter - zoneWidth / 2f) * bar.width;
-            GUI.DrawTexture(new Rect(zx, bar.y, zoneWidth * bar.width, bar.height), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(bar.x + Needle * bar.width - 4f, bar.y - 8f, 8f, bar.height + 16f), Texture2D.whiteTexture);
-            GUI.color = old;
-            y += 76;
+            // ---- Current instruction
+            string instr = step < steps ? recipe.Steps[step] : "";
+            GUI.Label(new Rect(x, y, lw, 40f), instr, UiKit.Label(28, UiKit.Brown, TextAnchor.MiddleCenter, true));
+            y += 54f;
 
-            GUI.Label(new Rect(x, y, lw, 34),
-                Lang.T("Sakto: ", "Hits: ") + hits + "   " + lastResult + (masteryBonus > 0f ? "   (mastery bonus)" : ""), gm.StyleLabel);
+            // ---- Timing bar: rounded track, green zone with a "perfect" centre, needle marker
+            Rect bar = new Rect(x + 10f, y + 12f, lw - 20f, 54f);
+            GUI.Box(bar, GUIContent.none, UiKit.Slice(UiKit.Paper, 27f, 27, UiKit.CardEdge, 4f));
+            float zx = bar.x + (zoneCenter - zoneWidth / 2f) * bar.width, zw = zoneWidth * bar.width;
+            GUI.Box(new Rect(zx, bar.y + 6f, zw, bar.height - 12f), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.83f, 0.42f), 18f, 18));
+            float pwid = Mathf.Max(10f, zw * 0.28f);
+            GUI.Box(new Rect(bar.x + zoneCenter * bar.width - pwid / 2f, bar.y + 6f, pwid, bar.height - 12f), GUIContent.none,
+                    UiKit.Slice(UiKit.Green, 8f, 8));
+            float nx = bar.x + Needle * bar.width;
+            GUI.Box(new Rect(nx - 7f, bar.y - 12f, 14f, bar.height + 24f), GUIContent.none, UiKit.Slice(UiKit.Brown, 7f, 7));
+            GUI.Box(new Rect(nx - 13f, bar.y - 24f, 26f, 26f), GUIContent.none, UiKit.Slice(UiKit.Brown, 13f, 13));
+            y += 96f;
 
-            if (GUI.Button(new Rect(x, r.yMax - 170, lw, 140), "TAP!", gm.StyleBigButton))
+            // ---- Stars earned so far + result pill
+            float starS = 46f, starsW = 3 * starS + 2 * 10f, sx0 = r.center.x - starsW / 2f;
+            for (int i = 0; i < 3; i++)
+                UiKit.DrawIcon(new Rect(sx0 + i * (starS + 10f), y, starS, starS), "star", i < hits ? UiKit.Gold : UiKit.CardEdge);
+            float since = Time.unscaledTime - resultTime;
+            if (since < 1.2f && !string.IsNullOrEmpty(lastResult))
+            {
+                var oldc = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(1.4f - since));
+                float pop = 1f + 0.15f * Mathf.Max(0f, 1f - since * 5f);
+                float bw = 220f * pop, bh = 48f * pop;
+                var pill = new Rect(sx0 + starsW + 30f, y + (starS - bh) / 2f, bw, bh);
+                GUI.Box(pill, lastResult, UiKit.Button(lastHit ? UiKit.Green : UiKit.Red, 24));
+                GUI.color = oldc;
+            }
+            if (masteryBonus > 0f)
+                GUI.Label(new Rect(x, y + 8f, 260f, 30f), Lang.T("Bihasa: mas malapad", "Mastery: wider zone"), UiKit.Label(17, UiKit.Muted, TextAnchor.MiddleLeft));
+
+            // ---- Big TAP button
+            Rect tap = new Rect(x, r.yMax - 128f, lw, 100f);
+            if (GUI.Button(tap, GUIContent.none, UiKit.Button(UiKit.Orange, 34)))
             {
                 bool hit = Mathf.Abs(Needle - zoneCenter) <= zoneWidth / 2f;
                 if (hit) hits++;
                 Sfx.Play(hit ? "cook_good" : "cook_miss");
                 lastResult = hit ? Lang.T("Sakto!", "Perfect!") : Lang.T("Sablay!", "Missed!");
+                lastHit = hit;
+                resultTime = Time.unscaledTime;
                 step++;
                 if (step >= recipe.Steps.Length) Finish();
                 else NextStep();
             }
+            UiKit.DrawIcon(new Rect(tap.center.x - 92f, tap.y + 26f, 44f, 44f), "pot", Color.white);
+            GUI.Label(new Rect(tap.center.x - 40f, tap.y, 160f, tap.height - 8f), "TAP!", UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
         }
 
         public static int StarsFor(int hits) => hits >= 3 ? 3 : hits == 2 ? 2 : 1;

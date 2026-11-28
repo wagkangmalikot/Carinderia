@@ -63,6 +63,20 @@ namespace Carinderia
             return t;
         }
 
+        static readonly Dictionary<string, Texture2D> ingredientPics = new Dictionary<string, Texture2D>();
+
+        /// <summary>Rendered 3D model of an ingredient (Tools/Blender/build_ingredients.py), or null.</summary>
+        public static Texture2D IngredientPic(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (!ingredientPics.TryGetValue(id, out var t))
+            {
+                t = Resources.Load<Texture2D>("CarinderiaUI/ing_" + id);
+                ingredientPics[id] = t;
+            }
+            return t;
+        }
+
         /// <summary>Draws a white line icon tinted with the given colour (or a coloured icon as is).</summary>
         public static void DrawIcon(Rect r, string name, Color? tint = null)
         {

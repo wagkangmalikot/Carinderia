@@ -224,8 +224,18 @@ namespace Carinderia
                 int pending = PendingOf(ing.id);
                 string info = (ing.perishable ? Lang.T("Nasisira magdamag  ·  ", "Spoils overnight  ·  ") : "") +
                               Lang.T("Meron ", "Have ") + GetPantry(ing.id) + (pending > 0 ? Lang.T("  ·  +" + pending + " parating", "  ·  +" + pending + " on the way") : "");
-                GUI.Label(new Rect(18, y + 8, listW - 330, 32), ing.Name, name);
-                GUI.Label(new Rect(18, y + 38, listW - 330, 26), info, small);
+                // Picture of the ingredient (rendered from its 3D model) on a soft round plate
+                float tx = 18f;
+                var pic = UiKit.IngredientPic(ing.id);
+                if (pic != null)
+                {
+                    var plate = new Rect(12f, y + 4f, rowH - 20f, rowH - 20f);
+                    GUI.Box(plate, GUIContent.none, UiKit.Slice(UiKit.Paper, 32f, 32));
+                    GUI.DrawTexture(new Rect(plate.x + 2f, plate.y + 2f, plate.width - 4f, plate.height - 4f), pic, ScaleMode.ScaleToFit, true);
+                    tx = plate.xMax + 12f;
+                }
+                GUI.Label(new Rect(tx, y + 8, listW - 312 - tx, 32), ing.Name, name);
+                GUI.Label(new Rect(tx, y + 38, listW - 312 - tx, 26), info, small);
                 GUI.Label(new Rect(listW - 310, y, 100, rowH - 16), GameDatabase.Peso(ing.price), price);
                 int inCart = CartOf(ing.id);
                 GUI.enabled = inCart > 0;

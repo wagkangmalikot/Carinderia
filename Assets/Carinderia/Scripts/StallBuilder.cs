@@ -105,7 +105,7 @@ namespace Carinderia
             {
                 SetupCamera(gm, 5.15f, new Vector3(0f, 10f, -11.78f));
                 BuildWithModels(gm);
-                KitchenFocus = new Vector3(0.4f, 1.3f, 2.2f); KitchenHalfWidth = 3.6f; KitchenEdgeZ = 1.2f;
+                KitchenFocus = new Vector3(0.25f, 1.3f, 2.2f); KitchenHalfWidth = 4.6f;   // wide enough that the stoves clear the side buttons KitchenEdgeZ = 1.2f;
                 CounterFocus = new Vector3(1.3f, 1.2f, -3.6f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;   // focus between trays and cashier
                 DiningFocus = new Vector3(0f, 0.6f, -0.35f);  DiningHalfWidth = 3.1f;
                 BuildStorageRoom(-6.6f, -4.0f, -1.4f, 2.6f, floorY);

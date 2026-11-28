@@ -140,7 +140,7 @@ namespace Carinderia
             }
             string text = State switch
             {
-                BurnerState.Empty => Lang.T("Kalan\n(tap para magluto)", "Stove\n(tap to cook)"),
+                BurnerState.Empty => Lang.T("Tap para\nmagluto", "Tap to\ncook"),
                 BurnerState.Cooking => Recipe.name + "\n" + Mathf.CeilToInt(timer) + "s",
                 BurnerState.Done => Recipe.name + Lang.T(" LUTO NA!\nTap! ", " DONE!\nTap! ") + Mathf.CeilToInt(timer) + "s",
                 _ => Lang.T("SUNOG!\n(tap para itapon)", "BURNT!\n(tap to clear)"),

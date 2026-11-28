@@ -922,6 +922,8 @@ namespace Carinderia.Tests
                                       "pause", "plus", "pot", "sound", "staff", "star", "store", "table", "truck", "upgrade" })
                 Assert.IsNotNull(UiKit.Icon(n), "icon " + n + " loads as a 2D texture");
             Assert.IsNotNull(UiKit.Bold, "Fredoka Bold font loads");
+            foreach (var ing in GameDatabase.Ingredients)
+                Assert.IsNotNull(UiKit.IngredientPic(ing.id), "picture for ingredient " + ing.id);
             yield return null;
         }
 
