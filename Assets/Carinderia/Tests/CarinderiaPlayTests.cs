@@ -470,6 +470,22 @@ namespace Carinderia.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator T20_Sounds_LoadAndPlayOnEvents()
+        {
+            Assert.GreaterOrEqual(Sfx.ClipCount, 17, "all sound effects found in Resources/CarinderiaAudio");
+            bool wasMuted = Sfx.Muted;
+            Sfx.Muted = true; // keep the test run quiet; requests are still recorded
+            gm.Data.money = 1000;
+            Assert.IsTrue(gm.Test_Buy("baboy"));
+            Assert.AreEqual("buy", Sfx.LastRequested);
+            gm.Data.money = 0;
+            Assert.IsFalse(gm.Test_Buy("baboy"));
+            Assert.AreEqual("wrong", Sfx.LastRequested, "not enough money plays the wrong sound");
+            Sfx.Muted = wasMuted;
+            yield return null;
+        }
+
         // ---------------------------------------------------------------- 13. Full day (soak)
         [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()

@@ -80,6 +80,7 @@ namespace Carinderia
 
             float patience = BasePatience * (gm.Data.hasFan ? 1.3f : 1f);
             var c = go.AddComponent<Customer>();
+            Sfx.Play("bell", 0.8f);
             c.Init(forcedOrder ?? GenerateOrder(gm), SlotPosition(free, slots.Length, layout), exit, patience, free, isModel, isModel ? pick : null);
             slots[free] = c;
             active.Add(c);

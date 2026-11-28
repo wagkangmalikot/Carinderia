@@ -71,6 +71,7 @@ namespace Carinderia
             {
                 bool hit = Mathf.Abs(Needle - zoneCenter) <= zoneWidth / 2f;
                 if (hit) hits++;
+                Sfx.Play(hit ? "cook_good" : "cook_miss");
                 lastResult = hit ? Lang.T("Sakto!", "Perfect!") : Lang.T("Sablay!", "Missed!");
                 step++;
                 if (step >= recipe.Steps.Length) Finish();
@@ -83,6 +84,7 @@ namespace Carinderia
         void Finish()
         {
             int stars = StarsFor(hits);
+            if (stars == 3) Sfx.Play("cook_perfect");
             var r = recipe;
             recipe = null;
             GameManager.Instance.OnMiniGameFinished(r, burner, stars);

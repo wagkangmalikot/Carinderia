@@ -110,6 +110,7 @@ namespace Carinderia
             LoadGame();
             Builder.Build(this);
             Builder.ApplyUpgrades(Data);
+            Sfx.Init(gameObject);
             StartDay();
         }
 
@@ -223,6 +224,7 @@ namespace Carinderia
             foreach (var b in Burners)
                 if (b.gameObject.activeInHierarchy) b.ForceFinishToTray();
             Spawner.ClearAll();
+            Sfx.Play("day_end");
             Builder.ResetSeats();
             ActiveModal = Modal.None;
             SelectedItem = null;
@@ -267,6 +269,7 @@ namespace Carinderia
         public void Select(string itemId)
         {
             SelectedItem = itemId;
+            Sfx.Play("tap");
             Toast(Lang.T("Napili: ", "Selected: ") + GameDatabase.DisplayName(itemId) + Lang.T(" - tap ang customer", " - tap a customer"));
         }
 
@@ -278,6 +281,7 @@ namespace Carinderia
             if (!c.Needs(SelectedItem))
             {
                 c.Frown();
+                Sfx.Play("wrong");
                 Toast(Lang.T("\"Hindi po " + GameDatabase.DisplayName(SelectedItem) + " ang order ko!\"", "\"I didn't order " + GameDatabase.DisplayName(SelectedItem) + "!\""));
                 return;
             }
@@ -298,6 +302,7 @@ namespace Carinderia
             }
 
             c.Deliver(SelectedItem, stars);
+            Sfx.Play("serve");
             if (c.OrderComplete) Payment.Open(c);
         }
 
@@ -330,6 +335,7 @@ namespace Carinderia
             mastery[r.id] = GetMastery(r.id) + 1;
             b.StartCooking(r, stars);
             ActiveModal = Modal.None;
+            Sfx.Play("sizzle");
             Toast(r.name + Lang.T(" niluluto... ", " cooking... ") + new string('*', stars));
         }
 
@@ -375,6 +381,7 @@ namespace Carinderia
             served++;
             paymentsTotal++;
             if (correctFirstTry) paymentsCorrect++;
+            Sfx.Play(moneyIn > 0 ? "register" : "coin");
             ChangeReputation(c.Happiness > 0.6f ? 0.05f : -0.05f);
             ActiveModal = Modal.None;
 
@@ -402,6 +409,7 @@ namespace Carinderia
         {
             if (CurrentPhase != Phase.Service && CurrentPhase != Phase.Prep) return;
             int plates = Builder.CleanTable(seat);
+            Sfx.Play("clean");
             ChangeReputation(0.02f * plates);
             Toast(Lang.T("Nilinis ang mesa!", "Table cleaned!") + (plates > 1 ? " (x" + plates + ")" : ""));
         }
@@ -410,6 +418,7 @@ namespace Carinderia
         {
             lost++;
             ChangeReputation(-0.15f);
+            Sfx.Play("leave");
             c.Leave(false);
             Toast(Lang.T("Umalis ang customer - naghintay nang matagal", "A customer left - they waited too long"));
         }
@@ -424,8 +433,9 @@ namespace Carinderia
 
         bool Buy(IngredientDef ing)
         {
-            if (Data.money < ing.price) { Toast(Lang.T("Kulang ang pera!", "Not enough money!")); return false; }
+            if (Data.money < ing.price) { Sfx.Play("wrong"); Toast(Lang.T("Kulang ang pera!", "Not enough money!")); return false; }
             Data.money -= ing.price;
+            Sfx.Play("buy");
             AddPantry(ing.id, 1);
             cart[ing.id] = (cart.TryGetValue(ing.id, out int c) ? c : 0) + 1;
             return true;
@@ -681,13 +691,21 @@ namespace Carinderia
                 Phase.Closing => Lang.T("Sarado", "Closed"),
                 _ => "Upgrades",
             };
-            GUI.Label(new Rect(16, 12, w - 180, 40),
+            GUI.Label(new Rect(16, 12, w - 340, 40),
                 Lang.T("Araw ", "Day ") + Data.day + "   |   " + GameDatabase.Peso(Data.money) +
                 "   |   Rep " + Data.reputation.ToString("0.0") + "/5   |   " + phase, sLabel);
 
             // Language switch (saved on the device)
             if (GUI.Button(new Rect(w - 160f, 8f, 148f, 44f), Lang.English ? "EN  |  fil" : "en  |  FIL", sButton))
                 Lang.English = !Lang.English;
+
+            // Sound on/off (saved on the device)
+            string snd = Sfx.Muted ? Lang.T("Tunog: OFF", "Sound: OFF") : Lang.T("Tunog: ON", "Sound: ON");
+            if (GUI.Button(new Rect(w - 320f, 8f, 150f, 44f), snd, sButton))
+            {
+                Sfx.Muted = !Sfx.Muted;
+                Sfx.Play("tap");
+            }
         }
 
         string ClockText()
@@ -887,9 +905,10 @@ namespace Carinderia
 
         bool TryBuyUpgrade(int cost, System.Action apply)
         {
-            if (Data.money < cost) return false;
+            if (Data.money < cost) { Sfx.Play("wrong"); return false; }
             Data.money -= cost;
             apply();
+            Sfx.Play("unlock");
             Builder.ApplyUpgrades(Data);
             SaveGame();
             return true;

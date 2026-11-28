@@ -87,6 +87,7 @@ namespace Carinderia
                 if (GUI.Button(new Rect(x + i * (bw + 10f), y, bw, 80), GameDatabase.Peso(SukliMoney[i]), gm.StyleButton))
                 {
                     given.Add(SukliMoney[i]);
+                    Sfx.Play("coin", 0.6f);
                     feedback = "";
                 }
             }
@@ -123,6 +124,7 @@ namespace Carinderia
             {
                 feedback = Lang.T("\"Kulang po ang sukli ko!\"", "\"My change is short!\"");
                 customer.Frown();
+                Sfx.Play("wrong");
                 return; // fix it and try again
             }
 

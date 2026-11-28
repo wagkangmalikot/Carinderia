@@ -36,7 +36,7 @@ namespace Carinderia
             if (State == BurnerState.Cooking)
             {
                 timer -= Time.deltaTime;
-                if (timer <= 0f) { State = BurnerState.Done; timer = DoneWindow; }
+                if (timer <= 0f) { State = BurnerState.Done; timer = DoneWindow; Sfx.Play("food_ready"); }
             }
             else if (State == BurnerState.Done)
             {
@@ -44,6 +44,7 @@ namespace Carinderia
                 if (timer <= 0f)
                 {
                     State = BurnerState.Burnt;
+                    Sfx.Play("burn");
                     gm.Toast(Lang.T("Nasunog ang " + Recipe.name + "!", "The " + Recipe.name + " burned!"));
                 }
             }
@@ -63,6 +64,7 @@ namespace Carinderia
                     break;
                 case BurnerState.Done:
                     gm.Trays[Recipe.id].Add(Recipe.servingsPerBatch, Stars);
+                    Sfx.Play("serve");
                     gm.Toast(Recipe.name + Lang.T(" nasa tray na! (+", " is on the tray! (+") + Recipe.servingsPerBatch + ")");
                     Clear();
                     break;
