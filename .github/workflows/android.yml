@@ -109,6 +109,11 @@ jobs:
           versioning: None
           androidExportType: androidPackage
           buildMethod: Carinderia.EditorTools.CIBuild.BuildAndroid
+          # Unity 6 Personal licenses have no serial, so GameCI's own activation step
+          # fails ("serial invalid"). Skip it and let Unity sign in during the build,
+          # which activates the free Personal entitlement.
+          skipActivation: true
+          customParameters: -username ${{ secrets.UNITY_EMAIL }} -password ${{ secrets.UNITY_PASSWORD }}
 
       - name: Name the APK
         if: steps.gate.outputs.ok == 'true'
