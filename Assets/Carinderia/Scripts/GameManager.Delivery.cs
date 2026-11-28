@@ -204,8 +204,10 @@ namespace Carinderia
             // Left: ingredient rows
             float top = r.y + 116f;
             float rightW = 430f;
-            float listW = r.width - rightW - 70f;
-            Rect view = new Rect(r.x + 26f, top, listW + 26f, r.yMax - top - 26f);
+            // Left margin 26, then the rows, a lane for the scrollbar, a gap, and the right column (+26 margin).
+            const float scrollLane = 24f, colGap = 28f;
+            float listW = r.width - rightW - 26f - 26f - scrollLane - colGap;
+            Rect view = new Rect(r.x + 26f, top, listW + scrollLane, r.yMax - top - 26f);
             float rowH = 84f;
             var items = MarketIngredients();
             Rect content = new Rect(0, 0, listW, rowH * items.Count);
