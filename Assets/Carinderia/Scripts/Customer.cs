@@ -17,6 +17,17 @@ namespace Carinderia
         public bool WantsDineIn { get; private set; }
         public bool InLine => State == CustomerState.Walking || State == CustomerState.Waiting || State == CustomerState.Paying;
 
+        /// <summary>The order bubble shows only when zoomed into the counter and the customer has arrived there.</summary>
+        public bool OrderVisible
+        {
+            get
+            {
+                var gm = GameManager.Instance;
+                return (State == CustomerState.Waiting || State == CustomerState.Paying)
+                       && gm != null && gm.Rig != null && gm.Rig.View == CameraView.Counter;
+            }
+        }
+
         readonly Dictionary<string, int> ordered = new Dictionary<string, int>();
         readonly Dictionary<string, int> needed = new Dictionary<string, int>();
         float starSum;
@@ -216,7 +227,9 @@ namespace Carinderia
                 gm.Bar(new Rect(e.x - 48f, e.y - 10f, 96f, 6f), 1f - eatTime / eatTotal, new Color(1f, 0.8f, 0.3f));
                 return;
             }
-            if (!InLine) return;
+            // Orders are only readable up close: zoomed into the counter, and only once the
+            // customer has reached the counter (not while still walking in).
+            if (!OrderVisible) return;
 
             var sb = new StringBuilder();
             foreach (var kv in ordered)

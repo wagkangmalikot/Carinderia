@@ -598,6 +598,21 @@ namespace Carinderia.Tests
             Assert.AreEqual(cups, gm.RicePot.Cups, "selecting doesn't use a cup; serving does");
         }
 
+        [UnityTest]
+        public IEnumerator T25_OrderBubble_OnlyAtCounterView()
+        {
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Rig.SetView(CameraView.Overview, true);
+            Assert.IsFalse(c.OrderVisible, "order hidden in the whole-stall view");
+            gm.Rig.SetView(CameraView.Kitchen, true);
+            Assert.IsFalse(c.OrderVisible, "order hidden in the kitchen");
+            gm.Rig.SetView(CameraView.Counter, true);
+            Assert.IsTrue(c.OrderVisible, "order shown when zoomed into the counter");
+        }
+
         // ---------------------------------------------------------------- 13. Full day (soak)
         [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
