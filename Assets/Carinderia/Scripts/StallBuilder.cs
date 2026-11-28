@@ -54,6 +54,8 @@ namespace Carinderia
         Transform root;
         GameObject fan, sign;
         float traySpacing = 1.15f;
+        float counterMaxHalfWidth = 2.1f;   // trays + rice bowl must fit on the counter
+        public RiceCounter RiceCounter { get; private set; }
         readonly System.Collections.Generic.List<DishTray> trayOrder = new System.Collections.Generic.List<DishTray>();
         readonly System.Collections.Generic.List<GameObject> thirdBurnerObjects = new System.Collections.Generic.List<GameObject>();
 
@@ -74,6 +76,7 @@ namespace Carinderia
             thirdBurnerObjects.Clear();
             Seats.Clear();
             Tables.Clear();
+            RiceCounter = null;
             litter.Clear();
             trayOrder.Clear();
 
@@ -172,6 +175,20 @@ namespace Carinderia
                 tray.Init(recipe, full.transform, full != empty ? empty : null, false);
                 gm.Trays[recipe.id] = tray;
                 trayOrder.Add(tray);
+            }
+
+            // Rice on the counter (serves from the kitchen rice pot's cups)
+            {
+                var riceGo = new GameObject("Rice on counter");
+                riceGo.transform.SetParent(root, false);
+                riceGo.transform.localPosition = new Vector3(0f, floor + 0.94f, -2.57f);
+                var basin = ModelLibrary.Spawn("Tray", riceGo.transform, Vector3.zero, 180f, Vector3.one * trayK);
+                var mound = Cylinder("Kanin", riceGo.transform, new Vector3(0f, 0.09f, 0f), new Vector3(0.62f, 0.07f, 0.42f), new Color(0.98f, 0.98f, 0.94f));
+                Destroy(mound.GetComponent<Collider>());
+                if (basin == null) Cylinder("Basin", riceGo.transform, Vector3.zero, new Vector3(0.8f, 0.05f, 0.55f), Steel);
+                ModelLibrary.AddBoundsCollider(riceGo, 1.1f);
+                RiceCounter = riceGo.AddComponent<RiceCounter>();
+                RiceCounter.Init(mound);
             }
 
             // Kitchen: two work tables, stove A (2 burners), stove B (3rd burner upgrade), rice pot, LPG
@@ -469,6 +486,15 @@ namespace Carinderia
                 gm.Trays[recipe.id] = tray;
                 trayOrder.Add(tray);
             }
+            {
+                var riceGo = Box("Rice on counter", new Vector3(0f, 1.08f, -2.2f), new Vector3(1.4f, 0.16f, 0.8f), Steel);
+                var mound = Box("Kanin", Vector3.zero, Vector3.one, Color.white, riceGo.transform);
+                mound.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+                mound.transform.localScale = new Vector3(0.8f, 1f, 0.8f);
+                Destroy(mound.GetComponent<Collider>());
+                RiceCounter = riceGo.AddComponent<RiceCounter>();
+                RiceCounter.Init(mound);
+            }
 
             // ---------- kitchen: stove table + burners ----------
             Box("Stove table", new Vector3(-1.2f, 0.45f, 1.8f), new Vector3(7.5f, 0.9f, 1.4f), Steel);
@@ -521,11 +547,21 @@ namespace Carinderia
                 t.gameObject.SetActive(on);
                 if (on) visible.Add(t);
             }
+            // Ulam trays first, rice bowl at the end, all centred and squeezed to fit the counter.
+            int slots = visible.Count + (RiceCounter != null ? 1 : 0);
+            float spacing = slots > 1 ? Mathf.Min(traySpacing, (UsingModels ? counterMaxHalfWidth * 2f : 10f) / (slots - 1)) : traySpacing;
             for (int i = 0; i < visible.Count; i++)
             {
                 var p = visible[i].transform.localPosition;
-                visible[i].transform.localPosition = new Vector3((i - (visible.Count - 1) / 2f) * traySpacing, p.y, p.z);
-                if (UsingModels || traySpacing < 2f) visible[i].labelHeight = i % 2 == 0 ? 0.35f : 1.3f;
+                visible[i].transform.localPosition = new Vector3((i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                if (UsingModels || spacing < 2f) visible[i].labelHeight = i % 2 == 0 ? 0.35f : 1.3f;
+            }
+            if (RiceCounter != null)
+            {
+                int i = slots - 1;
+                var p = RiceCounter.transform.localPosition;
+                RiceCounter.transform.localPosition = new Vector3((i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                RiceCounter.labelHeight = (UsingModels || spacing < 2f) && i % 2 == 1 ? 1.3f : 0.35f;
             }
         }
 

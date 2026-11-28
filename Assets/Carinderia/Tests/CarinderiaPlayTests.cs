@@ -541,15 +541,15 @@ namespace Carinderia.Tests
             Assert.Less(gm.Cam.orthographicSize, overview * 0.7f);
 
             // Middle of the stall (between kitchen and counter) is the dining area.
-            gm.Rig.ZoomToward(new Vector3(0f, 0f, -0.3f), gm.Builder.KitchenEdgeZ, gm.Builder.CounterEdgeZ);
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, -0.3f));
             Assert.AreEqual(CameraView.Dining, gm.Rig.View);
             yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom to the dining tables");
             Assert.Less(gm.Cam.orthographicSize, overview * 0.7f);
 
             // Tapping an empty spot on the kitchen side zooms there; tapping it again zooms out.
-            gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f), gm.Builder.KitchenEdgeZ, gm.Builder.CounterEdgeZ);
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f));
             Assert.AreEqual(CameraView.Kitchen, gm.Rig.View);
-            gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f), gm.Builder.KitchenEdgeZ, gm.Builder.CounterEdgeZ);
+            gm.Rig.ZoomToward(new Vector3(0f, 0f, 3f));
             Assert.AreEqual(CameraView.Overview, gm.Rig.View);
 
             gm.Rig.SetView(CameraView.Counter);
@@ -557,6 +557,45 @@ namespace Carinderia.Tests
             gm.Spawner.Spawning = false;
             gm.Test_CloseDay();
             Assert.AreEqual(CameraView.Overview, gm.Rig.View, "day end returns to the whole-stall view");
+        }
+
+        [UnityTest]
+        public IEnumerator T23_MustZoomIn_ToInteract()
+        {
+            gm.Test_GoToStall();
+            Vector3 stove = gm.Burners[0].transform.position;
+            Vector3 tray = gm.Trays["adobo"].transform.position;
+            Vector3 table = gm.Builder.Tables[0].center;
+
+            gm.Rig.SetView(CameraView.Overview, true);
+            Assert.IsFalse(gm.Rig.CanInteract(stove), "can't cook from the whole-stall view");
+            Assert.AreEqual(CameraView.Kitchen, gm.Rig.AreaOf(stove));
+            Assert.AreEqual(CameraView.Counter, gm.Rig.AreaOf(tray));
+            Assert.AreEqual(CameraView.Dining, gm.Rig.AreaOf(table));
+
+            gm.Rig.SetView(CameraView.Kitchen, true);
+            Assert.IsTrue(gm.Rig.CanInteract(stove), "zoomed into the kitchen: can cook");
+            Assert.IsFalse(gm.Rig.CanInteract(tray), "but can't serve from the kitchen");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T24_RiceOnCounter_SharesRicePotCups()
+        {
+            gm.Test_GoToStall();
+            var bowl = gm.Builder.RiceCounter;
+            Assert.IsNotNull(bowl, "rice bowl on the counter");
+            Assert.AreEqual(CameraView.Counter, gm.Rig.AreaOf(bowl.transform.position), "it sits in the counter area");
+
+            gm.AddPantry(GameDatabase.RiceIngredientId, 1);
+            gm.RicePot.GetComponent<Tappable>().Tap();          // cook 1 kilo
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.RicePot.Cups > 0, 10f, "rice to cook");
+            Time.timeScale = 1f;
+            int cups = gm.RicePot.Cups;
+            bowl.GetComponent<Tappable>().Tap();
+            Assert.AreEqual(GameDatabase.RiceId, gm.SelectedItem, "tapping the counter rice selects rice");
+            Assert.AreEqual(cups, gm.RicePot.Cups, "selecting doesn't use a cup; serving does");
         }
 
         // ---------------------------------------------------------------- 13. Full day (soak)

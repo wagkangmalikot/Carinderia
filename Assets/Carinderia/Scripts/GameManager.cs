@@ -118,6 +118,8 @@ namespace Carinderia
                      Mathf.Max(Builder.KitchenHalfWidth / aspect, 1.9f),
                      Mathf.Max(Builder.DiningHalfWidth / aspect, 1.8f),
                      Mathf.Max(Builder.CounterHalfWidth / aspect, 2.1f));
+            Rig.KitchenEdgeZ = Builder.KitchenEdgeZ;
+            Rig.CounterEdgeZ = Builder.CounterEdgeZ;
             Sfx.Init(gameObject);
             StartDay();
         }
@@ -218,7 +220,7 @@ namespace Carinderia
         {
             cart.Clear();
             CurrentPhase = Phase.Prep;
-            Toast(Lang.T("Tap ang kalan para magluto. Tap ang kaldero ng kanin para magsaing.", "Tap a stove to cook. Tap the rice pot to cook rice."));
+            Toast(Lang.T("Tap ang kusina para lumapit, tapos tap ang kalan para magluto at ang kaldero para magsaing.", "Tap the kitchen to zoom in, then tap a stove to cook and the rice pot to cook rice."));
         }
 
         void OpenStall()
@@ -226,7 +228,7 @@ namespace Carinderia
             CurrentPhase = Phase.Service;
             ServiceTimeLeft = ServiceSeconds;
             Spawner.Begin(Data.counterSlots);
-            Toast(Lang.T("Bukas na! Tap ang tray (o kanin), tapos tap ang customer.", "We're open! Tap a tray (or the rice pot), then tap a customer."));
+            Toast(Lang.T("Bukas na! Lumapit sa kahera, tap ang ulam o kanin, tapos tap ang customer.", "We're open! Zoom to the counter, tap a dish or the rice, then tap a customer."));
         }
 
         void EnterClosing()
@@ -279,14 +281,21 @@ namespace Carinderia
             if (Physics.Raycast(ray, out RaycastHit hit, 200f))
             {
                 var t = hit.collider.GetComponentInParent<Tappable>();
-                if (t != null) { t.Tap(); return; }
+                if (t != null)
+                {
+                    // Zoom in first: from the whole-stall view (or another area) a tap only moves the camera.
+                    Vector3 at = t.transform.position;
+                    if (Rig.CanInteract(at)) t.Tap();
+                    else Rig.SetView(Rig.AreaOf(at));
+                    return;
+                }
                 point = hit.point;
             }
             else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float dist)) point = ray.GetPoint(dist);
             else return;
 
             // Tapped an empty spot: zoom into that part of the stall (tap again to zoom back out).
-            Rig.ZoomToward(point, Builder.KitchenEdgeZ, Builder.CounterEdgeZ);
+            Rig.ZoomToward(point);
         }
 
         // ---- Zoom buttons (right edge, during prep and lunch) -----------------------------------
@@ -699,6 +708,7 @@ namespace Carinderia
             {
                 foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
                 RicePot.DrawLabel();
+                if (Builder.RiceCounter != null && Builder.RiceCounter.gameObject.activeInHierarchy) Builder.RiceCounter.DrawLabel();
                 foreach (var t in Trays.Values) if (t.gameObject.activeInHierarchy) t.DrawLabel(SelectedItem == t.Recipe.id);
                 Spawner.DrawLabels();
                 Builder.DrawSeatLabels();

@@ -13,6 +13,16 @@ namespace Carinderia
     {
         public CameraView View { get; private set; } = CameraView.Overview;
 
+        // Which part of the stall a world point belongs to (set from the stall layout).
+        public float KitchenEdgeZ = 1.2f;   // z at or above this = kitchen
+        public float CounterEdgeZ = -2.0f;  // z at or below this = counter / customers
+
+        public CameraView AreaOf(Vector3 p) =>
+            p.z >= KitchenEdgeZ ? CameraView.Kitchen : p.z <= CounterEdgeZ ? CameraView.Counter : CameraView.Dining;
+
+        /// <summary>You can only cook, serve or clean in the area you are zoomed into.</summary>
+        public bool CanInteract(Vector3 p) => View != CameraView.Overview && AreaOf(p) == View;
+
         struct Shot { public Vector3 pos; public Quaternion rot; public float size; }
 
         Camera cam;
@@ -53,11 +63,9 @@ namespace Carinderia
         /// Tap on an empty spot: back = kitchen, middle = dining tables, front = counter.
         /// Tapping the area you are already zoomed into zooms back out.
         /// </summary>
-        public void ZoomToward(Vector3 worldPoint, float kitchenEdgeZ, float counterEdgeZ)
+        public void ZoomToward(Vector3 worldPoint)
         {
-            CameraView area = worldPoint.z >= kitchenEdgeZ ? CameraView.Kitchen
-                            : worldPoint.z <= counterEdgeZ ? CameraView.Counter
-                            : CameraView.Dining;
+            CameraView area = AreaOf(worldPoint);
             SetView(View == area ? CameraView.Overview : area);
         }
 
