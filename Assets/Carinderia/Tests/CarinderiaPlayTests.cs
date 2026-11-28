@@ -893,6 +893,29 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T37_Labels_OnlyForTheAreaYouAreIn()
+        {
+            gm.Test_GoToStall();
+            Vector3 stove = gm.Burners[0].transform.position;
+            Vector3 table = gm.Builder.Tables[0].center;
+            Vector3 tray = gm.Trays["adobo"].transform.position;
+
+            gm.Rig.SetView(CameraView.Overview, true);
+            Assert.IsTrue(gm.Test_LabelInView(stove) && gm.Test_LabelInView(table) && gm.Test_LabelInView(tray), "zoomed out: every chip shows");
+            gm.Rig.SetView(CameraView.Dining, true);
+            Assert.IsTrue(gm.Test_LabelInView(table));
+            Assert.IsFalse(gm.Test_LabelInView(stove), "no stove labels in the dining view");
+            Assert.IsFalse(gm.Test_LabelInView(tray), "no tray labels in the dining view");
+            gm.Rig.SetView(CameraView.Kitchen, true);
+            Assert.IsTrue(gm.Test_LabelInView(stove));
+            Assert.IsFalse(gm.Test_LabelInView(table), "no table labels in the kitchen view");
+            gm.Rig.SetView(CameraView.Counter, true);
+            Assert.IsTrue(gm.Test_LabelInView(tray));
+            Assert.IsFalse(gm.Test_LabelInView(stove), "no stove labels in the counter view");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator T33_UI_IconsAndFontsLoad()
         {
             foreach (var n in new[] { "back", "basket", "box", "broom", "check", "clock", "close", "coin", "minus", "mute",

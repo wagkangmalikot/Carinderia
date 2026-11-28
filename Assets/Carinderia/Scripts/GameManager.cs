@@ -723,12 +723,22 @@ namespace Carinderia
 
         public void WorldChip(Vector3 world, string icon, string text, Color fill, bool pulse = false)
         {
+            if (!LabelInView(world)) return;
             if (!WorldToGui(world, out Vector2 p)) return;
             UiKit.Chip(p, icon, text, fill, pulse);
         }
 
+        /// <summary>Zoomed into an area, only that area's labels show (no kitchen labels while in the dining view, etc.).</summary>
+        bool LabelInView(Vector3 world)
+        {
+            if (Rig == null || Rig.View == CameraView.Overview) return true;
+            var here = Rig.View == CameraView.Cashier ? CameraView.Counter : Rig.View;
+            return Rig.AreaOf(world) == here;
+        }
+
         public void WorldLabel(Vector3 world, string text, float width = 150f, bool highlight = false)
         {
+            if (!LabelInView(world)) return;
             if (!WorldToGui(world, out Vector2 p)) return;
             var old = GUI.color;
             if (highlight) GUI.color = new Color(1f, 0.93f, 0.55f);

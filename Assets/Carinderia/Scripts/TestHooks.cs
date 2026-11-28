@@ -10,6 +10,7 @@ namespace Carinderia
         public bool Test_Buy(string ingredientId) => Buy(GameDatabase.GetIngredient(ingredientId));
         public void Test_BuyFor(string recipeId) => BuyMissingFor(GameDatabase.GetRecipe(recipeId));
         public void Test_GoToStall() => GoToStall();
+        public bool Test_LabelInView(UnityEngine.Vector3 world) => LabelInView(world);
         public void Test_SetQuitPrompt(bool open) => SetQuitPrompt(open);
         public bool Test_QuitPromptOpen => quitPrompt;
         public void Test_AppPause(bool paused) => OnApplicationPause(paused);
