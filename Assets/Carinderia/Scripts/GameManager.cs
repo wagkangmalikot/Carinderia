@@ -323,7 +323,7 @@ namespace Carinderia
         void DrawViewButtons(float w)
         {
             Rect area = ViewButtonsRect(w);
-            int waiting = Spawner.WaitingCount;
+            int waiting = Spawner.WaitingCount + Spawner.QueueCount;   // at the counter + lined up
             bool foodReady = Burners.Exists(b => b.gameObject.activeInHierarchy &&
                                                  (b.State == BurnerState.Done || b.State == BurnerState.Burnt));
             string kitchen = Lang.T("Kusina", "Kitchen") + (foodReady && Rig.View != CameraView.Kitchen ? "  (!)" : "");

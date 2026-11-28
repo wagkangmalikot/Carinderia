@@ -4,10 +4,16 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    /// <summary>Spawns customers into free counter slots during the lunch rush.</summary>
+    /// <summary>
+    /// Spawns customers into free counter slots during the lunch rush. When every slot is taken they
+    /// line up single file behind the middle of the counter (up to MaxQueue); the front of the line
+    /// steps up as soon as a slot frees.
+    /// </summary>
     public partial class CustomerSpawner : MonoBehaviour
     {
         public const float BasePatience = 50f;
+        public const int MaxQueue = 5;
+        const float QueueGap = 0.75f;
         static readonly string[] CustomerModels =
             { "Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger" };
 
@@ -26,6 +32,10 @@ namespace Carinderia
         }
 
         readonly List<Customer> active = new List<Customer>();
+        readonly List<Customer> queue = new List<Customer>();
+        bool queueDirty;
+        public int QueueCount { get { Cleanup(); return queue.Count; } }
+        public IReadOnlyList<Customer> Queue { get { Cleanup(); return queue; } }
         Customer[] slots = new Customer[0];
         float nextSpawn;
 
@@ -40,6 +50,7 @@ namespace Carinderia
         void Update()
         {
             Cleanup();
+            AdvanceQueue();
             if (!Spawning || Time.time < nextSpawn) return;
             TrySpawn();
 
@@ -52,15 +63,16 @@ namespace Carinderia
         void Cleanup()
         {
             active.RemoveAll(c => c == null);
+            if (queue.RemoveAll(c => c == null || !c.InQueue) > 0) queueDirty = true;   // someone gave up
             for (int i = 0; i < slots.Length; i++)
                 if (slots[i] == null || !slots[i].InLine) slots[i] = null;
         }
 
         Customer TrySpawn(Dictionary<string, int> forcedOrder = null)
         {
-            int free = -1;
-            for (int i = 0; i < slots.Length; i++) if (slots[i] == null) { free = i; break; }
-            if (free < 0) return null; // counter full; they walk by
+            int free = FreeSlot();
+            bool queued = free < 0;
+            if (queued && queue.Count >= MaxQueue) return null; // line is too long; they walk by
 
             var gm = GameManager.Instance;
             var layout = gm.Builder;
@@ -92,11 +104,48 @@ namespace Carinderia
             float patience = BasePatience * (gm.Data.hasFan ? 1.3f : 1f);
             var c = go.AddComponent<Customer>();
             Sfx.Play("bell", 0.8f);
-            c.Init(forcedOrder ?? GenerateOrder(gm), SlotPosition(free, slots.Length, layout), exit, patience, free, isModel, isModel ? pick : null);
-            slots[free] = c;
+            if (queued)
+            {
+                c.Init(forcedOrder ?? GenerateOrder(gm), QueuePosition(queue.Count, layout), exit, patience, -1, isModel, isModel ? pick : null, true);
+                queue.Add(c);
+            }
+            else
+            {
+                c.Init(forcedOrder ?? GenerateOrder(gm), SlotPosition(free, slots.Length, layout), exit, patience, free, isModel, isModel ? pick : null);
+                slots[free] = c;
+            }
             active.Add(c);
             return c;
         }
+
+        int FreeSlot()
+        {
+            for (int i = 0; i < slots.Length; i++) if (slots[i] == null) return i;
+            return -1;
+        }
+
+        /// <summary>Front of the line takes any free counter slot; everyone behind moves up.</summary>
+        void AdvanceQueue()
+        {
+            bool moved = false;
+            int free;
+            while (queue.Count > 0 && (free = FreeSlot()) >= 0)
+            {
+                var c = queue[0];
+                queue.RemoveAt(0);
+                c.PromoteToSlot(SlotPosition(free, slots.Length, GameManager.Instance.Builder), free);
+                slots[free] = c;
+                moved = true;
+            }
+            if (!moved && !queueDirty) return;
+            queueDirty = false;
+            for (int i = 0; i < queue.Count; i++)
+                queue[i].MoveInQueue(QueuePosition(i, GameManager.Instance.Builder));
+        }
+
+        /// <summary>Single file from just behind the middle of the counter out toward the street.</summary>
+        static Vector3 QueuePosition(int i, StallBuilder layout) =>
+            new Vector3(0f, layout.CustomerY, layout.CustomerSlotZ - 1.1f - i * QueueGap);
 
         static Vector3 SlotPosition(int i, int count, StallBuilder layout)
         {
@@ -127,6 +176,7 @@ namespace Carinderia
         {
             foreach (var c in active) if (c != null) Destroy(c.gameObject);
             active.Clear();
+            queue.Clear();
             for (int i = 0; i < slots.Length; i++) slots[i] = null;
         }
 

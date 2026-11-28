@@ -716,6 +716,39 @@ namespace Carinderia.Tests
             Assert.AreEqual(suka + 1, gm.GetPantry("suka"));
         }
 
+        [UnityTest]
+        public IEnumerator T29_Customers_LineUp_WhenCounterIsFull()
+        {
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            int slots = gm.Data.counterSlots;
+            var atCounter = new List<Customer>();
+            for (int i = 0; i < slots; i++) atCounter.Add(gm.Spawner.Test_Spawn(Order(("adobo", 1))));
+            var first = gm.Spawner.Test_Spawn(Order(("adobo", 1)));
+            var second = gm.Spawner.Test_Spawn(Order(("sinigang", 1)));
+            Assert.IsTrue(first.InQueue && second.InQueue, "counter full: new customers line up");
+            Assert.AreEqual(2, gm.Spawner.QueueCount);
+
+            Time.timeScale = 5f;
+            yield return WaitFor(() => first.State == CustomerState.Queued && second.State == CustomerState.Queued, 10f, "customers to reach the line");
+            Assert.Less(second.transform.position.z, first.transform.position.z, "second is behind the first");
+            Assert.Less(first.transform.position.z, gm.Builder.CustomerSlotZ - 0.5f, "line is behind the counter spots");
+
+            // A counter customer leaves: the front of the line steps up, the next moves forward.
+            float secondZ = second.transform.position.z;
+            atCounter[0].Leave(true);
+            yield return WaitFor(() => first.State == CustomerState.Waiting, 10f, "front of the line to reach the counter");
+            Assert.IsFalse(first.InQueue);
+            Assert.AreEqual(1, gm.Spawner.QueueCount);
+            yield return WaitFor(() => second.State == CustomerState.Queued && second.transform.position.z > secondZ + 0.5f, 10f, "line to move up");
+            Time.timeScale = 1f;
+
+            // Line has a limit; past it, people just walk by.
+            for (int i = 0; i < CustomerSpawner.MaxQueue + 2; i++) gm.Spawner.Test_Spawn(Order(("adobo", 1)));
+            Assert.AreEqual(CustomerSpawner.MaxQueue, gm.Spawner.QueueCount);
+        }
+
         // ---------------------------------------------------------------- 13. Full day (soak)
         [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()

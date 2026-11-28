@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum CustomerState { Walking, Waiting, Paying, GoingToSeat, Eating, Leaving }
+    public enum CustomerState { Walking, Waiting, Paying, GoingToSeat, Eating, Leaving, Queued }
 
     public partial class Customer : MonoBehaviour
     {
@@ -16,6 +16,11 @@ namespace Carinderia
         public int Slot { get; private set; }
         public bool WantsDineIn { get; private set; }
         public bool InLine => State == CustomerState.Walking || State == CustomerState.Waiting || State == CustomerState.Paying;
+
+        /// <summary>Standing in (or walking to a place in) the line behind the counter, not at a counter spot yet.</summary>
+        public bool InQueue => toQueue && (State == CustomerState.Walking || State == CustomerState.Queued);
+        bool toQueue;
+        public const float QueuePatienceRate = 0.5f;   // patience drains at half speed while lining up
 
         /// <summary>The order bubble shows only when zoomed into the counter and the customer has arrived there.</summary>
         public bool OrderVisible
@@ -48,8 +53,9 @@ namespace Carinderia
         float eatTime, eatTotal;
 
         public void Init(Dictionary<string, int> order, Vector3 slotPos, Vector3 exit, float patience, int slot,
-                         bool model = false, string modelId = null)
+                         bool model = false, string modelId = null, bool queued = false)
         {
+            toQueue = queued;
             modelName = modelId;
             WantsDineIn = Random.value < 0.6f;
             foreach (var kv in order) { ordered[kv.Key] = kv.Value; needed[kv.Key] = kv.Value; }
@@ -107,8 +113,27 @@ namespace Carinderia
             currentTint = new Color(-1f, -1f, -1f, -1f); // force re-tint
         }
 
+        /// <summary>Move up to a new place in the line.</summary>
+        public void MoveInQueue(Vector3 pos)
+        {
+            toQueue = true;
+            target = pos;
+            State = CustomerState.Walking;
+        }
+
+        /// <summary>Front of the line: step up to a free counter spot.</summary>
+        public void PromoteToSlot(Vector3 slotPos, int slot)
+        {
+            toQueue = false;
+            Slot = slot;
+            target = slotPos;
+            State = CustomerState.Walking;
+            Patience = Mathf.Max(Patience, MaxPatience * 0.7f);   // fresh start at the counter
+        }
+
         public void Leave(bool happy)
         {
+            toQueue = false;
             State = CustomerState.Leaving;
             path.Clear();
             target = exitPoint;
@@ -172,7 +197,14 @@ namespace Carinderia
             switch (State)
             {
                 case CustomerState.Walking:
-                    if (MoveToTarget()) State = CustomerState.Waiting;
+                    if (toQueue) Patience -= Time.deltaTime * QueuePatienceRate;
+                    if (MoveToTarget()) State = toQueue ? CustomerState.Queued : CustomerState.Waiting;
+                    break;
+
+                case CustomerState.Queued:
+                    FaceTowards(Vector3.forward);
+                    Patience -= Time.deltaTime * QueuePatienceRate;
+                    if (Patience <= 0f) GameManager.Instance.OnCustomerLost(this);
                     break;
 
                 case CustomerState.Waiting:
@@ -198,7 +230,7 @@ namespace Carinderia
                     break;
             }
 
-            if (InLine)
+            if (InLine || State == CustomerState.Queued)
                 SetTint(Time.time < frownUntil ? Color.Lerp(baseColor, Color.red, 0.6f) : baseColor);
 
             if (visual != null)
