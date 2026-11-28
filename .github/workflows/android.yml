@@ -67,12 +67,44 @@ jobs:
           key: Library-Android-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: Library-Android-
 
+      - name: Pick Unity editor image
+        if: steps.gate.outputs.ok == 'true'
+        id: image
+        shell: python
+        run: |
+          # GameCI publishes images some days after a Unity release. Use the exact
+          # version if it exists, otherwise the closest 6000.6.x patch (same minor
+          # version, so the project opens fine).
+          import json, os, re, urllib.request
+          want = open("ProjectSettings/ProjectVersion.txt").read().split("m_EditorVersion:")[1].split()[0]
+          major_minor = ".".join(want.split(".")[:2])          # e.g. 6000.6
+          want_patch = int(re.match(r"\d+\.\d+\.(\d+)", want).group(1))
+          pat = re.compile(r"^ubuntu-" + re.escape(major_minor) + r"\.(\d+)f(\d+)-android-3$")
+          found = {}
+          url = f"https://hub.docker.com/v2/repositories/unityci/editor/tags?page_size=100&name=ubuntu-{major_minor}."
+          while url:
+              d = json.load(urllib.request.urlopen(url, timeout=30))
+              for t in d["results"]:
+                  m = pat.match(t["name"])
+                  if m: found[t["name"]] = (int(m.group(1)), int(m.group(2)))
+              url = d.get("next")
+          print("Available:", sorted(found, key=found.get))
+          if not found:
+              raise SystemExit(f"No GameCI Android image for Unity {major_minor} yet.")
+          exact = [n for n, v in found.items() if v[0] == want_patch]
+          older = [n for n, v in found.items() if v[0] <= want_patch]
+          pick = max(exact or older or found, key=found.get)
+          print(f"Project uses {want}; building with unityci/editor:{pick}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"image=unityci/editor:{pick}\n")
+
       - name: Build APK
         if: steps.gate.outputs.ok == 'true'
         uses: game-ci/unity-builder@v4
         with:
           targetPlatform: Android
           unityVersion: auto          # reads ProjectSettings/ProjectVersion.txt
+          customImage: ${{ steps.image.outputs.image }}
           buildName: KainNa
           versioning: None
           androidExportType: androidPackage
