@@ -84,6 +84,23 @@ namespace Carinderia
             frownUntil = Time.time + 1.2f;
         }
 
+        Renderer[] rends;
+
+        /// <summary>World-space top of the customer's head (from the model's bounds).</summary>
+        float HeadTopY()
+        {
+            if (rends == null || rends.Length == 0) rends = GetComponentsInChildren<Renderer>();
+            float top = transform.position.y + 1.7f;
+            bool any = false;
+            foreach (var r in rends)
+            {
+                if (r == null || !r.enabled) continue;
+                top = any ? Mathf.Max(top, r.bounds.max.y) : r.bounds.max.y;
+                any = true;
+            }
+            return top;
+        }
+
         void CollectMaterials()
         {
             mats = GetComponentsInChildren<Renderer>(true).Select(r => r.material).ToArray();
@@ -242,13 +259,14 @@ namespace Carinderia
             if (State == CustomerState.Paying) sb.Append(Lang.T("Nagbabayad...", "Paying..."));
             string text = sb.ToString().TrimEnd('\n');
 
-            // Bubble sits BELOW the customer so it doesn't cover the trays.
-            if (!gm.WorldToGui(transform.position + Vector3.down * (feetOffset + 0.2f), out Vector2 p)) return;
+            // Counter close-up looks at the customers' faces, so the bubble floats above the head
+            // (like a speech bubble) and stays between the top and bottom bars.
+            Vector3 head = new Vector3(transform.position.x, HeadTopY() + 0.12f, transform.position.z);
+            if (!gm.WorldToGui(head, out Vector2 p)) return;
             const float w = 125f;
             float h = gm.StyleLabelSmall.CalcHeight(new GUIContent(text), w - 12f) + 22f;
-            // Never let the bubble slide under the bottom bar: push it up over the customer's legs instead.
-            float maxY = GameManager.VirtualHeight - GameManager.BottomBarHeight - 6f - h;
-            if (p.y > maxY) p.y = maxY;
+            p.y -= h;
+            p.y = Mathf.Clamp(p.y, 66f, GameManager.VirtualHeight - GameManager.BottomBarHeight - 6f - h);
             GUI.Box(new Rect(p.x - w / 2f, p.y, w, h), GUIContent.none, gm.StyleBox);
             GUI.Label(new Rect(p.x - w / 2f + 6f, p.y + 2f, w - 12f, h - 16f), text, gm.StyleLabelSmall);
 

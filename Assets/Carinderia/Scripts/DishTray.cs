@@ -76,7 +76,12 @@ namespace Carinderia
         {
             if (GameManager.Instance == null || Recipe == null) return;
             string stars = Servings > 0 ? "  " + new string('*', Mathf.Clamp(Mathf.RoundToInt(AvgStars), 1, 3)) : "";
-            GameManager.Instance.WorldLabel(transform.position + Vector3.up * labelHeight,
+            // Counter close-up (vendor's view): labels go on the counter front, under the food,
+            // so they never cover the customers' faces.
+            var rig = GameManager.Instance.Rig;
+            Vector3 anchor = rig != null && rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
+                                                                : transform.position + Vector3.up * labelHeight;
+            GameManager.Instance.WorldLabel(anchor,
                 Recipe.name + "\n" + Servings + Lang.T(" serving", (Servings == 1 ? " serving" : " servings")) + stars, labelWidth, selected);
         }
     }

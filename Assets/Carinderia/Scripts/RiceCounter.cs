@@ -45,7 +45,9 @@ namespace Carinderia
             int cups = gm.RicePot.Cups;
             string text = cups > 0 ? Lang.T("Kanin\n" + cups + " tasa", "Rice\n" + cups + (cups == 1 ? " cup" : " cups"))
                                    : Lang.T("Kanin\nubos", "Rice\nempty");
-            gm.WorldLabel(transform.position + Vector3.up * labelHeight, text, labelWidth, gm.SelectedItem == GameDatabase.RiceId);
+            Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
+                                                                      : transform.position + Vector3.up * labelHeight;
+            gm.WorldLabel(anchor, text, labelWidth, gm.SelectedItem == GameDatabase.RiceId);
         }
     }
 }

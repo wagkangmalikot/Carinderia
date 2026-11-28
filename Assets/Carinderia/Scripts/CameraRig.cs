@@ -23,7 +23,7 @@ namespace Carinderia
         /// <summary>You can only cook, serve or clean in the area you are zoomed into.</summary>
         public bool CanInteract(Vector3 p) => View != CameraView.Overview && AreaOf(p) == View;
 
-        struct Shot { public Vector3 pos; public Quaternion rot; public float size; }
+        struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; }
 
         Camera cam;
         Shot overview, kitchen, dining, counter, target;
@@ -35,20 +35,26 @@ namespace Carinderia
                          float kitchenSize, float diningSize, float counterSize)
         {
             cam = camera;
-            overview = new Shot { pos = cam.transform.position, rot = cam.transform.rotation, size = cam.orthographicSize };
+            overview = new Shot { pos = cam.transform.position, rot = cam.transform.rotation, size = cam.orthographicSize, near = cam.nearClipPlane };
             kitchen = Aim(kitchenFocus, 48f, kitchenSize);   // steeper: look down into the pots
             dining = Aim(diningFocus, 55f, diningSize);      // top-down-ish: see plates, table tops and the floor
-            counter = Aim(counterFocus, 26f, counterSize);   // flatter: see faces and the food trays
+            // Counter: the vendor's view. Camera behind the counter looking out to the street, so you see
+            // the food trays up close and the customers' faces. The near plane starts just behind the
+            // counter so the kitchen, dining tables and back wall don't block the shot.
+            counter = Aim(counterFocus, 18f, counterSize, 180f, Distance - 1.7f);
             View = CameraView.Overview;
             target = overview;
         }
 
-        static Shot Aim(Vector3 focus, float pitch, float size)
+        static Shot Aim(Vector3 focus, float pitch, float size, float yaw = 0f, float near = 0.3f)
         {
-            Quaternion rot = Quaternion.Euler(pitch, 0f, 0f);
+            Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 forward = rot * Vector3.forward;
-            return new Shot { pos = focus - forward * Distance, rot = rot, size = size };
+            return new Shot { pos = focus - forward * Distance, rot = rot, size = size, near = near };
         }
+
+        /// <summary>True when looking out from behind the counter (customers face the camera).</summary>
+        public bool FacingCustomers => View == CameraView.Counter;
 
         public void SetView(CameraView v, bool instant = false)
         {
@@ -83,6 +89,7 @@ namespace Carinderia
             t.position = Vector3.Lerp(t.position, target.pos, k);
             t.rotation = Quaternion.Slerp(t.rotation, target.rot, k);
             cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, target.size, k);
+            cam.nearClipPlane = Mathf.Lerp(cam.nearClipPlane, target.near, k);
         }
     }
 }
