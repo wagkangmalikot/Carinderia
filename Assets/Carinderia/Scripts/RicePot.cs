@@ -9,7 +9,7 @@ namespace Carinderia
     /// </summary>
     public class RicePot : MonoBehaviour
     {
-        public const float CookTime = 10f;
+        public const float CookTime = 5f;
         public float labelHeight = 1.4f;
         public int Cups { get; private set; }
 

@@ -72,7 +72,7 @@ namespace Carinderia
         {
             new RecipeDef
             {
-                id = "adobo", name = "Adobo", pricePerServing = 50, servingsPerBatch = 6, cookSeconds = 12f,
+                id = "adobo", name = "Adobo", pricePerServing = 50, servingsPerBatch = 6, cookSeconds = 6f,
                 color = new Color(0.45f, 0.28f, 0.15f),
                 ingredients = new Dictionary<string, int> { { "baboy", 1 }, { "toyo", 1 }, { "suka", 1 }, { "bawang", 1 }, { "mantika", 1 } },
                 steps = new[] { "Ilagay ang baboy", "Ibuhos ang toyo at suka", "Pakuluan hanggang lumapot" },
@@ -80,7 +80,7 @@ namespace Carinderia
             },
             new RecipeDef
             {
-                id = "sinigang", name = "Sinigang", pricePerServing = 55, servingsPerBatch = 6, cookSeconds = 14f,
+                id = "sinigang", name = "Sinigang", pricePerServing = 55, servingsPerBatch = 6, cookSeconds = 7f,
                 color = new Color(0.85f, 0.62f, 0.3f),
                 ingredients = new Dictionary<string, int> { { "baboy", 1 }, { "sampalok", 1 }, { "gulay_sinigang", 1 }, { "kamatis", 1 }, { "sibuyas", 1 } },
                 steps = new[] { "Pakuluan ang tubig", "Ilagay ang sinigang mix", "Isunod ang gulay (kangkong huli)" },
@@ -88,7 +88,7 @@ namespace Carinderia
             },
             new RecipeDef
             {
-                id = "menudo", name = "Menudo", pricePerServing = 50, unlockCost = 400, servingsPerBatch = 6, cookSeconds = 14f,
+                id = "menudo", name = "Menudo", pricePerServing = 50, unlockCost = 400, servingsPerBatch = 6, cookSeconds = 7f,
                 color = new Color(0.8f, 0.25f, 0.15f),
                 ingredients = new Dictionary<string, int> { { "baboy", 1 }, { "tomato_sauce", 1 }, { "patatas_karot", 1 }, { "sibuyas", 1 }, { "bawang", 1 }, { "mantika", 1 } },
                 steps = new[] { "Igisa ang bawang at sibuyas", "Ilagay ang baboy at sarsa", "Idagdag ang patatas at karot" },
@@ -96,7 +96,7 @@ namespace Carinderia
             },
             new RecipeDef
             {
-                id = "pinakbet", name = "Pinakbet", pricePerServing = 45, unlockCost = 600, servingsPerBatch = 6, cookSeconds = 10f,
+                id = "pinakbet", name = "Pinakbet", pricePerServing = 45, unlockCost = 600, servingsPerBatch = 6, cookSeconds = 5f,
                 color = new Color(0.3f, 0.6f, 0.25f),
                 ingredients = new Dictionary<string, int> { { "gulay_pinakbet", 1 }, { "bagoong", 1 }, { "kamatis", 1 }, { "bawang", 1 }, { "mantika", 1 } },
                 steps = new[] { "Igisa ang bagoong", "Ilagay ang kalabasa", "I-toss ang gulay (huwag haluin)" },
