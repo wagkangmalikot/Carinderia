@@ -155,13 +155,20 @@ namespace Carinderia
             }
         }
 
+        /// <summary>
+        /// Pop up the pause box when the player switches apps mid-day. OFF for now so screenshots
+        /// (which steal focus from the editor) don't pause the game. Turn back on before release.
+        /// The pause button and the phone's back button still pause.
+        /// </summary>
+        public static bool AutoPauseOnAppSwitch = false;
+
         void OnApplicationPause(bool paused)
         {
             // Only save between days. Quitting mid-day restarts that day from the last save.
             if (paused && (CurrentPhase == Phase.Palengke || CurrentPhase == Phase.Upgrades))
                 SaveGame();
             // Switching apps mid-day: come back to a paused game instead of angry customers.
-            if (paused && (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service))
+            if (AutoPauseOnAppSwitch && paused && (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service))
                 SetQuitPrompt(true);
         }
 

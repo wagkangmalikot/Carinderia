@@ -502,8 +502,14 @@ namespace Carinderia.Tests
             gm.Test_GoToStall();
             gm.Test_OpenStall();
             gm.Spawner.Spawning = false;
+            bool wasOn = GameManager.AutoPauseOnAppSwitch;
+            GameManager.AutoPauseOnAppSwitch = false;
             gm.Test_AppPause(true);
-            Assert.IsTrue(gm.Test_QuitPromptOpen, "switching apps mid-service opens the pause box");
+            Assert.IsFalse(gm.Test_QuitPromptOpen, "auto-pause off: switching apps keeps playing");
+            GameManager.AutoPauseOnAppSwitch = true;
+            gm.Test_AppPause(true);
+            GameManager.AutoPauseOnAppSwitch = wasOn;
+            Assert.IsTrue(gm.Test_QuitPromptOpen, "auto-pause on: switching apps mid-service opens the pause box");
             Assert.AreEqual(0f, Time.timeScale);
             gm.Test_SetQuitPrompt(false);
             yield return null;
