@@ -45,6 +45,8 @@ namespace Carinderia
         public readonly HashSet<string> MenuToday = new HashSet<string>();
         int dayEarnings, dayTips, served, lost, paymentsTotal, paymentsCorrect;
         int messLeftToday;   // spills not swept by closing time
+        int wagesPaidToday;
+        Vector2 upgradeScroll;
         bool leftoversHandled;
         string leftoverMessage = "";
         int loanPaidToday;
@@ -176,6 +178,7 @@ namespace Carinderia
             SelectedItem = null;
             dayEarnings = dayTips = served = lost = paymentsTotal = paymentsCorrect = 0;
             messLeftToday = 0;
+            wagesPaidToday = 0;
             leftoversHandled = false;
             leftoverMessage = "";
             loanPaidToday = 0;
@@ -258,6 +261,7 @@ namespace Carinderia
             // Spills left on the floor at closing hurt the stall's reputation.
             messLeftToday = Builder.LitterCount;
             if (messLeftToday > 0) ChangeReputation(-0.05f * messLeftToday);
+            PayWages();
             Builder.ResetSeats();
             ActiveModal = Modal.None;
             SelectedItem = null;
@@ -733,6 +737,7 @@ namespace Carinderia
                 Spawner.DrawLabels();
                 Builder.DrawSeatLabels();
                 Builder.DrawDeliveryLabels();
+                Builder.DrawStaffLabels();
             }
 
             DrawTopBar(w);
@@ -928,6 +933,8 @@ namespace Carinderia
             if (loanPaidToday > 0 || Data.loan > 0)
                 stats += Lang.T("\nBayad sa suki: ", "\nSuki loan paid: ") + GameDatabase.Peso(loanPaidToday) +
                          Lang.T("  (natitira: ", "  (left: ") + GameDatabase.Peso(Data.loan) + ")";
+            if (wagesPaidToday > 0)
+                stats += Lang.T("\nSahod ng staff: -", "\nStaff wages: -") + GameDatabase.Peso(wagesPaidToday);
             if (messLeftToday > 0)
                 stats += Lang.T("\nKalat sa sahig na hindi nawalis: ", "\nSpills left on the floor: ") + messLeftToday + "  (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)";
             GUI.Label(new Rect(x, y, lw, 220), stats, sLabel); y += 224;
@@ -993,7 +1000,7 @@ namespace Carinderia
             float x = r.x + 28, y = r.y + 20, lw = pw - 56;
             GUI.enabled = ActiveModal == Modal.None;   // nothing under the order screen is clickable
             GUI.Label(new Rect(x, y, lw, 44), "Upgrades", sTitle); y += 60;
-            y = DrawUpgradeRows(x, y, lw);
+            DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 92f - y));
 
             if (GUI.Button(new Rect(x, r.yMax - 80, 200, 60), Lang.T("I-reset ang save", "Reset save"), sButton)) { GUI.enabled = true; ResetSave(); return; }
             int tomorrow = Data.morningDelivery.Sum(e => e.value);
@@ -1023,14 +1030,19 @@ namespace Carinderia
             GUI.Label(new Rect(x, y, lw, 44), "Upgrades", sTitle);
             GUI.Label(new Rect(x + 200, y + 10, lw - 200, 34), Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), sLabel);
             y += 60;
-            DrawUpgradeRows(x, y, lw);
+            DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 92f - y));
             if (GUI.Button(new Rect(r.xMax - 300, r.yMax - 80, 272, 60), Lang.T("Isara", "Close"), sBigButton))
                 ActiveModal = Modal.None;
         }
 
-        /// <summary>The list of things to buy (shared by the end-of-day screen and the prep Upgrades button).</summary>
-        float DrawUpgradeRows(float x, float y, float lw)
+        /// <summary>The list of things to buy (shared by the end-of-day screen and the prep Upgrades button). Scrolls.</summary>
+        void DrawUpgradeRows(Rect area)
         {
+            int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
+            float contentH = (4 + recipes + 3) * 60f + 44f + 64f;
+            float lw = area.width - 24f;
+            upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
+            float x = 0f, y = 0f;
             y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
             y = UpgradeRow(x, y, lw, Lang.T("Dagdag na pwesto sa counter (+1 customer)", "Extra counter spot (+1 customer)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
@@ -1043,17 +1055,48 @@ namespace Carinderia
                     () => { Data.unlockedRecipes.Add(captured.id); Toast(Lang.T("Bagong recipe: " + captured.name + "!", "New recipe unlocked: " + captured.name + "!")); });
             }
 
+            // Staff: each one does a single job; wage is paid every closing.
+            GUI.Label(new Rect(x, y + 8, lw, 34), Lang.T("Staff (isang trabaho bawat isa, may sahod araw-araw)", "Staff (one job each, paid daily)"), sLabel);
+            y += 44;
+            y = UpgradeRow(x, y, lw, Lang.T("Tagalinis: pinggan, mesa, kalat  (", "Cleaner: plates, tables, spills  (") + GameDatabase.Peso(GameDatabase.CleanerWage) + Lang.T("/araw)", "/day)"),
+                           GameDatabase.CleanerHire, Data.staffCleaner, () => Data.staffCleaner = true, Lang.T("Naka-hire", "Hired"));
+            y = UpgradeRow(x, y, lw, Lang.T("Taga-bodega: nagtatabi ng delivery  (", "Stocker: unpacks deliveries  (") + GameDatabase.Peso(GameDatabase.StockerWage) + Lang.T("/araw)", "/day)"),
+                           GameDatabase.StockerHire, Data.staffStocker, () => Data.staffStocker = true, Lang.T("Naka-hire", "Hired"));
+            y = UpgradeRow(x, y, lw, Lang.T("Tagasaing: laging may kanin  (", "Rice cook: keeps rice going  (") + GameDatabase.Peso(GameDatabase.CookWage) + Lang.T("/araw)", "/day)"),
+                           GameDatabase.CookHire, Data.staffCook, () => Data.staffCook = true, Lang.T("Naka-hire", "Hired"));
+
             bool hard = GUI.Toggle(new Rect(x, y + 8, lw, 40), Data.hideChange, Lang.T("  Hard mode: itago ang halaga ng sukli", "  Hard mode: hide the change amount"), sButton);
             if (hard != Data.hideChange) { Data.hideChange = hard; SaveGame(); }
-            return y + 64;
+            GUI.EndScrollView();
         }
 
-        float UpgradeRow(float x, float y, float lw, string label, int cost, bool owned, System.Action apply)
+        public int DailyWages =>
+            (Data.staffCleaner ? GameDatabase.CleanerWage : 0) +
+            (Data.staffStocker ? GameDatabase.StockerWage : 0) +
+            (Data.staffCook ? GameDatabase.CookWage : 0);
+
+        void PayWages()
+        {
+            wagesPaidToday = Mathf.Min(DailyWages, Data.money);
+            Data.money -= wagesPaidToday;
+        }
+
+        public bool HireStaff(StaffRole role)
+        {
+            switch (role)
+            {
+                case StaffRole.Cleaner: return !Data.staffCleaner && TryBuyUpgrade(GameDatabase.CleanerHire, () => Data.staffCleaner = true);
+                case StaffRole.Stocker: return !Data.staffStocker && TryBuyUpgrade(GameDatabase.StockerHire, () => Data.staffStocker = true);
+                default: return !Data.staffCook && TryBuyUpgrade(GameDatabase.CookHire, () => Data.staffCook = true);
+            }
+        }
+
+        float UpgradeRow(float x, float y, float lw, string label, int cost, bool owned, System.Action apply, string ownedText = null)
         {
             GUI.Label(new Rect(x, y + 10, lw - 260, 50), label, sLabel);
             if (owned)
             {
-                GUI.Label(new Rect(x + lw - 240, y + 10, 240, 50), Lang.T("Meron na", "Owned"), sLabel);
+                GUI.Label(new Rect(x + lw - 240, y + 10, 240, 50), ownedText ?? Lang.T("Meron na", "Owned"), sLabel);
             }
             else
             {

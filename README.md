@@ -15,7 +15,7 @@ Built with **Unity 6000.6.11f1** and low-poly models made in **Blender**.
 
 - **Ingredient delivery:** order any time with the Order button. During the day a box arrives in the kitchen after 15 s (₱20 fee); tap it to unpack. Orders placed after closing arrive free the next morning.
 - **Cooking:** a timing mini-game for each step; 1–3 stars; food burns if left too long.
-- **Rice:** cook 8 cups per kilo; the pot refills itself during the lunch rush while you have bigas.
+- **Rice:** cook 8 cups per kilo at the pot; serve from the pot or the rice tray on the counter.
 - **Serving:** combo orders (ulam + rice), patience bars, wrong-item frowns.
 - **Sukli:** customers pay with bills; the change due is shown, and you build it from coins and bills. Short change must be fixed; too much loses money (unless the customer is honest).
 - **Dine-in:** about 6 in 10 customers sit and eat, then leave a dirty plate to clean.
@@ -23,6 +23,7 @@ Built with **Unity 6000.6.11f1** and low-poly models made in **Blender**.
 - **Cleanup:** clear plates, wipe tables, sweep spills.
 - **Sound:** 17 original effects (Tools/Audio/make_sfx.py), Sound ON/OFF.
 - **Closing:** earnings summary, sell leftovers, perishables spoil overnight.
+- **Staff:** hire a Cleaner (plates, tables, spills), Stocker (unpacks deliveries) or Rice cook (keeps rice going). Each does one job; wages are paid at closing.
 - **Upgrades:** 3rd burner, extra counter spot, electric fan, tarp signage, new recipes (Menudo, Pinakbet).
 - **Suki loan:** if you're too broke to cook, your suki vendor lends you ₱250, repaid from sales.
 - **English / Filipino:** the switch is at the top right.

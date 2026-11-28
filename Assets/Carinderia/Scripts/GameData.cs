@@ -48,6 +48,11 @@ namespace Carinderia
         public const int RicePrice = 12;        // per cup of kanin
         public const int RiceCupsPerKilo = 8;
         public const int LeftoverSalePrice = 15;
+
+        // Staff: one-time hire cost + daily wage (paid at closing).
+        public const int CleanerHire = 700, CleanerWage = 60;
+        public const int StockerHire = 500, StockerWage = 40;
+        public const int CookHire = 400, CookWage = 40;
         public const int SukiLoanAmount = 250;
 
         public static readonly List<IngredientDef> Ingredients = new List<IngredientDef>
@@ -151,5 +156,6 @@ namespace Carinderia
         public List<string> unlockedRecipes = new List<string> { "adobo", "sinigang" };
         public int loan; // suki loan still owed
         public List<IntEntry> morningDelivery = new List<IntEntry>(); // ordered after closing, arrives next morning
+        public bool staffCleaner, staffStocker, staffCook;            // hired helpers (each does one job)
     }
 }

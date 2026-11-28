@@ -610,6 +610,29 @@ def build_rider(mat, coll, seated=False):
     return p.to_object("Rider" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
+def build_staff(mat, coll, role):
+    """Carinderia staff: apron + cap, shirt color by job. role: Cleaner / Stocker / Cook."""
+    shirt, cap, skin, hair = {
+        "Cleaner": (C["teal"], C["teal"], C["skin_mid"], C["hair_black"]),
+        "Stocker": (C["green"], C["paint_green"], C["skin_tan"], C["hair_black"]),
+        "Cook":    (C["white"], C["red"], C["skin_light"], C["hair_brown"]),
+    }[role]
+    p = Part()
+    person(p, skin, shirt, C["navy"], hair, hair_style="short")
+    p.box((0.34, 0.03, 0.62), (0, -0.125, 0.98), C["white"])                         # apron
+    p.box((0.36, 0.02, 0.04), (0, -0.12, 1.2), C["steel_dark"])                      # apron tie
+    p.cyl(0.16, 0.09, (0, 0.0, 1.66), cap, seg=12)                                  # cap
+    p.box((0.2, 0.12, 0.02), (0, -0.16, 1.62), cap)                                 # cap visor
+    if role == "Cleaner":
+        p.cyl(0.015, 1.0, (0.3, -0.05, 0.6), C["wood"], seg=6)                     # broom handle
+        p.box((0.22, 0.06, 0.1), (0.3, -0.05, 0.07), C["tarp_yellow"])              # broom head
+    elif role == "Stocker":
+        p.box((0.12, 0.02, 0.16), (-0.12, -0.15, 1.02), C["steel"])                 # clipboard
+    else:
+        p.box((0.03, 0.03, 0.3), (0.27, -0.1, 0.9), C["wood"], rot=(0.4, 0, 0))     # sandok
+    return p.to_object("Staff_" + role, mat, coll=coll)
+
+
 # --------------------------------------------------------------------------------------
 # Export + render
 # --------------------------------------------------------------------------------------
@@ -832,6 +855,8 @@ def main():
         lambda m, c: build_customer_tita(m, c, True), lambda m, c: build_customer_office(m, c, True),
         lambda m, c: build_customer_vlogger(m, c, True),
         build_motorbike, build_rider, lambda m, c: build_rider(m, c, True),
+        lambda m, c: build_staff(m, c, "Cleaner"), lambda m, c: build_staff(m, c, "Stocker"),
+        lambda m, c: build_staff(m, c, "Cook"),
     ]
     roots = [b(mat, coll) for b in builders]
 

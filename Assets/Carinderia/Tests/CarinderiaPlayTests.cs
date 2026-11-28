@@ -767,6 +767,43 @@ namespace Carinderia.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator T31_Staff_EachDoesTheirOneJob_AndGetsPaid()
+        {
+            gm.Data.money = 5000;
+            Assert.IsTrue(gm.HireStaff(StaffRole.Cleaner));
+            Assert.IsTrue(gm.HireStaff(StaffRole.Stocker));
+            Assert.IsTrue(gm.HireStaff(StaffRole.Cook));
+            Assert.AreEqual(5000 - GameDatabase.CleanerHire - GameDatabase.StockerHire - GameDatabase.CookHire, gm.Data.money);
+            Assert.IsFalse(gm.HireStaff(StaffRole.Cleaner), "can't hire the same job twice");
+            Assert.IsNotNull(gm.Builder.GetStaff(StaffRole.Cleaner), "staff appear in the stall");
+
+            // Cleaner: plate -> wipe -> spill, all without the player.
+            gm.Builder.LitterChance = 1f;
+            var seat = gm.Builder.Seats[0];
+            gm.Builder.MarkDirty(seat);
+            Assert.AreEqual(3, gm.Builder.DiningTasks);
+            // Stocker: a box waiting in the bodega.
+            int toyo = gm.GetPantry("toyo");
+            gm.Builder.SpawnDeliveryBox(new Dictionary<string, int> { { "toyo", 2 } });
+            // Rice cook: empty pot + bigas in the pantry.
+            gm.AddPantry(GameDatabase.RiceIngredientId, 1);
+
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.Builder.DiningTasks == 0, 10f, "cleaner to clear the plate, wipe the table and sweep");
+            yield return WaitFor(() => gm.Builder.DeliveryBoxes.Count == 0, 10f, "stocker to unpack the box");
+            yield return WaitFor(() => gm.RicePot.IsCooking || gm.RicePot.Cups > 0, 10f, "rice cook to start the pot");
+            Time.timeScale = 1f;
+            Assert.AreEqual(toyo + 2, gm.GetPantry("toyo"));
+
+            int money = gm.Data.money;
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Test_CloseDay();
+            Assert.AreEqual(money - gm.DailyWages, gm.Data.money, "wages paid at closing");
+            Assert.AreEqual(GameDatabase.CleanerWage + GameDatabase.StockerWage + GameDatabase.CookWage, gm.DailyWages);
+        }
+
         // ---------------------------------------------------------------- 13. Full day (soak)
         [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()

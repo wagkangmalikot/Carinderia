@@ -90,6 +90,7 @@ namespace Carinderia
             Tables.Clear();
             RiceCounter = null;
             deliveryBoxes.Clear();
+            staff.Clear();
             boxSlots.Clear();
             reservedSlots.Clear();
             litter.Clear();
@@ -742,6 +743,61 @@ namespace Carinderia
             if (fan != null) fan.SetActive(d.hasFan);
             if (sign != null) sign.SetActive(d.hasSignage);
             ArrangeTrays();
+            SyncStaff(d);
+        }
+
+        // ---- Staff ----------------------------------------------------------------------------
+        readonly System.Collections.Generic.Dictionary<StaffRole, StaffWorker> staff = new System.Collections.Generic.Dictionary<StaffRole, StaffWorker>();
+        public StaffWorker GetStaff(StaffRole role) => staff.TryGetValue(role, out var w) && w != null ? w : null;
+
+        void SyncStaff(SaveData d)
+        {
+            SetStaff(StaffRole.Cleaner, d.staffCleaner);
+            SetStaff(StaffRole.Stocker, d.staffStocker);
+            SetStaff(StaffRole.Cook, d.staffCook);
+        }
+
+        void SetStaff(StaffRole role, bool hired)
+        {
+            var existing = GetStaff(role);
+            if (hired == (existing != null)) return;
+            if (!hired) { Destroy(existing.gameObject); staff.Remove(role); return; }
+
+            var go = new GameObject("Staff " + role);
+            go.transform.SetParent(root, false);
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(go.transform, false);
+            if (!(UsingModels && ModelLibrary.Spawn("Staff_" + role, visual, Vector3.zero, 0f, Vector3.one) != null))
+            {
+                var body = Box("Staff body", Vector3.zero, Vector3.one, role == StaffRole.Cleaner ? new Color(0.2f, 0.62f, 0.62f)
+                               : role == StaffRole.Stocker ? new Color(0.3f, 0.62f, 0.28f) : Color.white, visual);
+                body.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+                body.transform.localScale = new Vector3(0.4f, 1.7f, 0.3f);
+                Destroy(body.GetComponent<Collider>());
+            }
+            var worker = go.AddComponent<StaffWorker>();
+            worker.Init(role, StaffHome(role), visual);
+            staff[role] = worker;
+        }
+
+        Vector3 StaffHome(StaffRole role)
+        {
+            switch (role)
+            {
+                case StaffRole.Cleaner:   // beside the dining tables, out of the walking lane
+                    return UsingModels ? new Vector3(3.1f, floorY, -0.6f) : new Vector3(5.2f, 0f, -0.8f);
+                case StaffRole.Stocker:   // just inside the bodega door
+                    return new Vector3((StorageMinX + StorageMaxX) / 2f + 0.75f, UsingModels ? floorY : 0f, StorageMinZ + 0.55f);
+                default:                  // in front of the rice pot
+                    return RicePotSpot;
+            }
+        }
+
+        Vector3 RicePotSpot => UsingModels ? new Vector3(2.6f, floorY, 1.45f) : new Vector3(4.4f, 0f, 0.8f);
+
+        public void DrawStaffLabels()
+        {
+            foreach (var w in staff.Values) if (w != null) w.DrawLabel();
         }
 
         /// <summary>Show only the trays of unlocked recipes, centered on the counter.</summary>

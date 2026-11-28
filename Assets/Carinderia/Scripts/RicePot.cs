@@ -5,7 +5,7 @@ namespace Carinderia
     /// <summary>
     /// Kaldero ng kanin. Tap when empty to magsaing (uses 1 kilo bigas = 8 tasa).
     /// Tap when it has rice to select "Kanin" for serving.
-    /// During service it auto-cooks another kilo when running low (if you have bigas).
+    /// A hired rice cook (staff) keeps it going: starts another kilo when it runs low (if you have bigas).
     /// </summary>
     public class RicePot : MonoBehaviour
     {
@@ -42,10 +42,6 @@ namespace Carinderia
                     gm.Toast(Lang.T("Luto na ang kanin! (+" + GameDatabase.RiceCupsPerKilo + " tasa)", "Rice is cooked! (+" + GameDatabase.RiceCupsPerKilo + " cups)"));
                 }
             }
-            else if (gm.CurrentPhase == Phase.Service && Cups <= 2 && gm.GetPantry(GameDatabase.RiceIngredientId) > 0)
-            {
-                StartCooking();
-            }
             UpdateVisual();
         }
 
@@ -57,6 +53,27 @@ namespace Carinderia
             if (gm.GetPantry(GameDatabase.RiceIngredientId) <= 0) { gm.Toast(Lang.T("Walang bigas! Bumili sa palengke.", "No rice! Buy some at the market.")); return; }
             StartCooking();
             gm.Toast(Lang.T("Nagsaing ng 1 kilo...", "Cooking 1 kilo of rice..."));
+        }
+
+        /// <summary>For the rice cook staff: pot is low (2 cups or less), not cooking, and there is bigas.</summary>
+        public bool StaffShouldCook
+        {
+            get
+            {
+                var gm = GameManager.Instance;
+                return gm != null && !cooking && Cups <= 2 && gm.GetPantry(GameDatabase.RiceIngredientId) > 0
+                       && (gm.CurrentPhase == Phase.Prep || gm.CurrentPhase == Phase.Service);
+            }
+        }
+
+        public bool IsCooking => cooking;
+
+        public bool TryStartCooking()
+        {
+            if (!StaffShouldCook) return false;
+            StartCooking();
+            GameManager.Instance.Toast(Lang.T("Nagsaing ang tagasaing ng 1 kilo.", "Your rice cook started 1 kilo of rice."));
+            return true;
         }
 
         void StartCooking()
