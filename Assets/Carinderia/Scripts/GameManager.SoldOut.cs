@@ -22,6 +22,7 @@ namespace Carinderia
                 if (RicePot == null) return 0;
                 return RicePot.TotalCups + (RicePot.IsCooking ? GameDatabase.RiceCupsPerKilo : 0);
             }
+            if (GameDatabase.IsDrink(id)) return GetPantry(id);
             int n = Trays.TryGetValue(id, out var t) && t != null ? t.Servings : 0;
             foreach (var b in Burners)
                 if (b != null && b.Recipe != null && b.Recipe.id == id && (b.State == BurnerState.Cooking || b.State == BurnerState.Done))
@@ -54,9 +55,16 @@ namespace Carinderia
                 {
                     if (StockOf(id) > 0) continue;              // still on the tray or cooking
                     string swap = null;
-                    if (id != GameDatabase.RiceId)
+                    if (GameDatabase.IsDrink(id))   // the other drink, if there's enough
                     {
-                        var options = UnlockedRecipes.Select(r => r.id).Where(r => r != id && FreeServings(r, c) >= c.NeededOf(id)).ToList();
+                        string other = id == GameDatabase.SoftdrinksId ? GameDatabase.GulamanId : GameDatabase.SoftdrinksId;
+                        if (FreeServings(other, c) >= c.NeededOf(id)) swap = other;
+                    }
+                    else if (id != GameDatabase.RiceId)
+                    {
+                        bool snack = GameDatabase.GetRecipe(id)?.merienda ?? false;   // swap ulam for ulam, snack for snack
+                        var options = UnlockedRecipes.Where(r => r.merienda == snack).Select(r => r.id)
+                                                     .Where(r => r != id && FreeServings(r, c) >= c.NeededOf(id)).ToList();
                         if (options.Count > 0) swap = options[Random.Range(0, options.Count)];
                     }
                     c.ChangeOrder(id, swap);

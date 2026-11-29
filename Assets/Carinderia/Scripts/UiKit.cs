@@ -29,6 +29,7 @@ namespace Carinderia
         public static readonly Color Gray = Hex(0xB49A82);
         public static readonly Color Wood = Hex(0x7A4A2A);
         public static readonly Color Gold = Hex(0xD9A04A);
+        public static readonly Color Pink = Hex(0xE86FA0);
         public static readonly Color YellowText = Hex(0x6A4210);
         static readonly Color White = Color.white;
         static readonly Color ShadowCol = new Color(0.27f, 0.16f, 0.08f, 0.35f);

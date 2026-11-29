@@ -19,6 +19,9 @@ namespace Carinderia
         public string PickDinerExtra()
         {
             if (CurrentPhase != Phase.Service) return null;
+            // a cold drink sometimes
+            var drinks = GameDatabase.DrinkIds.Where(d => GetPantry(d) > 0).ToList();
+            if (drinks.Count > 0 && Random.value < 0.3f) return drinks[Random.Range(0, drinks.Count)];
             bool rice = RicePot != null && RicePot.TotalCups > 0;
             var dishes = Trays.Where(kv => kv.Value != null && kv.Value.Servings > 0).Select(kv => kv.Key).ToList();
             if (rice && (dishes.Count == 0 || Random.value < 0.65f)) return GameDatabase.RiceId;
@@ -45,6 +48,10 @@ namespace Carinderia
             {
                 if (!RicePot.TakeCup()) { Toast(Lang.T("Ubos na ang kanin!", "Out of rice!")); return; }
             }
+            else if (GameDatabase.IsDrink(SelectedItem))
+            {
+                if (!TakeDrink(SelectedItem)) return;
+            }
             else if (!Trays.TryGetValue(SelectedItem, out DishTray tray) || !tray.Take(out _))
             {
                 Toast(Lang.T("Ubos na!", "Sold out!")); return;
@@ -57,6 +64,19 @@ namespace Carinderia
             Sfx.Play("register");
             FloatText(c.transform.position + Vector3.up * 1.6f, "+" + GameDatabase.Peso(price), UiKit.DarkGreen, "coin");
             Toast(Lang.T("\"Salamat!\" Dagdag na benta: ", "\"Thanks!\" Extra sale: ") + GameDatabase.Peso(price));
+        }
+
+        /// <summary>Hand out one drink from the pantry (cooler / jug). False (with a toast) when out.</summary>
+        public bool TakeDrink(string id)
+        {
+            if (GetPantry(id) <= 0)
+            {
+                Toast(Lang.T("Ubos na ang " + GameDatabase.DisplayName(id) + "! Umorder sa \"Umorder\".", "Out of " + GameDatabase.DisplayName(id) + "! Order more."));
+                return false;
+            }
+            AddPantry(id, -1);
+            Sfx.Play(id == GameDatabase.SoftdrinksId ? "bottle_open" : "pour");
+            return true;
         }
 
         /// <summary>A diner stands up: dine-in tip if the place was clean, and extra reputation for a happy meal.</summary>

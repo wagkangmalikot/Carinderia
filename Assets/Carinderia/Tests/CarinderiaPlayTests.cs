@@ -1254,6 +1254,74 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T50_Drinks_CaseBecomesBottles_AndServes()
+        {
+            gm.Test_GoToStall();
+            Assert.IsNotNull(gm.Builder.Drinks, "drinks station on the counter");
+            int before = gm.GetPantry(GameDatabase.SoftdrinksId);
+            gm.ReceiveIngredient(GameDatabase.SoftdrinksId, 1);
+            Assert.AreEqual(before + 12, gm.GetPantry(GameDatabase.SoftdrinksId), "one case = 12 bottles");
+            Assert.IsTrue(gm.Test_MarketIngredientIds().Contains(GameDatabase.GulamanId), "drinks are always in the Order list");
+
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order((GameDatabase.SoftdrinksId, 1)), false, x => c = x);
+            gm.Select(GameDatabase.SoftdrinksId);
+            gm.ServeSelectedTo(c);
+            Assert.IsTrue(c.OrderComplete, "drink served");
+            Assert.AreEqual(before + 11, gm.GetPantry(GameDatabase.SoftdrinksId), "one bottle used");
+            Assert.AreEqual(GameDatabase.SoftdrinksPrice, c.Total);
+        }
+
+        [UnityTest]
+        public IEnumerator T51_Merienda_OpensAfterLunch_AndOrdersSnacks()
+        {
+            gm.Test_GoToStall();
+            gm.Data.money += 1000;
+            Assert.IsTrue(gm.Test_UnlockRecipe("bananacue"));
+            gm.Test_OpenStall();
+            Assert.IsTrue(gm.MeriendaToday, "a merienda snack unlocked: 3-5 PM rush today");
+            Assert.AreEqual(GameManager.ServiceSeconds + GameManager.MeriendaSeconds, gm.ServiceTimeLeft, 0.5f);
+            Assert.IsFalse(gm.IsMerienda, "starts with lunch");
+            gm.Spawner.Spawning = false;
+            foreach (var t in gm.Trays.Values) t.Clear();
+            gm.Trays["adobo"].Add(3, 3);
+            gm.Trays["bananacue"].Add(4, 3);
+            for (int i = 0; i < 10; i++)
+            {
+                var o = gm.Spawner.Test_GenerateOrder();
+                Assert.IsFalse(o.ContainsKey("bananacue"), "no snacks at lunch");
+            }
+            gm.Test_SkipToMerienda();
+            Assert.IsTrue(gm.IsMerienda, "after 3 PM it's merienda");
+            for (int i = 0; i < 10; i++)
+            {
+                var o = gm.Spawner.Test_GenerateOrder();
+                if (o == null) continue;
+                Assert.IsFalse(o.ContainsKey("adobo") || o.ContainsKey(GameDatabase.RiceId), "merienda: snacks and drinks only");
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T52_Events_PaydayAndFiesta()
+        {
+            Assert.AreEqual(DayEvent.Fiesta, GameManager.EventFor(7));
+            Assert.AreEqual(DayEvent.Payday, GameManager.EventFor(15));
+            Assert.AreEqual(DayEvent.None, GameManager.EventFor(3));
+            gm.Data.day = 6;
+            StringAssert.Contains(Lang.English ? "Fiesta" : "Pista", gm.TomorrowEventText(), "closing screen warns about tomorrow");
+            gm.Test_StartDayAt(7);
+            Assert.AreEqual(DayEvent.Fiesta, gm.TodayEvent);
+            Assert.IsTrue(gm.Builder.FiestaShown, "banderitas up on fiesta day");
+            Assert.Greater(gm.EventCrowd, 1f);
+            gm.Test_StartDayAt(8);
+            Assert.IsFalse(gm.Builder.FiestaShown, "and down again the next day");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator T33_UI_IconsAndFontsLoad()
         {
             foreach (var n in new[] { "back", "basket", "box", "broom", "check", "clock", "close", "coin", "minus", "mute",

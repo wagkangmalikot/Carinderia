@@ -41,6 +41,14 @@ namespace Carinderia
             Apply();
         }
 
+        /// <summary>Busy moments (fiesta, payday, last call): play the loop a little faster.</summary>
+        public static void SetRush(bool rush)
+        {
+            if (source == null) return;
+            float target = rush ? 1.07f : 1f;
+            source.pitch = Mathf.MoveTowards(source.pitch, target, Time.unscaledDeltaTime * 0.05f);
+        }
+
         static void Apply()
         {
             if (source == null || source.clip == null) return;

@@ -227,7 +227,7 @@ namespace Carinderia
 
             if (g == correct)
             {
-                int tip = Mathf.RoundToInt(c.Happiness * Mathf.Max(0f, c.AvgStars - 1f) * 5f * (1f + 0.1f * GameManager.Instance.Data.Cozy));
+                int tip = Mathf.RoundToInt(c.Happiness * Mathf.Max(0f, c.AvgStars - 1f) * 5f * (1f + 0.1f * GameManager.Instance.Data.Cozy) * GameManager.Instance.EventTipBonus);
                 bool firstTry = attempts == 1;
                 string msg = (firstTry ? Lang.T("Tamang sukli! ", "Correct change! ") : Lang.T("Ayos na ang sukli. ", "Change fixed. ")) + Lang.T("\"Salamat po!\"", "\"Thank you!\"") + (tip > 0 ? " Tip +" + GameDatabase.Peso(tip) : "");
                 gm.OnPaymentDone(c, total, tip, firstTry, msg);

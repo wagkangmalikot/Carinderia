@@ -19,10 +19,22 @@ namespace Carinderia
 
         public const float VirtualHeight = 720f;
         public const float BottomBarHeight = 84f;
-        public const float ServiceSeconds = 240f; // 10:30 AM -> 3:00 PM (4 real minutes)
-        const int OpenMinute = 630, ServiceGameMinutes = 270;   // 10:30 AM, 4.5 game hours
-        /// <summary>Game minutes of lunch left (0 once it's over).</summary>
-        public int LunchMinutesLeft => Mathf.CeilToInt(Mathf.Max(0f, ServiceTimeLeft) / ServiceSeconds * ServiceGameMinutes);
+        public const float ServiceSeconds = 240f; // lunch: 10:30 AM -> 3:00 PM (4 real minutes)
+        public const float MeriendaSeconds = 100f; // merienda rush: 3:00 PM -> 5:00 PM (when unlocked)
+        const int OpenMinute = 630, ServiceGameMinutes = 270, MeriendaGameMinutes = 120;
+        /// <summary>Does today's service include the 3-5 PM merienda rush? (any merienda snack unlocked)</summary>
+        public bool MeriendaToday { get; private set; }
+        public float ServiceLength => ServiceSeconds + (MeriendaToday ? MeriendaSeconds : 0f);
+        float ServiceElapsed => ServiceLength - Mathf.Max(0f, ServiceTimeLeft);
+        /// <summary>Lunch is over and it's merienda time (customers want snacks, not ulam).</summary>
+        public bool IsMerienda => MeriendaToday && CurrentPhase == Phase.Service && ServiceTimeLeft > 0f && ServiceElapsed >= ServiceSeconds;
+        /// <summary>Real seconds of lunch left (0 during merienda).</summary>
+        public float LunchSecondsLeft => Mathf.Max(0f, ServiceSeconds - ServiceElapsed);
+        /// <summary>Game minutes left in the current period (lunch, or merienda once lunch is over).</summary>
+        public int LunchMinutesLeft => IsMerienda
+            ? Mathf.CeilToInt(Mathf.Max(0f, ServiceTimeLeft) / MeriendaSeconds * MeriendaGameMinutes)
+            : Mathf.CeilToInt(LunchSecondsLeft / ServiceSeconds * ServiceGameMinutes);
+        bool announcedMerienda;
         /// <summary>Real seconds a pot needs to be worth it: cooking + the mini-game + time to actually serve it.</summary>
         public static float SecondsToSell(RecipeDef r) => r.cookSeconds + 25f;
         bool warnedHourLeft, warnedLastCall;
@@ -145,6 +157,7 @@ namespace Carinderia
             Rig.StorageMinZ = Builder.StorageMinZ; Rig.StorageMaxZ = Builder.StorageMaxZ;
             Sfx.Init(gameObject);
             Music.Init(gameObject);
+            Ambience.Init(gameObject);
             Ambient = gameObject.AddComponent<AmbientLife>();
             Daylight = gameObject.AddComponent<DayLight>();
             Daylight.Setup(Cam, new[] { new Vector3(-1.6f, 2.45f, -0.3f), new Vector3(1.6f, 2.45f, -0.3f), new Vector3(2.6f, 2.35f, -3.0f) });
@@ -166,13 +179,25 @@ namespace Carinderia
                 UpdateDeliveries();
             }
 
+            // Crowd murmur grows with the number of customers; music speeds up a touch for the busy bits
+            Ambience.Tick(CurrentPhase == Phase.Service && Time.timeScale > 0f ? Spawner.ActiveCount : 0);
+            Music.SetRush(CurrentPhase == Phase.Service && (TodayEvent != DayEvent.None || (ServiceTimeLeft > 0f && ServiceTimeLeft < 30f)));
+
             if (CurrentPhase == Phase.Service)
             {
                 ServiceTimeLeft -= Time.deltaTime;
-                if (!warnedHourLeft && ServiceTimeLeft > 0f && ServiceTimeLeft < ServiceSeconds * 60f / ServiceGameMinutes)
+                if (!warnedHourLeft && LunchSecondsLeft > 0f && LunchSecondsLeft < ServiceSeconds * 60f / ServiceGameMinutes)
                 {
                     warnedHourLeft = true;
-                    Toast(Lang.T("1 oras na lang ang tanghalian! Lutuin lang ang kaya pang ibenta.", "1 hour of lunch left! Only cook what you can still sell."));
+                    Toast(MeriendaToday
+                        ? Lang.T("1 oras na lang ang tanghalian! Merienda sa 3:00 - maghanda ng turon at banana cue.", "1 hour of lunch left! Merienda starts at 3:00 - get turon and banana cue ready.")
+                        : Lang.T("1 oras na lang ang tanghalian! Lutuin lang ang kaya pang ibenta.", "1 hour of lunch left! Only cook what you can still sell."));
+                }
+                if (MeriendaToday && !announcedMerienda && IsMerienda)
+                {
+                    announcedMerienda = true;
+                    Sfx.Play("bell", 0.7f);
+                    Toast(Lang.T("Merienda na! Ang mga customer ay gusto ng turon, banana cue at inumin.", "Merienda time! Customers now want turon, banana cue and drinks."));
                 }
                 if (!warnedLastCall && ServiceTimeLeft > 0f && ServiceTimeLeft < 20f)
                 {
@@ -231,6 +256,7 @@ namespace Carinderia
             lenderPaidToday = 0;
             lenderShortToday = false;
             PickDailyGoal();
+            SetupDayEvent();
             CheckSukiLoan();
             if (!Data.tutorialDone && !TutorialActive && Data.day == 1) StartTutorial();   // new players only (Settings > Replay guide for others)
             DeliverMorningOrder();
@@ -241,6 +267,7 @@ namespace Carinderia
                 Toast(Lang.T("Walang sangkap. Tap ang \"Umorder\" para magpa-deliver.", "No ingredients. Tap \"Order\" to get a delivery."));
             else
                 Toast(Lang.T("Tap ang kusina para lumapit, tapos tap ang kalan para magluto.", "Tap the kitchen to zoom in, then tap a stove to cook."));
+            AnnounceDayEvent();
         }
 
         // =====================================================================
@@ -296,8 +323,9 @@ namespace Carinderia
         void OpenStall()
         {
             CurrentPhase = Phase.Service;
-            ServiceTimeLeft = ServiceSeconds;
-            warnedHourLeft = warnedLastCall = false;
+            MeriendaToday = GameDatabase.Recipes.Any(r => r.merienda && IsUnlocked(r.id));
+            ServiceTimeLeft = ServiceLength;
+            warnedHourLeft = warnedLastCall = announcedMerienda = false;
             Spawner.Begin(Data.ServingSpots);
             Toast(Lang.T("Bukas na! Lumapit sa kahera, tap ang ulam o kanin, tapos tap ang customer.", "We're open! Zoom to the counter, tap a dish or the rice, then tap a customer."));
         }
@@ -467,6 +495,11 @@ namespace Carinderia
                 if (!RicePot.TakeCup()) { Toast(Lang.T("Ubos na ang kanin! Nagsasaing pa...", "Out of rice! More is cooking...")); return; }
                 stars = 2f;
             }
+            else if (GameDatabase.IsDrink(SelectedItem))
+            {
+                if (!TakeDrink(SelectedItem)) return;
+                stars = 2f;
+            }
             else
             {
                 if (!Trays.TryGetValue(SelectedItem, out DishTray tray) || !tray.Take(out stars))
@@ -531,7 +564,7 @@ namespace Carinderia
             mastery[r.id] = GetMastery(r.id) + 1;
             b.StartCooking(r, stars);
             ActiveModal = Modal.None;
-            Sfx.Play("sizzle");
+            Sfx.Play(r.merienda ? "fry" : "sizzle");
             Toast(r.name + Lang.T(" niluluto... ", " cooking... ") + new string('*', stars));
         }
 
@@ -554,6 +587,8 @@ namespace Carinderia
             var needed = new HashSet<string> { GameDatabase.RiceIngredientId };
             foreach (var r in UnlockedRecipes) foreach (var id in r.ingredients.Keys) needed.Add(id);
             // Rice (bigas) always first: almost every customer wants kanin, and it's easy to forget.
+            // Drinks are always on the list (they don't belong to a recipe).
+            foreach (var d in GameDatabase.DrinkIds) needed.Add(d);
             return GameDatabase.Ingredients.Where(i => needed.Contains(i.id) || GetPantry(i.id) > 0)
                                            .OrderBy(i => i.id == GameDatabase.RiceIngredientId ? 0 : 1).ToList();
         }
@@ -667,6 +702,13 @@ namespace Carinderia
         // =====================================================================
         public int GetPantry(string id) => pantry.TryGetValue(id, out int v) ? v : 0;
         public void AddPantry(string id, int n) => pantry[id] = Mathf.Max(0, GetPantry(id) + n);
+
+        /// <summary>A delivered pack goes into the pantry: a case of drinks becomes its bottles / cups.</summary>
+        public void ReceiveIngredient(string id, int packs)
+        {
+            var ing = GameDatabase.GetIngredient(id);
+            AddPantry(id, packs * (ing != null ? Mathf.Max(1, ing.servingsPerPack) : 1));
+        }
 
         /// <summary>Instant purchase straight into the pantry. Only used by tests and debugging;
         /// players order deliveries instead (GameManager.Delivery.cs).</summary>
@@ -907,6 +949,7 @@ namespace Carinderia
                 foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
                 RicePot.DrawLabel();
                 if (Builder.RiceCounter != null && Builder.RiceCounter.gameObject.activeInHierarchy) Builder.RiceCounter.DrawLabel();
+                if (Builder.Drinks != null && Builder.Drinks.gameObject.activeInHierarchy) Builder.Drinks.DrawLabel();
                 foreach (var t in Trays.Values) if (t.gameObject.activeInHierarchy) t.DrawLabel(SelectedItem == t.Recipe.id);
                 Spawner.DrawLabels();
                 Builder.DrawSeatLabels();
@@ -1012,7 +1055,8 @@ namespace Carinderia
             string rep = Data.reputation.ToString("0.0");
             UiKit.PillBox(new Rect(M + TopH + 12f, py, UiKit.PillWidth(rep, true), ph), "star", rep);
 
-            string day = Lang.T("Araw ", "Day ") + Data.day + (CurrentPhase == Phase.Service ? "  ·  " + ClockText() : "");
+            string day = Lang.T("Araw ", "Day ") + Data.day + (TodayEvent != DayEvent.None ? "  ·  " + EventName(TodayEvent) : "")
+                         + (CurrentPhase == Phase.Service ? "  ·  " + ClockText() : "");
             string tag; Color tagColor;
             switch (CurrentPhase)
             {
@@ -1022,6 +1066,7 @@ namespace Carinderia
                     string lt = left >= 60 ? (left / 60) + "h " + (left % 60).ToString("00") + "m" : left + "m";
                     if (ServiceTimeLeft <= 0f) { tag = Lang.T("Huling customer", "Last customers"); tagColor = UiKit.Gray; }
                     else if (ServiceTimeLeft < 20f) { tag = Lang.T("Huling tawag · " + lt, "Last call · " + lt); tagColor = UiKit.Red; }
+                    else if (IsMerienda) { tag = "Merienda · " + lt + Lang.T("", " left"); tagColor = UiKit.Pink; }
                     else if (left <= 60) { tag = Lang.T("Natitira: " + lt, lt + " left"); tagColor = UiKit.Orange; }
                     else { tag = Lang.T("Tanghalian · " + lt, "Lunch · " + lt + " left"); tagColor = UiKit.Green; }
                     break;
@@ -1045,8 +1090,10 @@ namespace Carinderia
 
         string ClockText()
         {
-            float t = 1f - ServiceTimeLeft / ServiceSeconds;
-            int minutes = OpenMinute + Mathf.RoundToInt(t * ServiceGameMinutes); // 10:30 -> 15:00
+            float e = ServiceElapsed;
+            int minutes = e <= ServiceSeconds
+                ? OpenMinute + Mathf.RoundToInt(e / ServiceSeconds * ServiceGameMinutes)                                 // 10:30 -> 3:00 PM
+                : OpenMinute + ServiceGameMinutes + Mathf.RoundToInt((e - ServiceSeconds) / MeriendaSeconds * MeriendaGameMinutes); // -> 5:00 PM
             int h = minutes / 60, m = minutes % 60;
             string ampm = h >= 12 ? "PM" : "AM";
             int h12 = h > 12 ? h - 12 : h;
@@ -1120,12 +1167,13 @@ namespace Carinderia
             {
                 int left = LunchMinutesLeft;
                 string lt = left >= 60 ? (left / 60) + "h " + (left % 60).ToString("00") + "m" : left + "m";
-                string txt = over ? Lang.T("Tapos na ang tanghalian", "Lunch is over")
-                                  : Lang.T("Hanggang 3:00 PM · " + lt + " pa", "Until 3:00 PM · " + lt + " left");
+                string txt = over ? Lang.T("Tapos na ang benta", "Selling is over")
+                           : IsMerienda ? Lang.T("Merienda hanggang 5:00 PM · " + lt + " pa", "Merienda until 5:00 PM · " + lt + " left")
+                           : Lang.T("Tanghalian hanggang 3:00 PM · " + lt + " pa", "Lunch until 3:00 PM · " + lt + " left");
                 var ts = UiKit.Label(18, Color.white, TextAnchor.MiddleCenter, true);
                 float tw = ts.CalcSize(new GUIContent(txt)).x + 50f;
                 var tr = new Rect(r.xMax - tw - 24f, r.y + 20f, tw, 36f);
-                GUI.Box(tr, GUIContent.none, UiKit.Slice(over ? UiKit.Gray : left <= 60 ? UiKit.Orange : UiKit.DarkGreen, 18f, 18));
+                GUI.Box(tr, GUIContent.none, UiKit.Slice(over ? UiKit.Gray : IsMerienda ? UiKit.Pink : left <= 60 ? UiKit.Orange : UiKit.DarkGreen, 18f, 18));
                 UiKit.DrawIcon(new Rect(tr.x + 12f, tr.y + 8f, 20f, 20f), "clock", Color.white);
                 GUI.Label(new Rect(tr.x + 30f, tr.y, tr.width - 34f, tr.height), txt, ts);
             }
@@ -1172,10 +1220,13 @@ namespace Carinderia
                     continue;
                 }
                 int can = BatchesPossible(rec);
-                bool noTime = lunch && ServiceTimeLeft < SecondsToSell(rec);   // won't be ready in time to sell
+                // Won't be ready in time to sell: ulam only sell at lunch, merienda snacks until 5 PM
+                float sellLeft = rec.merienda ? ServiceTimeLeft : MeriendaToday ? LunchSecondsLeft : ServiceTimeLeft;
+                bool noTime = lunch && sellLeft < SecondsToSell(rec);
                 GUI.Label(new Rect(pad, y + 8f, 220f, 32f), rec.name, name);
                 string infoText = noTime
                     ? (over ? Lang.T("Wala nang customer - hindi na ito mabebenta", "No more customers - this won't sell")
+                            : IsMerienda && !rec.merienda ? Lang.T("Merienda na - hindi na bibili ng ulam", "It's merienda - nobody buys ulam now")
                             : Lang.T("Kulang na ang oras para maibenta ito", "Not enough lunch left to sell this"))
                     : rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(rec.pricePerServing) + Lang.T(" bawat isa", " each") +
                       (can > 0 ? Lang.T(" · kaya: " + can + " kaldero", " · can cook " + can) : "");
@@ -1261,6 +1312,8 @@ namespace Carinderia
             if (wagesPaidToday > 0) notes.Add(Lang.T("Sahod ng staff: -", "Staff wages: -") + GameDatabase.Peso(wagesPaidToday));
             if (messLeftToday > 0)
                 notes.Add(Lang.T("Kalat na hindi nawalis: ", "Spills left: ") + messLeftToday + " (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)");
+            string tomorrow = TomorrowEventText();
+            if (tomorrow.Length > 0) notes.Insert(0, tomorrow);
             var spoiling = GameDatabase.Ingredients.Where(i => i.perishable && GetPantry(i.id) > 0)
                                                     .Select(i => i.Name + " x" + GetPantry(i.id)).ToList();
             if (spoiling.Count > 0)
@@ -1379,8 +1432,17 @@ namespace Carinderia
             {
                 if (rec.unlockCost <= 0) continue;
                 var captured = rec;
-                y = UpgradeRow(x, y, lw, Lang.T("Bagong recipe: ", "New recipe: ") + rec.name, rec.unlockCost, IsUnlocked(rec.id),
-                    () => { Data.unlockedRecipes.Add(captured.id); Toast(Lang.T("Bagong recipe: " + captured.name + "!", "New recipe unlocked: " + captured.name + "!")); });
+                string label = rec.merienda
+                    ? Lang.T("Merienda: ", "Merienda: ") + rec.name + Lang.T(" (bukas ang benta 3-5 PM)", " (opens a 3-5 PM rush)")
+                    : Lang.T("Bagong recipe: ", "New recipe: ") + rec.name;
+                y = UpgradeRow(x, y, lw, label, rec.unlockCost, IsUnlocked(rec.id),
+                    () =>
+                    {
+                        Data.unlockedRecipes.Add(captured.id);
+                        Toast(captured.merienda
+                            ? Lang.T("Bagong merienda: " + captured.name + "! May benta na rin mula 3 hanggang 5 PM.", "New merienda: " + captured.name + "! You'll also sell from 3 to 5 PM now.")
+                            : Lang.T("Bagong recipe: " + captured.name + "!", "New recipe unlocked: " + captured.name + "!"));
+                    });
             }
 
             // Staff: each one does a single job; wage is paid every closing.
