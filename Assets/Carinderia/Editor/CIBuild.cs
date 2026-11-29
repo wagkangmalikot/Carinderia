@@ -96,6 +96,8 @@ namespace Carinderia.EditorTools
                 PlayerSettings.WebGL.nameFilesAsHashes = true;     // new file names every build: phones never mix an old cached file with a new one
                 PlayerSettings.WebGL.maximumMemorySize = 1024;                         // iPhone Safari kills tabs that grow too big
                 PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Medium);
+                PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Master); // fastest code
+                PlayerSettings.gpuSkinning = true;                                     // animate characters on the GPU, not the CPU
                 EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;  // phones decode ASTC natively
                 if (Directory.Exists(path)) Directory.Delete(path, true);
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

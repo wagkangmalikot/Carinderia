@@ -131,7 +131,13 @@ namespace Carinderia
             Palm(new Vector3(0.8f, 0f, 11.6f), 7f);
             Cloud(new Vector3(-8f, 8.5f, 26f)); Cloud(new Vector3(9f, 9.5f, 27f)); Cloud(new Vector3(1f, 11f, 30f));
 
-            Outline.ApplyTo(root);
+            // Background scenery never needs shadows; in the browser it also skips the ink outlines (half the draw calls)
+            foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            if (!Performance.Web) Outline.ApplyTo(root);
             StaticBatchingUtility.Combine(root.gameObject);
             return root;
         }

@@ -103,7 +103,14 @@ namespace Carinderia
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Browsers: -1 lets the page's own animation frame drive the game. Any fixed number makes Unity fall back
+            // to a timer, which stutters badly on iPhone / iPad Safari.
+            Application.targetFrameRate = -1;
+            Performance.ApplyWebQuality();
+#else
             Application.targetFrameRate = 60;
+#endif
             // Landscape either way up; screen stays on while playing.
             Screen.autorotateToLandscapeLeft = true;
             Screen.autorotateToLandscapeRight = true;

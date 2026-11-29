@@ -153,7 +153,7 @@ namespace Carinderia
             }
             light.color = new Color(1f, 0.96f, 0.9f);
             light.intensity = 1.05f;
-            light.shadows = LightShadows.Soft;
+            light.shadows = Performance.Web ? LightShadows.Hard : LightShadows.Soft;   // soft shadows are slow in browsers
             light.shadowStrength = 0.45f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.66f, 0.64f, 0.62f);

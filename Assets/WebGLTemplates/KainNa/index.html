@@ -67,10 +67,31 @@
       productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
       // keep the save (written to persistentDataPath) in the browser's storage between visits
       autoSyncPersistentDataPath: true,
-      // phones have 3x screens: render at most 2x so it stays smooth
-      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      // phones / tablets have 2-3x screens: render at a lower ratio so it stays smooth (iPad reports itself as a Mac,
+      // so touch support is the tell)
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, (navigator.maxTouchPoints || 0) > 0 ? 1.25 : 1.5),
       matchWebGLToCanvasSize: true,
     };
+
+    // Still slow? Drop to 1x pixels after a few seconds of play (rough frames-per-second check).
+    function watchFps(unity) {
+      var frames = 0, start = 0, checks = 0;
+      function tick(t) {
+        if (!start) start = t;
+        frames++;
+        if (t - start >= 4000) {
+          var fps = frames * 1000 / (t - start);
+          if (fps < 40 && unity.Module && unity.Module.devicePixelRatio > 1) {
+            unity.Module.devicePixelRatio = 1;
+            window.dispatchEvent(new Event("resize"));
+          }
+          frames = 0; start = t;
+          if (++checks >= 3) return;
+        }
+        requestAnimationFrame(tick);
+      }
+      setTimeout(function () { requestAnimationFrame(tick); }, 3000);
+    }
 
     function showError(text) {
       document.querySelector("#msg").textContent = text;
@@ -82,8 +103,9 @@
     script.onload = function () {
       createUnityInstance(canvas, config, function (p) {
         document.querySelector("#fill").style.width = (100 * p) + "%";
-      }).then(function () {
+      }).then(function (unity) {
         document.querySelector("#loading").style.display = "none";
+        watchFps(unity);
       }).catch(function (e) {
         showError("Sorry, the game couldn't start: " + e);
       });
