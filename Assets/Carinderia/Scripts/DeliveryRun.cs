@@ -17,6 +17,10 @@ namespace Carinderia
         const float WalkSpeed = 2.2f;
 
         public Action onDrop;
+        public string modelName = "Rider";
+        public Action onDone;
+        public float dropPause = 0.35f;     // how long they stand at the drop spot
+        public string dropClip;             // e.g. "Place" while handing over / collecting
         public bool Dropped { get; private set; }
 
         Transform bike, seatedRider, walker, walkerVisual, carried;
@@ -32,7 +36,7 @@ namespace Carinderia
         {
             bike = bikeT; seatedRider = seatedRiderT; walker = walkerT; walkerVisual = walkerVisualT; carried = carriedBox;
             if (walkerVisual != null && walkerVisual.childCount > 0)
-                anim = CharacterAnimator.Attach(walkerVisual.GetChild(0).gameObject, "Rider", "Carry");
+                anim = CharacterAnimator.Attach(walkerVisual.GetChild(0).gameObject, modelName, carriedBox != null ? "Carry" : "Walk");
             bikeStart = start; bikePark = park;
             walkIn = pathIn;
             walkOut = new List<Vector3>(pathIn);
@@ -71,12 +75,18 @@ namespace Carinderia
                     break;
 
                 case Step.WalkIn:
-                    if (FollowPath(walkIn, dt)) { step = Step.Drop; wait = 0.35f; }
+                    if (FollowPath(walkIn, dt))
+                    {
+                        step = Step.Drop; wait = dropPause;
+                        if (dropClip != null) walker.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);   // face the counter
+                        if (anim != null && dropClip != null) anim.Play(dropClip);
+                    }
                     break;
 
                 case Step.Drop:
                     if ((wait -= dt) > 0f) break;
                     if (carried != null) carried.gameObject.SetActive(false);
+                    if (anim != null && dropClip == "Place") anim.Play("Cheer", 0.15f);   // a little wave goodbye
                     Dropped = true;
                     onDrop?.Invoke();
                     waypoint = 0;
@@ -98,6 +108,7 @@ namespace Carinderia
                     if (Move(bike, bikeStart, BikeSpeed * dt, false))
                     {
                         step = Step.Done;
+                        onDone?.Invoke();
                         Destroy(gameObject);
                     }
                     break;

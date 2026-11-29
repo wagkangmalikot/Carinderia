@@ -26,7 +26,8 @@ namespace Carinderia
         public DiningTable table;
 
         // A seat can be offered when nobody is on it, its plate is gone and its table is wiped.
-        public bool Free => occupant == null && !dirty && (table == null || !table.stained);
+        public bool locked;             // part of an upgrade not bought yet (the extra table)
+        public bool Free => !locked && occupant == null && !dirty && (table == null || !table.stained);
 
         public Vector3 Forward
         {

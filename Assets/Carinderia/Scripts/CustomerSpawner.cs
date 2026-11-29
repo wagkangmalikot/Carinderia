@@ -19,6 +19,7 @@ namespace Carinderia
             { "Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger" };
 
         public bool Spawning;
+        public IReadOnlyList<Customer> Active { get { Cleanup(); return active; } }
         public int ActiveCount { get { Cleanup(); return active.Count; } }
         /// <summary>Customers at the counter waiting for food or change.</summary>
         public int WaitingCount
@@ -64,9 +65,41 @@ namespace Carinderia
         void Cleanup()
         {
             active.RemoveAll(c => c == null);
+            CleanPayLine();
             if (queue.RemoveAll(c => c == null || !c.InQueue) > 0) queueDirty = true;   // someone gave up
             for (int i = 0; i < slots.Length; i++)
                 if (slots[i] == null || !slots[i].InLine) slots[i] = null;
+        }
+
+        // ---- Payment line: after the food stand, customers line up at the cashier -------------------
+        readonly List<Customer> payLine = new List<Customer>();
+        public int PayLineCount { get { CleanPayLine(); return payLine.Count; } }
+        public Customer PayFront { get { CleanPayLine(); return payLine.Count > 0 ? payLine[0] : null; } }
+
+        /// <summary>Order complete: leave the food spot (the next in line steps up) and join the cashier line.</summary>
+        public void SendToPay(Customer c)
+        {
+            if (c.Slot >= 0 && c.Slot < slots.Length && slots[c.Slot] == c) slots[c.Slot] = null;
+            CleanPayLine();
+            payLine.Add(c);
+            c.GoToPayLine(PayPosition(payLine.Count - 1, GameManager.Instance.Builder), payLine.Count == 1);
+            AdvanceQueue();
+        }
+
+        void CleanPayLine()
+        {
+            if (payLine.RemoveAll(c => c == null || c.State != CustomerState.ToPay && c.State != CustomerState.Paying) == 0) return;
+            for (int i = 0; i < payLine.Count; i++)
+                if (payLine[i].State == CustomerState.ToPay) payLine[i].MoveInPayLine(PayPosition(i, GameManager.Instance.Builder), i == 0);
+        }
+
+        /// <summary>Front of the payment line stands at the cashier; the rest wait beside it, away from the food.</summary>
+        static Vector3 PayPosition(int i, StallBuilder layout)
+        {
+            if (layout.CustomerSlotX == 0f)   // grey-box layout: a short line off to the right
+                return new Vector3(2.6f + i * 0.9f, layout.CustomerY, layout.CustomerSlotZ - 0.4f);
+            if (i == 0) return new Vector3(layout.CustomerSlotX, layout.CustomerY, layout.CustomerSlotZ);
+            return new Vector3(layout.CustomerSlotX + 0.85f * i, layout.CustomerY, layout.CustomerSlotZ - 0.4f);
         }
 
         Customer TrySpawn(Dictionary<string, int> forcedOrder = null)
@@ -84,6 +117,17 @@ namespace Carinderia
             GameObject go;
             bool isModel = false;
             string pick = CustomerModels[Random.Range(0, CustomerModels.Length)];
+            var regular = forcedOrder == null ? gm.PickRegular() : null;
+            if (regular != null && gm.FreeServings(regular.favorite) <= 0) regular = null;   // their usual is sold out today
+            bool dineIn = Random.value < 0.6f;   // decided first: dine-in customers order bigger
+            var order = forcedOrder ?? (regular == null ? GenerateOrder(gm, dineIn) : null);
+            if (forcedOrder == null && regular == null && order == null) return null;      // nothing left to sell: they walk by
+            if (regular != null)
+            {
+                pick = regular.model;
+                order = new Dictionary<string, int> { { regular.favorite, 1 } };
+                if (gm.FreeServings(GameDatabase.RiceId) > 0) order[GameDatabase.RiceId] = 1;
+            }
             if (layout.UsingModels && ModelLibrary.Has(pick))
             {
                 go = new GameObject("Customer (" + pick + ")");
@@ -107,14 +151,16 @@ namespace Carinderia
             Sfx.Play("bell", 0.8f);
             if (queued)
             {
-                c.Init(forcedOrder ?? GenerateOrder(gm), QueuePosition(queue.Count, layout), exit, patience, -1, isModel, isModel ? pick : null, true);
+                c.Init(order, QueuePosition(queue.Count, layout), exit, patience, -1, isModel, isModel ? pick : null, true);
                 queue.Add(c);
             }
             else
             {
-                c.Init(forcedOrder ?? GenerateOrder(gm), SlotPosition(free, slots.Length, layout), exit, patience, free, isModel, isModel ? pick : null);
+                c.Init(order, SlotPosition(free, slots.Length, layout), exit, patience, free, isModel, isModel ? pick : null);
                 slots[free] = c;
             }
+            if (forcedOrder == null) c.SetDineIn(dineIn);
+            if (regular != null) c.MakeRegular(regular.id, regular.name, gm.RegularVisits(regular.id) > 0);
             active.Add(c);
             return c;
         }
@@ -149,43 +195,55 @@ namespace Carinderia
         /// food (and the vendor), and in the counter view no head hides another. It sits 0.4 m further back than
         /// the cashier spot so their faces clear the display case's roof. Centred layout: single file to the street.
         /// </summary>
+        /// <summary>The food stand spot: in front of the display trays, left of the cashier.</summary>
+        static float FoodStandX(StallBuilder layout) => layout.CustomerSlotX - 1.6f;
+
         static Vector3 QueuePosition(int i, StallBuilder layout)
         {
             if (layout.CustomerSlotX == 0f)
                 return new Vector3(0f, layout.CustomerY, layout.CustomerSlotZ - 1.1f - i * QueueGap);
             const float step = 0.85f;
-            return new Vector3(layout.CustomerSlotX - step * (i + 1), layout.CustomerY, layout.CustomerSlotZ - 0.4f);
+            float leftmost = FoodStandX(layout) - (Mathf.Max(1, GameManager.Instance.Spawner.SlotCount) - 1) * layout.SlotSpacing;
+            return new Vector3(leftmost - step * (i + 1), layout.CustomerY, layout.CustomerSlotZ - 0.4f);
         }
 
         static Vector3 SlotPosition(int i, int count, StallBuilder layout)
         {
             // Cashier layout: spots side by side going outward from the cashier. Centred layout: spread on the counter.
-            float x = layout.CustomerSlotX != 0f ? layout.CustomerSlotX + i * layout.SlotSpacing
+            float x = layout.CustomerSlotX != 0f ? FoodStandX(layout) - i * layout.SlotSpacing
                                                  : (i - (count - 1) / 2f) * layout.SlotSpacing;
             return new Vector3(x, layout.CustomerY, layout.CustomerSlotZ);
         }
 
-        static Dictionary<string, int> GenerateOrder(GameManager gm)
+        /// <summary>Customers only order what you can still serve: food on the trays or cooking right now, minus what
+        /// people already in line have asked for. Null when nothing is left.</summary>
+        static Dictionary<string, int> GenerateOrder(GameManager gm, bool dineIn = false)
         {
-            // Customers order from what you cooked today (the menu board).
-            var menu = gm.MenuToday.Count > 0 ? gm.MenuToday.ToList() : gm.UnlockedRecipes.Select(r => r.id).ToList();
+            var free = new Dictionary<string, int>();
+            foreach (var rec in gm.UnlockedRecipes) { int n = gm.FreeServings(rec.id); if (n > 0) free[rec.id] = n; }
+            if (free.Count == 0) return null;
             var order = new Dictionary<string, int>();
 
-            int ulam = Random.value < 0.3f ? 2 : 1;
+            int ulam = Random.value < (dineIn ? 0.5f : 0.3f) ? 2 : 1;   // sitting down = hungrier
             for (int i = 0; i < ulam; i++)
             {
+                var menu = free.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList();
+                if (menu.Count == 0) break;
                 string id = menu[Random.Range(0, menu.Count)];
                 order[id] = (order.TryGetValue(id, out int n) ? n : 0) + 1;
+                free[id]--;
             }
 
             float r = Random.value;
-            int rice = r < 0.15f ? 0 : r < 0.75f ? 1 : 2; // construction workers want extra rice!
+            int rice = dineIn ? (r < 0.55f ? 1 : 2) : r < 0.15f ? 0 : r < 0.75f ? 1 : 2; // diners always take rice
+            rice = Mathf.Min(rice, gm.FreeServings(GameDatabase.RiceId));
             if (rice > 0) order[GameDatabase.RiceId] = rice;
             return order;
         }
 
         public void ClearAll()
         {
+            payLine.Clear();
             foreach (var c in active) if (c != null) Destroy(c.gameObject);
             active.Clear();
             queue.Clear();

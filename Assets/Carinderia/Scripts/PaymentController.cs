@@ -20,6 +20,7 @@ namespace Carinderia
         {
             customer = c;
             c.State = CustomerState.Paying;
+            c.StartPaying();
             total = c.Total;
             paid = ChoosePayment(total);
             attempts = 0;
@@ -32,10 +33,10 @@ namespace Carinderia
         }
 
         CashDrawer Drawer => GameManager.Instance != null && GameManager.Instance.Builder != null ? GameManager.Instance.Builder.Drawer : null;
-        Rect topPanel, bottomPanel;
+        Rect topPanel, bottomPanel, moneyRow;
 
         /// <summary>True if a screen point (GUI units) is on the payment panels, so drawer taps under them are ignored.</summary>
-        public bool IsOnPanel(Vector2 gui) => topPanel.Contains(gui) || bottomPanel.Contains(gui);
+        public bool IsOnPanel(Vector2 gui) => topPanel.Contains(gui) || bottomPanel.Contains(gui) || moneyRow.Contains(gui);
 
         /// <summary>Tapped a coin/bill in the 3D cash drawer.</summary>
         public void TakeFromDrawer(int value)
@@ -160,17 +161,40 @@ namespace Carinderia
             Color gc = gm.Data.hideChange ? UiKit.Brown : left == 0 ? UiKit.DarkGreen : left < 0 ? UiKit.Red : UiKit.Brown;
             Cell(3, Lang.T("Ibinibigay", "Giving"), GameDatabase.Peso(GivenSum), gc);
 
-            // Labels on the drawer compartments
-            if (Drawer != null)
-                foreach (var slot in Drawer.Slots)
-                    gm.WorldChip(slot.transform.position + Vector3.up * 0.09f, null, GameDatabase.Peso(slot.value),
-                                 slot.value >= 50 ? CashDrawer.BillColor(slot.value) : UiKit.Card);
+            // (No value chips on the drawer compartments: the big money buttons below already show each value.)
 
             bottomPanel = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight - 100f, pw, 88f);
             string hint = !string.IsNullOrEmpty(feedback) ? feedback
                         : due == 0 ? Lang.T("Sakto ang bayad. I-tap ang Ibigay.", "Exact payment. Tap Give.")
-                        : Lang.T("I-tap ang barya at pera sa kaha para sa sukli.", "Tap coins and bills in the drawer to make the change.");
-            GUI.Box(new Rect(bottomPanel.x + 80f, bottomPanel.y - 52f, pw - 160f, 44f), hint, UiKit.Message);
+                        : Lang.T("I-tap ang barya at pera para sa sukli.", "Tap the coins and bills to make the change.");
+            GUI.Box(new Rect(bottomPanel.x + 80f, bottomPanel.y - 48f, pw - 160f, 40f), hint, UiKit.Message);
+
+            // Big, finger-sized money buttons (the 3D drawer above still works too)
+            float mh = 96f, mg = 10f;
+            float mw = (pw - mg * (SukliMoney.Length - 1)) / SukliMoney.Length;
+            moneyRow = new Rect(bottomPanel.x, bottomPanel.y - 56f - mh, pw, mh);
+            for (int i = 0; i < SukliMoney.Length; i++)
+            {
+                int v = SukliMoney[i];
+                var b = new Rect(moneyRow.x + i * (mw + mg), moneyRow.y, mw, mh);
+                bool coin = v < 50;
+                if (GUI.Button(b, GUIContent.none, UiKit.Button(UiKit.Card, 20))) TakeFromDrawer(v);
+                if (coin)
+                {
+                    float d = Mathf.Min(54f, mw - 20f);
+                    var face = new Rect(b.center.x - d / 2f, b.y + 8f, d, d);
+                    GUI.Box(face, GUIContent.none, UiKit.Slice(CashDrawer.CoinColor(v) * 0.82f, d / 2f, 32));
+                    GUI.Box(new Rect(face.x + 4f, face.y + 4f, d - 8f, d - 8f), GUIContent.none, UiKit.Slice(CashDrawer.CoinColor(v), d / 2f - 4f, 32));
+                    GUI.Label(face, v.ToString(), UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                }
+                else
+                {
+                    var bill = new Rect(b.x + 8f, b.y + 12f, mw - 16f, 46f);
+                    GUI.Box(bill, GUIContent.none, UiKit.Slice(CashDrawer.BillColor(v), 8f, 12));
+                    GUI.Label(bill, v.ToString(), UiKit.Label(24, Color.white, TextAnchor.MiddleCenter, true));
+                }
+                GUI.Label(new Rect(b.x, b.yMax - 32f, b.width, 26f), GameDatabase.Peso(v), UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleCenter, true));
+            }
             GUI.enabled = given.Count > 0;
             if (GUI.Button(new Rect(bottomPanel.x, bottomPanel.y + 8f, 200f, 72f), Lang.T("Bawas", "Undo"), UiKit.Button(UiKit.Gray, 26)))
             { given.RemoveAt(given.Count - 1); ChangeEdited(); }
@@ -203,7 +227,7 @@ namespace Carinderia
 
             if (g == correct)
             {
-                int tip = Mathf.RoundToInt(c.Happiness * Mathf.Max(0f, c.AvgStars - 1f) * 5f);
+                int tip = Mathf.RoundToInt(c.Happiness * Mathf.Max(0f, c.AvgStars - 1f) * 5f * (1f + 0.1f * GameManager.Instance.Data.Cozy));
                 bool firstTry = attempts == 1;
                 string msg = (firstTry ? Lang.T("Tamang sukli! ", "Correct change! ") : Lang.T("Ayos na ang sukli. ", "Change fixed. ")) + Lang.T("\"Salamat po!\"", "\"Thank you!\"") + (tip > 0 ? " Tip +" + GameDatabase.Peso(tip) : "");
                 gm.OnPaymentDone(c, total, tip, firstTry, msg);

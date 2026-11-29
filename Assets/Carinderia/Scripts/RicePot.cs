@@ -4,14 +4,20 @@ namespace Carinderia
 {
     /// <summary>
     /// Kaldero ng kanin. Tap when empty to magsaing (uses 1 kilo bigas = 8 tasa).
-    /// Tap when it has rice to select "Kanin" for serving.
+    /// Cooked rice goes straight to the rice tray on the counter (Cups), leaving the pot empty so you can cook a
+    /// reserve. Rice cooked while the tray still has rice stays in the pot as a reserve (Reserve) and refills the
+    /// tray by itself when the tray runs out (or tap the pot to move it now).
     /// A hired rice cook (staff) keeps it going: starts another kilo when it runs low (if you have bigas).
     /// </summary>
     public class RicePot : MonoBehaviour
     {
         public const float CookTime = 5f;
         public float labelHeight = 1.4f;
+        /// <summary>Cups on the counter's rice tray, ready to serve.</summary>
         public int Cups { get; private set; }
+        /// <summary>Cooked cups still in the pot, waiting to refill the tray.</summary>
+        public int Reserve { get; private set; }
+        public int TotalCups => Cups + Reserve;
 
         bool cooking;
         float timer;
@@ -38,8 +44,18 @@ namespace Carinderia
                 if (timer <= 0f)
                 {
                     cooking = false;
-                    Cups += GameDatabase.RiceCupsPerKilo;
-                    gm.Toast(Lang.T("Luto na ang kanin! (+" + GameDatabase.RiceCupsPerKilo + " tasa)", "Rice is cooked! (+" + GameDatabase.RiceCupsPerKilo + " cups)"));
+                    if (Cups == 0)
+                    {
+                        Cups = GameDatabase.RiceCupsPerKilo;
+                        gm.Toast(Lang.T("Luto na ang kanin! Nasa display na (+" + GameDatabase.RiceCupsPerKilo + " tasa). Pwede ka nang magsaing ulit.",
+                                        "Rice is cooked and on the display (+" + GameDatabase.RiceCupsPerKilo + " cups). The pot is free for more."));
+                    }
+                    else
+                    {
+                        Reserve += GameDatabase.RiceCupsPerKilo;
+                        gm.Toast(Lang.T("Luto na ang reserbang kanin (" + Reserve + " tasa). Ilalagay sa display pag naubos.",
+                                        "Reserve rice is ready (" + Reserve + " cups). It refills the display when that runs out."));
+                    }
                 }
             }
             UpdateVisual();
@@ -48,11 +64,24 @@ namespace Carinderia
         void OnTapped()
         {
             var gm = GameManager.Instance;
-            if (Cups > 0) { gm.Select(GameDatabase.RiceId); return; }
             if (cooking) { gm.Toast(Lang.T("Nagsasaing pa... ", "Rice still cooking... ") + Mathf.CeilToInt(timer) + "s"); return; }
-            if (gm.GetPantry(GameDatabase.RiceIngredientId) <= 0) { gm.Toast(Lang.T("Walang bigas! Bumili sa palengke.", "No rice! Buy some at the market.")); return; }
+            if (Reserve > 0)   // move the reserve to the counter now
+            {
+                Cups += Reserve;
+                gm.Toast(Lang.T("Inilagay ang " + Reserve + " tasa sa display.", "Moved " + Reserve + " cups to the display."));
+                Reserve = 0;
+                Sfx.Play("tap");
+                return;
+            }
+            if (gm.GetPantry(GameDatabase.RiceIngredientId) <= 0)
+            {
+                if (Cups > 0) gm.Select(GameDatabase.RiceId);   // nothing to cook: at least pick up rice for serving
+                else gm.Toast(Lang.T("Walang bigas! Bumili sa \"Umorder\".", "No rice! Buy some with \"Order\"."));
+                return;
+            }
             StartCooking();
-            gm.Toast(Lang.T("Nagsaing ng 1 kilo...", "Cooking 1 kilo of rice..."));
+            gm.Toast(Cups > 0 ? Lang.T("Nagsaing ng reserbang 1 kilo...", "Cooking 1 kilo of reserve rice...")
+                              : Lang.T("Nagsaing ng 1 kilo...", "Cooking 1 kilo of rice..."));
         }
 
         /// <summary>For the rice cook staff: pot is low (2 cups or less), not cooking, and there is bigas.</summary>
@@ -61,7 +90,7 @@ namespace Carinderia
             get
             {
                 var gm = GameManager.Instance;
-                return gm != null && !cooking && Cups <= 2 && gm.GetPantry(GameDatabase.RiceIngredientId) > 0
+                return gm != null && !cooking && Reserve == 0 && Cups <= 2 && gm.GetPantry(GameDatabase.RiceIngredientId) > 0
                        && (gm.CurrentPhase == Phase.Prep || gm.CurrentPhase == Phase.Service);
             }
         }
@@ -85,8 +114,15 @@ namespace Carinderia
 
         public bool TakeCup()
         {
+            if (Cups <= 0 && Reserve > 0) { Cups = Reserve; Reserve = 0; }
             if (Cups <= 0) return false;
             Cups--;
+            if (Cups == 0 && Reserve > 0)   // tray empty: the reserve in the pot refills it
+            {
+                Cups = Reserve;
+                Reserve = 0;
+                GameManager.Instance.Toast(Lang.T("Nilagay ang reserbang kanin sa display.", "Reserve rice moved to the display."));
+            }
             UpdateVisual();
             return true;
         }
@@ -94,6 +130,7 @@ namespace Carinderia
         public void ResetPot()
         {
             Cups = 0;
+            Reserve = 0;
             cooking = false;
             UpdateVisual();
         }
@@ -102,7 +139,7 @@ namespace Carinderia
         {
             if (lid != null) lid.SetActive(cooking); // lid on while cooking
             if (contents == null) return;
-            contents.gameObject.SetActive(Cups > 0 || cooking);
+            contents.gameObject.SetActive(Reserve > 0 || cooking);   // served rice lives on the counter tray
             contents.material.color = cooking ? new Color(0.85f, 0.85f, 0.75f) : Color.white;
         }
 
@@ -114,13 +151,14 @@ namespace Carinderia
             {
                 Vector3 at = transform.position + Vector3.up * Mathf.Min(labelHeight, 0.65f);   // level with the stove chips
                 if (cooking) gm.WorldChip(at, "clock", Mathf.CeilToInt(timer) + "s", UiKit.Orange);
-                else gm.WorldChip(at, "pot", Cups > 0 ? Cups.ToString() : null, Cups > 0 ? UiKit.Card : UiKit.Gray);
+                else gm.WorldChip(at, "pot", Reserve > 0 ? "+" + Reserve : null, Reserve > 0 ? UiKit.Card : UiKit.Gray);
                 return;
             }
             string text = cooking ? Lang.T("Nagsasaing\n", "Cooking rice\n") + Mathf.CeilToInt(timer) + "s"
-                        : Cups > 0 ? Lang.T("Kanin\n" + Cups + " tasa", "Rice\n" + Cups + " cups")
+                        : Reserve > 0 ? Lang.T("Reserba\n" + Reserve + " tasa", "Reserve\n" + Reserve + " cups")
+                        : Cups > 0 ? Lang.T("Kaldero ng kanin\n(tap: reserba)", "Rice pot\n(tap: cook reserve)")
                         : Lang.T("Kaldero ng kanin\n(tap: magsaing)", "Rice pot\n(tap to cook rice)");
-            gm.WorldLabel(transform.position + Vector3.up * labelHeight, text, 140f, gm.SelectedItem == GameDatabase.RiceId);
+            gm.WorldLabel(transform.position + Vector3.up * labelHeight, text, 140f, false);
         }
     }
 }

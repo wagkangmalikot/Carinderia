@@ -65,18 +65,28 @@ namespace Carinderia
             if (n <= 1) orderCart.Remove(ing.id); else orderCart[ing.id] = n - 1;
         }
 
-        /// <summary>Adds what is missing for one more batch, counting the pantry, deliveries on the way and the cart.</summary>
+        /// <summary>Batches planned with Quick add in this order (recipe id -> kaldero count).</summary>
+        readonly Dictionary<string, int> cartPlan = new Dictionary<string, int>();
+
+        /// <summary>Adds what is missing for one more batch (kaldero) of this dish. Shared ingredients (pork for both
+        /// adobo and sinigang) are counted across every dish planned in this order, so each dish gets its own.</summary>
         public void AddMissingToCart(RecipeDef r)
         {
-            int Have(string id) => GetPantry(id) + PendingOf(id) + CartOf(id);
-            int batches = r.ingredients.Min(kv => Have(kv.Key) / kv.Value);
+            int Stock(string id) => GetPantry(id) + PendingOf(id);
+            if (!cartPlan.ContainsKey(r.id)) cartPlan[r.id] = r.ingredients.Min(kv => Stock(kv.Key) / kv.Value);   // what you can already make
+            cartPlan[r.id]++;
             foreach (var kv in r.ingredients)
             {
                 var ing = GameDatabase.GetIngredient(kv.Key);
-                while (Have(kv.Key) < kv.Value * (batches + 1))
+                int need = 0;
+                foreach (var plan in cartPlan) { var pr = GameDatabase.GetRecipe(plan.Key); if (pr != null && pr.ingredients.TryGetValue(kv.Key, out int q)) need += q * plan.Value; }
+                while (Stock(kv.Key) + CartOf(kv.Key) < need)
                     if (!AddToCart(ing)) return;
             }
         }
+
+        /// <summary>Full ingredient cost of one batch (kaldero) of a dish.</summary>
+        public static int BatchCost(RecipeDef r) => r.ingredients.Sum(kv => GameDatabase.GetIngredient(kv.Key).price * kv.Value);
 
         public bool PlaceOrder()
         {
@@ -86,6 +96,7 @@ namespace Carinderia
             Data.money -= cost;
             var items = new Dictionary<string, int>(orderCart);
             orderCart.Clear();
+            cartPlan.Clear();
             Sfx.Play("buy");
 
             if (DayDelivery)
@@ -174,6 +185,7 @@ namespace Carinderia
         {
             if (ActiveModal != Modal.None) return;
             orderCart.Clear();
+            cartPlan.Clear();
             ActiveModal = Modal.Order;
             Sfx.Play("tap");
         }
@@ -197,6 +209,7 @@ namespace Carinderia
             if (UiKit.PanelWithHeader(r, Lang.T("Umorder ng sangkap", "Order ingredients"), when, UiKit.Orange, "truck"))
             {
                 orderCart.Clear();
+                cartPlan.Clear();
                 ActiveModal = Modal.None;
                 return;
             }
@@ -211,6 +224,7 @@ namespace Carinderia
             float rowH = 84f;
             var items = MarketIngredients();
             Rect content = new Rect(0, 0, listW, rowH * items.Count);
+            UiKit.DragScroll(view, ref orderScroll, content.height, "order");
             orderScroll = GUI.BeginScrollView(view, orderScroll, content);
             var small = UiKit.Label(17, UiKit.Muted, TextAnchor.UpperLeft);
             var name = UiKit.Label(23, UiKit.Brown, TextAnchor.UpperLeft, true);
@@ -220,10 +234,18 @@ namespace Carinderia
             {
                 var ing = items[i];
                 float y = i * rowH;
-                UiKit.RowCard(new Rect(0, y, listW, rowH - 12f));
                 int pending = PendingOf(ing.id);
-                string info = (ing.perishable ? Lang.T("Nasisira magdamag  ·  ", "Spoils overnight  ·  ") : "") +
-                              Lang.T("Meron ", "Have ") + GetPantry(ing.id) + (pending > 0 ? Lang.T("  ·  +" + pending + " parating", "  ·  +" + pending + " on the way") : "");
+                bool isRice = ing.id == GameDatabase.RiceIngredientId;
+                bool riceMissing = isRice && GetPantry(ing.id) + pending + CartOf(ing.id) == 0;
+                if (riceMissing)   // no rice anywhere: make the row stand out
+                    GUI.Box(new Rect(0, y, listW, rowH - 12f), GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.66f), 18f, 20, UiKit.Orange, 4f));
+                else UiKit.RowCard(new Rect(0, y, listW, rowH - 12f));
+                string info = riceMissing
+                    ? Lang.T("Huwag kalimutan! Halos lahat ay may kanin.  ·  1 kilo = " + GameDatabase.RiceCupsPerKilo + " tasa",
+                             "Don't forget! Almost everyone orders rice.  ·  1 kg = " + GameDatabase.RiceCupsPerKilo + " cups")
+                    : (ing.perishable ? Lang.T("Nasisira magdamag  ·  ", "Spoils overnight  ·  ") : "") +
+                      Lang.T("Meron ", "Have ") + GetPantry(ing.id) + (pending > 0 ? Lang.T("  ·  +" + pending + " parating", "  ·  +" + pending + " on the way") : "") +
+                      (isRice ? Lang.T("  ·  1 kilo = " + GameDatabase.RiceCupsPerKilo + " tasa", "  ·  1 kg = " + GameDatabase.RiceCupsPerKilo + " cups") : "");
                 // Picture of the ingredient (rendered from its 3D model) on a soft round plate
                 float tx = 18f;
                 var pic = UiKit.IngredientPic(ing.id);
@@ -256,9 +278,13 @@ namespace Carinderia
             int qi = 0;
             foreach (var rec in UnlockedRecipes)
             {
-                if (GUI.Button(new Rect(rx, ry, rightW, 60), Lang.T("+ Para sa 1 ", "+ For 1 ") + rec.name, UiKit.Button(quick[qi++ % quick.Length], 22)))
+                // One tap = ingredients for one kaldero (a whole batch), not one plate: say so, with cost vs sales.
+                string label = "+ " + rec.name + Lang.T("  (1 kaldero = " + rec.servingsPerBatch + " order)", "  (1 pot = " + rec.servingsPerBatch + " plates)") + "\n" +
+                               Lang.T("Sangkap " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Benta " + GameDatabase.Peso(rec.pricePerServing * rec.servingsPerBatch),
+                                      "Ingredients " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Sells " + GameDatabase.Peso(rec.pricePerServing * rec.servingsPerBatch));
+                if (GUI.Button(new Rect(rx, ry, rightW, 60), label, UiKit.Button(quick[qi++ % quick.Length], 17)))
                     AddMissingToCart(rec);
-                ry += 66;
+                ry += 64;
             }
 
             float by = r.yMax - 26f - 84f;

@@ -54,6 +54,11 @@ namespace Carinderia
         public const int StockerHire = 500, StockerWage = 40;
         public const int CookHire = 400, CookWage = 40;
         public const int SukiLoanAmount = 250;
+        /// <summary>"5-6": borrow 5, pay back 6 — 20% interest, collected daily over LenderDays closings.</summary>
+        public const float LenderInterest = 0.20f;
+        public const int LenderDays = 10;
+        public const int LenderLateFee = 20;
+        public static int LenderLimit(int day) => Mathf.Min(3000, 1000 + (day / 3) * 250);
 
         public static readonly List<IngredientDef> Ingredients = new List<IngredientDef>
         {
@@ -157,7 +162,16 @@ namespace Carinderia
         public List<IntEntry> mastery = new List<IntEntry>();
         public List<string> unlockedRecipes = new List<string> { "adobo", "sinigang" };
         public int loan; // suki loan still owed
+        public int lenderOwed;   // 5-6 loan: total still owed (principal + 20%)
+        public int lenderDaily;  // 5-6 loan: hulog collected at each closing
+        public int lenderMissed; // days the hulog could not be paid in full
         public List<IntEntry> morningDelivery = new List<IntEntry>(); // ordered after closing, arrives next morning
         public bool staffCleaner, staffStocker, staffCook;            // hired helpers (each does one job)
+        public bool tutorialDone;                                     // first-day guide finished or skipped
+        public bool extraTable;                                       // 3rd dining table (3 more seats)
+        public bool decorPlants, decorTv, decorLights;                // cozy decorations: each = +1 Cozy
+        /// <summary>Cozy points from decorations: +10% tips and +0.01 reputation per closing, each.</summary>
+        public int Cozy => (decorPlants ? 1 : 0) + (decorTv ? 1 : 0) + (decorLights ? 1 : 0);
+        public List<IntEntry> regularVisits = new List<IntEntry>();   // times each regular has been served
     }
 }

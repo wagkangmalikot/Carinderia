@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace Carinderia
@@ -77,7 +78,7 @@ namespace Carinderia
 
         static readonly Color Wood = new Color(0.55f, 0.38f, 0.22f);
         static readonly Color Concrete = new Color(0.62f, 0.62f, 0.6f);
-        static readonly Color Street = new Color(0.62f, 0.64f, 0.69f);
+        static readonly Color Street = new Color(0.4f, 0.42f, 0.47f);    // asphalt
         static readonly Color Wall = new Color(0.9f, 0.85f, 0.7f);
         static readonly Color Steel = new Color(0.75f, 0.77f, 0.8f);
 
@@ -90,7 +91,7 @@ namespace Carinderia
             gm.Trays.Clear();
             gm.Burners.Clear();
             thirdBurnerObjects.Clear();
-            Seats.Clear();
+            Seats.Clear(); extraTableObjects.Clear(); extraSeats.Clear();
             Tables.Clear();
             RiceCounter = null;
             deliveryBoxes.Clear();
@@ -105,7 +106,7 @@ namespace Carinderia
             {
                 SetupCamera(gm, 5.15f, new Vector3(0f, 10f, -11.78f));
                 BuildWithModels(gm);
-                KitchenFocus = new Vector3(0.25f, 1.3f, 2.2f); KitchenHalfWidth = 4.6f;   // wide enough that the stoves clear the side buttons KitchenEdgeZ = 1.2f;
+                KitchenFocus = new Vector3(0.25f, 1.3f, 2.2f); KitchenHalfWidth = 4.6f; KitchenEdgeZ = 1.2f;   // wide enough that the stoves clear the side buttons
                 CounterFocus = new Vector3(1.3f, 1.2f, -3.6f);  CounterHalfWidth = 3.9f; CounterEdgeZ = -2.0f;   // focus between trays and cashier
                 DiningFocus = new Vector3(0f, 0.6f, -0.35f);  DiningHalfWidth = 3.1f;
                 BuildStorageRoom(-6.6f, -4.0f, -1.4f, 2.6f, floorY);
@@ -120,6 +121,8 @@ namespace Carinderia
                 BuildStorageRoom(-9.2f, -6.6f, -1.4f, 2.6f, 0f);
             }
             UsingModels = models;
+            Outline.ApplyTo(root);     // ink lines on the pieces built in code (models bring their own)
+            if (models) Surroundings.Build(root, floorY);   // the barangay around the stall
         }
 
         void SetupCamera(GameManager gm, float orthoSize, Vector3 pos)
@@ -136,7 +139,7 @@ namespace Carinderia
             cam.transform.position = pos;
             cam.transform.rotation = Quaternion.Euler(40f, 0f, 0f);
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.74f, 0.88f, 0.96f);   // soft pastel sky
+            cam.backgroundColor = new Color(0.5f, 0.76f, 0.97f);   // clear blue sky
             gm.Cam = cam;
 
             // Cozy lighting: warm sun, soft light shadows, bright ambient so nothing goes dark.
@@ -179,8 +182,18 @@ namespace Carinderia
             traySpacing = 1.15f;
 
             // Street/ground
-            Box("Ground", new Vector3(0f, -0.05f, -2f), new Vector3(40f, 0.1f, 30f), new Color(0.88f, 0.86f, 0.81f));
+            // Grass everywhere, a warm packed-earth lot for the stall, asphalt street with painted lines,
+            // and terracotta pavers where the customers line up.
+            Box("Ground", new Vector3(0f, -0.05f, -2f), new Vector3(40f, 0.1f, 30f), new Color(0.55f, 0.74f, 0.42f));
+            Box("Stall lot", new Vector3(0f, -0.045f, 0.6f), new Vector3(15f, 0.1f, 9.8f), new Color(0.86f, 0.74f, 0.58f));
             Box("Street", new Vector3(0f, -0.04f, -6.0f), new Vector3(40f, 0.1f, 3.4f), Street);
+            for (float lx = -19f; lx < 20f; lx += 2.4f)                                                         // centre dashes
+                Box("Lane dash (ink)", new Vector3(lx, 0.012f, -6.4f), new Vector3(1.2f, 0.01f, 0.1f), new Color(0.98f, 0.82f, 0.25f));
+            Box("Edge line (ink)", new Vector3(0f, 0.012f, -7.5f), new Vector3(40f, 0.01f, 0.07f), new Color(0.95f, 0.95f, 0.92f));
+            Box("Sidewalk", new Vector3(0f, -0.03f, -4.75f), new Vector3(40f, 0.1f, 0.95f), new Color(0.86f, 0.62f, 0.5f));
+            for (float px = -19.5f; px < 20f; px += 0.9f)                                                       // paver joints
+                Box("Paver joint (ink)", new Vector3(px, 0.022f, -4.75f), new Vector3(0.03f, 0.005f, 0.95f), new Color(0.74f, 0.5f, 0.4f));
+            Box("Curb", new Vector3(0f, 0.0f, -5.25f), new Vector3(40f, 0.1f, 0.08f), new Color(0.92f, 0.9f, 0.84f));
 
             // Stall shell (roof hidden so the camera sees inside)
             var stall = ModelLibrary.Spawn("CarinderiaStall", root, Vector3.zero, 180f, Vector3.one);
@@ -264,12 +277,89 @@ namespace Carinderia
                 AddSeat(new Vector3(tx + 0.25f, floor, 0.35f), table);
             }
 
+            // Extra table (Upgrades): a third table in the middle, hidden and locked until bought
+            {
+                Vector3 table = new Vector3(0f, floor, -0.3f);
+                int before = Seats.Count;
+                var t3 = ModelLibrary.Spawn("MonoblocTable", root, table, 180f, Vector3.one);
+                if (t3 != null) extraTableObjects.Add(t3);
+                Tables.Add(new DiningTable { center = table });
+                int objs = root.childCount;
+                AddSeat(new Vector3(-0.25f, floor, -0.95f), table);
+                AddSeat(new Vector3(0.6f, floor, -1.05f), table);
+                AddSeat(new Vector3(0.25f, floor, 0.35f), table);
+                for (int i = objs; i < root.childCount; i++) extraTableObjects.Add(root.GetChild(i).gameObject);   // the chairs
+                for (int i = before; i < Seats.Count; i++) { Seats[i].locked = true; extraSeats.Add(Seats[i]); }
+            }
+
             // Upgrade props
             fan = ModelLibrary.Spawn("ElectricFan", root, new Vector3(3.4f, floor, 0.9f), 310f, Vector3.one);
             if (fan != null)
             {
                 var blades = ModelLibrary.FindDeep(fan.transform, "FanBlades");
                 if (blades != null) blades.gameObject.AddComponent<FanSpin>();
+            }
+            BuildDecor(floor);
+            BuildDiningDoor(floor);
+        }
+
+        // ---- Cozy decorations (bought in Upgrades) ----------------------------------------------
+        GameObject decorPlants, decorTv, decorLights;
+        public bool DecorShown(string id) => id == "plants" ? decorPlants != null && decorPlants.activeSelf
+                                           : id == "tv" ? decorTv != null && decorTv.activeSelf
+                                           : decorLights != null && decorLights.activeSelf;
+
+        void BuildDecor(float floor)
+        {
+            decorPlants = new GameObject("Decor plants");
+            decorPlants.transform.SetParent(root, false);
+            foreach (var z in new[] { -1.7f, 0.9f })
+            {
+                var pot = new GameObject("Potted plant").transform;
+                pot.SetParent(decorPlants.transform, false);
+                pot.localPosition = new Vector3(-3.85f, floor, z);
+                Cylinder("Pot", pot, new Vector3(0f, 0.17f, 0f), new Vector3(0.36f, 0.17f, 0.36f), new Color(0.78f, 0.45f, 0.3f));
+                Cylinder("Soil", pot, new Vector3(0f, 0.345f, 0f), new Vector3(0.32f, 0.01f, 0.32f), new Color(0.35f, 0.24f, 0.16f));
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = i * 60f * Mathf.Deg2Rad;
+                    var leaf = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    leaf.name = "Leaf";
+                    Destroy(leaf.GetComponent<Collider>());
+                    leaf.transform.SetParent(pot, false);
+                    leaf.transform.localPosition = new Vector3(Mathf.Cos(a) * 0.13f, 0.55f + (i % 2) * 0.12f, Mathf.Sin(a) * 0.13f);
+                    leaf.transform.localScale = new Vector3(0.2f, 0.34f, 0.2f);
+                    leaf.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * 25f, 0f, -Mathf.Cos(a) * 25f);
+                    leaf.GetComponent<Renderer>().material.color = i % 2 == 0 ? new Color(0.36f, 0.68f, 0.35f) : new Color(0.46f, 0.76f, 0.4f);
+                }
+            }
+
+            decorTv = new GameObject("Decor TV");
+            decorTv.transform.SetParent(root, false);
+            decorTv.transform.localPosition = new Vector3(-3.85f, floor, -0.4f);
+            decorTv.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);   // screen faces the tables
+            var t = decorTv.transform;
+            Box("TV stand", new Vector3(0f, 0.38f, 0f), new Vector3(0.8f, 0.76f, 0.45f), new Color(0.58f, 0.38f, 0.24f), t);
+            Box("TV", new Vector3(0f, 1.02f, 0f), new Vector3(0.72f, 0.5f, 0.3f), new Color(0.25f, 0.26f, 0.3f), t);
+            Box("TV screen", new Vector3(-0.05f, 1.04f, 0.155f), new Vector3(0.5f, 0.38f, 0.02f), new Color(0.55f, 0.8f, 0.9f), t);
+            Box("TV knob", new Vector3(0.27f, 1.08f, 0.155f), new Vector3(0.07f, 0.07f, 0.02f), new Color(0.9f, 0.75f, 0.3f), t);
+            Box("TV antenna L", new Vector3(-0.08f, 1.42f, 0f), new Vector3(0.02f, 0.36f, 0.02f), new Color(0.8f, 0.8f, 0.82f), t).transform.localRotation = Quaternion.Euler(0f, 0f, 25f);
+            Box("TV antenna R", new Vector3(0.08f, 1.42f, 0f), new Vector3(0.02f, 0.36f, 0.02f), new Color(0.8f, 0.8f, 0.82f), t).transform.localRotation = Quaternion.Euler(0f, 0f, -25f);
+
+            decorLights = new GameObject("Decor string lights");
+            decorLights.transform.SetParent(root, false);
+            Color[] bulbs = { new Color(1f, 0.55f, 0.45f), new Color(1f, 0.85f, 0.4f), new Color(0.55f, 0.85f, 0.6f), new Color(0.55f, 0.75f, 1f) };
+            for (int i = 0; i <= 20; i++)
+            {
+                float x = Mathf.Lerp(-4.1f, 4.1f, i / 20f);
+                float sag = Mathf.Abs(Mathf.Sin(i / 20f * Mathf.PI * 3f)) * 0.14f;   // three gentle swoops
+                var b = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                b.name = "Bulb";
+                Destroy(b.GetComponent<Collider>());
+                b.transform.SetParent(decorLights.transform, false);
+                b.transform.localPosition = new Vector3(x, 2.62f - sag, -4.22f);
+                b.transform.localScale = new Vector3(0.09f, 0.12f, 0.09f);
+                b.GetComponent<Renderer>().material.color = bulbs[i % bulbs.Length];
             }
         }
 
@@ -323,12 +413,18 @@ namespace Carinderia
             return anyDirty;
         }
 
+        /// <summary>Diners go in and out through the dining entrance on the left side only, so nobody walks
+        /// through the cashier (right side) or the food-stand line.</summary>
+        public float DiningDoorX => -gapX;
+        float WalkwayZ => Mathf.Lerp(CustomerSlotZ - 0.4f, StreetZ, 0.55f);   // between the waiting line and the street
+
         public System.Collections.Generic.List<Vector3> PathToSeat(Vector3 from, Seat seat)
         {
-            float gx = seat.position.x < 0f ? -gapX : gapX;
+            float gx = DiningDoorX;
             var path = new System.Collections.Generic.List<Vector3>
             {
-                new Vector3(gx, from.y, from.z),        // along the counter front to the gap
+                new Vector3(from.x, from.y, WalkwayZ),   // step back from the counter, behind the waiting line
+                new Vector3(gx, from.y, WalkwayZ),       // along the walkway to the dining entrance
                 new Vector3(gx, floorY, laneZ),          // into the stall
             };
             path.AddRange(seat.approach);
@@ -338,13 +434,31 @@ namespace Carinderia
 
         public System.Collections.Generic.List<Vector3> PathFromSeat(Seat seat, Vector3 exit)
         {
-            float gx = seat.position.x < 0f ? -gapX : gapX;
+            float gx = DiningDoorX;
             var path = new System.Collections.Generic.List<Vector3>();
             for (int i = seat.approach.Count - 1; i >= 0; i--) path.Add(seat.approach[i]);
             path.Add(new Vector3(gx, floorY, laneZ));
-            path.Add(new Vector3(gx, 0f, StreetZ));
+            path.Add(new Vector3(gx, 0f, StreetZ));      // out the dining exit straight to the street
             path.Add(exit);
             return path;
+        }
+
+        /// <summary>A little "Kainan / Labasan" sign with arrows and a doormat at the dining entrance.</summary>
+        void BuildDiningDoor(float floor)
+        {
+            var t = new GameObject("Dining entrance").transform;
+            t.SetParent(root, false);
+            t.localPosition = new Vector3(DiningDoorX, floor, CounterEdgeZ - 1.4f);
+            Box("Doormat", new Vector3(0f, 0.01f, 0f), new Vector3(0.9f, 0.02f, 1.2f), new Color(0.75f, 0.35f, 0.3f), t);
+            Box("Doormat stripe", new Vector3(0f, 0.022f, 0f), new Vector3(0.7f, 0.006f, 0.12f), new Color(0.98f, 0.85f, 0.4f), t);
+            var post = Box("Sign post", new Vector3(-0.62f, 1.1f, -0.45f), new Vector3(0.06f, 2.2f, 0.06f), new Color(0.45f, 0.32f, 0.22f), t);
+            var board = Box("Sign board", new Vector3(-0.62f, 2.05f, -0.45f), new Vector3(0.72f, 0.36f, 0.05f), new Color(0.3f, 0.65f, 0.45f), t);
+            // two arrows: in (towards the tables) and out (to the street)
+            Box("Arrow in", new Vector3(-0.78f, 2.1f, -0.48f), new Vector3(0.22f, 0.05f, 0.02f), Color.white, t);
+            Box("Arrow in tip", new Vector3(-0.66f, 2.1f, -0.48f), new Vector3(0.07f, 0.12f, 0.02f), Color.white, t).transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            Box("Arrow out", new Vector3(-0.46f, 1.98f, -0.48f), new Vector3(0.22f, 0.05f, 0.02f), new Color(1f, 0.9f, 0.5f), t);
+            Box("Arrow out tip", new Vector3(-0.58f, 1.98f, -0.48f), new Vector3(0.07f, 0.12f, 0.02f), new Color(1f, 0.9f, 0.5f), t).transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            foreach (var c in t.GetComponentsInChildren<Collider>()) Destroy(c);
         }
 
         /// <summary>Put a plate of food on the table in front of the seat.</summary>
@@ -612,6 +726,71 @@ namespace Carinderia
             return run;
         }
 
+        /// <summary>The 5-6 collector rides in on his motorbike (umbrella and all), walks up to the cashier, collects the
+        /// day's hulog (onCollect), waves and rides off. onDone fires when he has left.</summary>
+        public DeliveryRun StartCollectorRun(System.Action onCollect, System.Action onDone)
+        {
+            float parkZ = StreetZ + 0.9f, parkX = CustomerSlotX + 1.7f;
+            var runGo = new GameObject("5-6 collector");
+            runGo.transform.SetParent(root, false);
+            var bike = new GameObject("Collector motorbike").transform;
+            bike.SetParent(runGo.transform, false);
+            Transform seated = null;
+            if (UsingModels && ModelLibrary.Has("Motorbike"))
+            {
+                ModelLibrary.Spawn("Motorbike", bike, Vector3.zero, 0f, Vector3.one);
+                var r = ModelLibrary.Spawn(ModelLibrary.Has("Collector_Seated") ? "Collector_Seated" : "Rider_Seated", bike,
+                                           new Vector3(0f, 0.35f, -0.22f), 0f, Vector3.one);
+                seated = r != null ? r.transform : null;
+            }
+            else
+            {
+                var body = Box("Motorbike body", new Vector3(0f, 0.45f, 0f), new Vector3(0.4f, 0.5f, 1.5f), new Color(0.2f, 0.2f, 0.25f), bike);
+                Destroy(body.GetComponent<Collider>());
+            }
+            // the classic big umbrella on the back of the bike
+            var pole = Cylinder("Umbrella pole", bike, new Vector3(0f, 1.25f, -0.62f), new Vector3(0.03f, 0.75f, 0.03f), new Color(0.75f, 0.75f, 0.78f));
+            Destroy(pole.GetComponent<Collider>());
+            Color[] stripes = { new Color(0.95f, 0.35f, 0.3f), new Color(0.98f, 0.85f, 0.35f), new Color(0.35f, 0.65f, 0.95f), new Color(0.4f, 0.8f, 0.5f) };
+            for (int i = 0; i < 8; i++)
+            {
+                var panel = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(panel.GetComponent<Collider>());
+                panel.name = "Umbrella panel";
+                panel.transform.SetParent(bike, false);
+                float a = i * 45f * Mathf.Deg2Rad;
+                panel.transform.localPosition = new Vector3(Mathf.Sin(a) * 0.32f, 1.98f, -0.62f + Mathf.Cos(a) * 0.32f);
+                panel.transform.localRotation = Quaternion.Euler(0f, i * 45f, 0f) * Quaternion.Euler(-18f, 0f, 0f);
+                panel.transform.localScale = new Vector3(0.48f, 0.08f, 0.66f);
+                panel.GetComponent<Renderer>().material.color = stripes[i % stripes.Length];
+            }
+
+            var walker = new GameObject("Collector").transform;
+            walker.SetParent(runGo.transform, false);
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(walker, false);
+            string model = ModelLibrary.Has("Collector") ? "Collector" : "Rider";
+            if (!(UsingModels && ModelLibrary.Spawn(model, visual, Vector3.zero, 0f, Vector3.one) != null))
+            {
+                var body = Box("Collector body", new Vector3(0f, 0.85f, 0f), new Vector3(0.4f, 1.7f, 0.3f), Color.white, visual);
+                Destroy(body.GetComponent<Collider>());
+            }
+            var path = new System.Collections.Generic.List<Vector3>
+            {
+                new Vector3(parkX - 0.55f, CustomerY, parkZ + 0.15f),
+                new Vector3(CustomerSlotX, CustomerY, CustomerSlotZ),        // at the cashier, where customers pay
+            };
+            var run = runGo.AddComponent<DeliveryRun>();
+            run.modelName = model;
+            run.dropPause = 1.4f;
+            run.dropClip = "Place";
+            run.onDrop = onCollect;
+            run.onDone = onDone;
+            Outline.ApplyTo(runGo.transform);
+            run.Init(bike, seated, walker, visual, null, new Vector3(parkX + 12f, 0f, parkZ), new Vector3(parkX, 0f, parkZ), path);
+            return run;
+        }
+
         public void ReleaseSlot(int slot) => reservedSlots.Remove(slot);
         public void ReleaseAllSlots() => reservedSlots.Clear();
 
@@ -649,23 +828,28 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
-            foreach (var t in Tables)
+            // Chores are big tappable buttons right over the mess: tap the button itself, no hunting for the plate.
+            bool compact = gm.CompactLabels;
+            foreach (var t in Tables.ToList())
             {
                 int plates = t.DirtyPlates;
-                string text = null;
-                if (gm.CompactLabels)
+                Vector3 at = t.center + Vector3.up * (compact ? 1.0f : 1.25f);
+                if (plates > 0)
                 {
-                    if (plates > 0) gm.WorldChip(t.center + Vector3.up * 1.0f, "table", plates.ToString(), UiKit.Teal);
-                    else if (t.stained) gm.WorldChip(t.center + Vector3.up * 1.0f, "broom", null, UiKit.Teal);
-                    continue;
+                    if (gm.WorldButton(at, "table", compact ? plates.ToString()
+                                       : Lang.T("Ligpitin", "Clear plates") + (plates > 1 ? " x" + plates : ""), UiKit.Teal))
+                        gm.ClearTablePlates(t);
                 }
-                if (plates > 0) text = Lang.T("Ligpitin ang pinggan", "Clear plates") + (plates > 1 ? " x" + plates : "") + "\n(tap)";
-                else if (t.stained) text = Lang.T("Punasan ang mesa", "Wipe table") + "\n(tap)";
-                if (text != null) gm.WorldLabel(t.center + Vector3.up * 1.3f, text, 130f, true);
+                else if (t.stained)
+                {
+                    if (gm.WorldButton(at, "broom", compact ? null : Lang.T("Punasan", "Wipe table"), UiKit.Blue))
+                        gm.WipeTable(t);
+                }
             }
-            foreach (var l in LitterItems)
-                if (gm.CompactLabels) gm.WorldChip(l.transform.position + Vector3.up * 0.4f, "broom", null, UiKit.Orange);
-                else gm.WorldLabel(l.transform.position + Vector3.up * 0.55f, Lang.T("Walisin", "Sweep"), 80f, true);
+            foreach (var l in LitterItems.ToList())
+                if (l != null && gm.WorldButton(l.transform.position + Vector3.up * (compact ? 0.4f : 0.5f), "broom",
+                                                compact ? null : Lang.T("Walisin", "Sweep"), UiKit.Orange))
+                    gm.SweepLitter(l);
         }
 
         Burner MakeModelBurner(string name, Vector3 pos, float labelHeight)
@@ -760,11 +944,20 @@ namespace Carinderia
             AddSignText(sign.transform, "CARINDERIA NI INAY");
         }
 
+        readonly System.Collections.Generic.List<GameObject> extraTableObjects = new System.Collections.Generic.List<GameObject>();
+        readonly System.Collections.Generic.List<Seat> extraSeats = new System.Collections.Generic.List<Seat>();
+        public int OpenSeatCount => Seats.Count(s => !s.locked);
+
         public void ApplyUpgrades(SaveData d)
         {
+            foreach (var go in extraTableObjects) if (go != null) go.SetActive(d.extraTable);
+            foreach (var s in extraSeats) s.locked = !d.extraTable;
             foreach (var go in thirdBurnerObjects) if (go != null) go.SetActive(d.burners >= 3);
             if (fan != null) fan.SetActive(d.hasFan);
             if (sign != null) sign.SetActive(d.hasSignage);
+            if (decorPlants != null) decorPlants.SetActive(d.decorPlants);
+            if (decorTv != null) decorTv.SetActive(d.decorTv);
+            if (decorLights != null) decorLights.SetActive(d.decorLights);
             ArrangeTrays();
             SyncStaff(d);
         }

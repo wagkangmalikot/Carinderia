@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -19,7 +19,13 @@ namespace Carinderia
 
         public const float VirtualHeight = 720f;
         public const float BottomBarHeight = 84f;
-        public const float ServiceSeconds = 150f; // 10:30 AM -> 2:00 PM
+        public const float ServiceSeconds = 240f; // 10:30 AM -> 3:00 PM (4 real minutes)
+        const int OpenMinute = 630, ServiceGameMinutes = 270;   // 10:30 AM, 4.5 game hours
+        /// <summary>Game minutes of lunch left (0 once it's over).</summary>
+        public int LunchMinutesLeft => Mathf.CeilToInt(Mathf.Max(0f, ServiceTimeLeft) / ServiceSeconds * ServiceGameMinutes);
+        /// <summary>Real seconds a pot needs to be worth it: cooking + the mini-game + time to actually serve it.</summary>
+        public static float SecondsToSell(RecipeDef r) => r.cookSeconds + 25f;
+        bool warnedHourLeft, warnedLastCall;
 
         // ---------- state ----------
         public SaveData Data { get; private set; }
@@ -39,6 +45,8 @@ namespace Carinderia
         public CookingMiniGame MiniGame { get; private set; }
         public StallBuilder Builder { get; private set; }
         public CameraRig Rig { get; private set; }
+        public AmbientLife Ambient { get; private set; }
+        public DayLight Daylight { get; private set; }
 
         // ---------- day stats ----------
         public float ServiceTimeLeft { get; private set; }
@@ -130,14 +138,21 @@ namespace Carinderia
             Rig.StorageMinZ = Builder.StorageMinZ; Rig.StorageMaxZ = Builder.StorageMaxZ;
             Sfx.Init(gameObject);
             Music.Init(gameObject);
-            StartDay();
+            Ambient = gameObject.AddComponent<AmbientLife>();
+            Daylight = gameObject.AddComponent<DayLight>();
+            Daylight.Setup(Cam, new[] { new Vector3(-1.6f, 2.45f, -0.3f), new Vector3(1.6f, 2.45f, -0.3f), new Vector3(2.6f, 2.35f, -3.0f) });
+            if (ShowMainMenuOnStart) EnterMainMenu();
+            else StartDay();
         }
 
         void Update()
         {
+            if (InMainMenu) { UpdateMainMenu(); return; }
             if (TapInput.BackPressed()) SetQuitPrompt(!quitPrompt);
             if (quitPrompt) return;
 
+            UpdateTutorial();
+            CheckSoldOutOrders();
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
             {
                 HandleWorldTap();
@@ -147,22 +162,36 @@ namespace Carinderia
             if (CurrentPhase == Phase.Service)
             {
                 ServiceTimeLeft -= Time.deltaTime;
+                if (!warnedHourLeft && ServiceTimeLeft > 0f && ServiceTimeLeft < ServiceSeconds * 60f / ServiceGameMinutes)
+                {
+                    warnedHourLeft = true;
+                    Toast(Lang.T("1 oras na lang ang tanghalian! Lutuin lang ang kaya pang ibenta.", "1 hour of lunch left! Only cook what you can still sell."));
+                }
+                if (!warnedLastCall && ServiceTimeLeft > 0f && ServiceTimeLeft < 20f)
+                {
+                    warnedLastCall = true;
+                    Sfx.Play("bell", 0.6f);
+                    Toast(Lang.T("Huling tawag! Wala nang oras magluto - ibenta na lang ang nasa display.", "Last call! No time left to cook - just sell what's on display."));
+                }
                 if (ServiceTimeLeft <= 0f)
                 {
                     ServiceTimeLeft = 0f;
                     Spawner.Spawning = false;
                     if (Spawner.ActiveCount == 0 && ActiveModal == Modal.None)
-                        EnterClosing();
+                    {
+                        // The 5-6 collector rides in for the day's hulog before the stall closes.
+                        if (CollectorVisiting || (Data.lenderOwed > 0 && !lenderCollectedToday)) WaitForCollector();
+                        else EnterClosing();
+                    }
                 }
             }
         }
 
         /// <summary>
-        /// Pop up the pause box when the player switches apps mid-day. OFF for now so screenshots
-        /// (which steal focus from the editor) don't pause the game. Turn back on before release.
-        /// The pause button and the phone's back button still pause.
+        /// Pop up the pause box when the player switches apps mid-day, so they come back to a paused game
+        /// instead of angry customers. The pause button and the phone's back button also pause.
         /// </summary>
-        public static bool AutoPauseOnAppSwitch = false;
+        public static bool AutoPauseOnAppSwitch = true;
 
         void OnApplicationPause(bool paused)
         {
@@ -191,7 +220,12 @@ namespace Carinderia
             leftoversHandled = false;
             leftoverMessage = "";
             loanPaidToday = 0;
+            lenderCollectedToday = false;
+            lenderPaidToday = 0;
+            lenderShortToday = false;
+            PickDailyGoal();
             CheckSukiLoan();
+            if (!Data.tutorialDone && !TutorialActive && Data.day == 1) StartTutorial();   // new players only (Settings > Replay guide for others)
             DeliverMorningOrder();
             bool canCook = UnlockedRecipes.Any(r => BatchesPossible(r) > 0);
             if (Builder.DeliveryBoxes.Count > 0)
@@ -224,9 +258,10 @@ namespace Carinderia
 
         void CheckSukiLoan()
         {
-            if (Data.loan > 0) return;                       // one loan at a time
-            if (Data.money >= CheapestBatchCost()) return;   // can still cook something
-            Data.loan = GameDatabase.SukiLoanAmount;
+            // Safety net: whenever the player can't afford a single batch, the suki vendor tops them up, even if
+            // they already owe her, so the game can never get stuck with no money and no food.
+            if (Data.money >= CheapestBatchCost()) return;
+            Data.loan += GameDatabase.SukiLoanAmount;
             Data.money += GameDatabase.SukiLoanAmount;
             Toast(Lang.T("Pinautang ka ng suki mong tindera: +" + GameDatabase.Peso(GameDatabase.SukiLoanAmount) + ". Babayaran mula sa benta.",
                          "Your suki vendor lent you " + GameDatabase.Peso(GameDatabase.SukiLoanAmount) + ". You'll pay it back from your sales."));
@@ -255,6 +290,7 @@ namespace Carinderia
         {
             CurrentPhase = Phase.Service;
             ServiceTimeLeft = ServiceSeconds;
+            warnedHourLeft = warnedLastCall = false;
             Spawner.Begin(Data.ServingSpots);
             Toast(Lang.T("Bukas na! Lumapit sa kahera, tap ang ulam o kanin, tapos tap ang customer.", "We're open! Zoom to the counter, tap a dish or the rice, then tap a customer."));
         }
@@ -274,7 +310,9 @@ namespace Carinderia
             Builder.ResetSeats();
             ActiveModal = Modal.None;
             SelectedItem = null;
+            SettleGoalAndCozy();
             RepaySukiLoan();
+            CollectLenderHulog();
             CurrentPhase = Phase.Closing;
         }
 
@@ -311,6 +349,7 @@ namespace Carinderia
             if (ActiveModal == Modal.Payment) { HandleDrawerTap(); return; }
             if (ActiveModal != Modal.None) return;
             if (!TapInput.GetTapDown(out Vector2 pos)) return;
+            if (Time.unscaledTime - menuLeftAt < 0.5f) return;   // the tap that pressed Continue isn't a world tap
 
             Vector2 gui = ScreenToGui(pos);
             if (TapIsOnHud(gui)) return;
@@ -348,7 +387,7 @@ namespace Carinderia
         Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
         Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
         Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
-        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 282f);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 364f);
         float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
         bool settingsOpen;
 
@@ -356,6 +395,7 @@ namespace Carinderia
         {
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
             if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui)) return true;
+            if (TapOnTutorialCard(gui) || TapOnWorldButton(gui)) return true;
             return settingsOpen && SettingsPanelRect.Contains(gui);
         }
 
@@ -430,8 +470,29 @@ namespace Carinderia
             }
 
             c.Deliver(SelectedItem, stars);
+            CountGoalServe(SelectedItem);
             Sfx.Play("serve");
-            if (c.OrderComplete) Payment.Open(c);
+            if (!c.OrderComplete) return;
+            if (PayImmediately) { Payment.Open(c); return; }
+            Spawner.SendToPay(c);     // food done: they line up at the cashier
+            Toast(Lang.T("Kumpleto ang order! Pumila na sa kahera para magbayad.", "Order complete! They're lining up at the cashier to pay."));
+        }
+
+        /// <summary>Tests and the old flow: open the payment screen as soon as the order is complete.</summary>
+        public static bool PayImmediately;
+
+        /// <summary>Tap on a customer: serve them at the food stand, or take their payment at the cashier.</summary>
+        public void TapCustomer(Customer c)
+        {
+            if (c.State == CustomerState.ToPay)
+            {
+                if (CurrentPhase != Phase.Service || ActiveModal != Modal.None) return;
+                if (Spawner.PayFront == c && c.AtCashier) { Payment.Open(c); return; }
+                Toast(Lang.T("Nakapila pa sa kahera. Unahin ang nasa harap.", "Still in line for the cashier. Take the one in front first."));
+                return;
+            }
+            if (c.State == CustomerState.Eating) { ServeExtraTo(c); return; }
+            ServeSelectedTo(c);
         }
 
         // =====================================================================
@@ -485,7 +546,9 @@ namespace Carinderia
         {
             var needed = new HashSet<string> { GameDatabase.RiceIngredientId };
             foreach (var r in UnlockedRecipes) foreach (var id in r.ingredients.Keys) needed.Add(id);
-            return GameDatabase.Ingredients.Where(i => needed.Contains(i.id) || GetPantry(i.id) > 0).ToList();
+            // Rice (bigas) always first: almost every customer wants kanin, and it's easy to forget.
+            return GameDatabase.Ingredients.Where(i => needed.Contains(i.id) || GetPantry(i.id) > 0)
+                                           .OrderBy(i => i.id == GameDatabase.RiceIngredientId ? 0 : 1).ToList();
         }
 
         bool TryUnlockRecipe(RecipeDef r)
@@ -503,6 +566,8 @@ namespace Carinderia
         // =====================================================================
         public void OnPaymentDone(Customer c, int moneyIn, int tip, bool correctFirstTry, string message)
         {
+            int usual = RewardRegular(c);
+            if (usual > 0) { tip += usual; message += Lang.T("  \"Natandaan mo ang dati ko!\"", "  \"You remembered my usual!\""); }
             Data.money += moneyIn + tip;
             dayEarnings += moneyIn;
             dayTips += tip;
@@ -511,6 +576,9 @@ namespace Carinderia
             if (correctFirstTry) paymentsCorrect++;
             Sfx.Play(moneyIn > 0 ? "register" : "coin");
             ChangeReputation(c.Happiness > 0.6f ? 0.05f : -0.05f);
+            Vector3 head = c.transform.position + Vector3.up * 1.75f;
+            if (moneyIn > 0) FloatText(head, "+" + GameDatabase.Peso(moneyIn), UiKit.DarkGreen, "coin");
+            if (tip > 0) FloatText(head + Vector3.up * 0.35f, "+" + GameDatabase.Peso(tip) + " tip", UiKit.Gold, "star");
             ActiveModal = Modal.None;
 
             if (c.WantsDineIn && Builder.Seats.Count > 0)
@@ -539,6 +607,12 @@ namespace Carinderia
         }
 
         // ---- Dining cleanup: plates -> wipe table -> sweep floor ----------------------------------
+        /// <summary>One tap clears every used plate on a table.</summary>
+        public void ClearTablePlates(DiningTable t)
+        {
+            foreach (var s in t.seats.ToList()) if (s.dirty) CleanSeat(s);
+        }
+
         public void CleanSeat(Seat seat)
         {
             if (CurrentPhase != Phase.Service && CurrentPhase != Phase.Prep) return;
@@ -706,10 +780,12 @@ namespace Carinderia
         }
 
         /// <summary>Slides a world label sideways/down so it never hides under the HUD buttons or top bar.</summary>
-        Rect KeepClearOfHud(Rect r)
+        public Rect KeepClearOfHud(Rect r)
         {
             const float pad = 6f;
             float left = LeftSlot(0).xMax + pad, right = RightColumn.x - pad, top = M + TopH + pad;
+            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None && !InMainMenu)
+                top += 42f;   // the daily-goal pill sits just under the top bar: keep order bubbles below it
             if (r.y < top) r.y = top;
             bool besideLeftColumn = r.yMax > LeftSlot(0).y && r.y < LeftSlot(1).yMax;
             bool besideRightColumn = r.yMax > RightColumn.y && r.y < RightColumn.yMax;
@@ -745,6 +821,41 @@ namespace Carinderia
             float h = sWorldLabel.CalcHeight(new GUIContent(text), width) + 4f;
             GUI.Box(KeepClearOfHud(new Rect(p.x - width / 2f, p.y - h, width, h)), text, sWorldLabel);
             GUI.color = old;
+        }
+
+        // ---- Tappable world buttons (dining chores): big, bouncing, and the tap doesn't also hit the 3D world ----
+        readonly List<Rect> worldButtons = new List<Rect>(), worldButtonsLast = new List<Rect>();
+        int worldButtonsFrame = -1;
+
+        /// <summary>A big tappable button floating at a world point (e.g. "Clear plates" over a table). True when tapped.</summary>
+        public bool WorldButton(Vector3 world, string icon, string text, Color fill)
+        {
+            if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return false;
+            if (Time.frameCount != worldButtonsFrame)
+            {
+                worldButtonsLast.Clear(); worldButtonsLast.AddRange(worldButtons); worldButtons.Clear();
+                worldButtonsFrame = Time.frameCount;
+            }
+            bool small = CompactLabels;
+            var lab = UiKit.Label(small ? 17 : 20, Color.white, TextAnchor.MiddleLeft, true);
+            float h = small ? 44f : 56f, iconS = small ? 24f : 30f;
+            float tw = string.IsNullOrEmpty(text) ? 0f : lab.CalcSize(new GUIContent(text)).x;
+            float w = Mathf.Max(h, 16f + iconS + (tw > 0f ? 8f + tw : 0f) + 16f);
+            float bounce = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)) * 6f;
+            var r = KeepClearOfHud(new Rect(p.x - w / 2f, p.y - h - bounce, w, h));
+            worldButtons.Add(r);
+            bool hit = GUI.Button(r, GUIContent.none, UiKit.Button(fill, 18));
+            float x = r.x + (w - (iconS + (tw > 0f ? 8f + tw : 0f))) / 2f;
+            UiKit.DrawIcon(new Rect(x, r.y + (h - iconS) / 2f - 3f, iconS, iconS), icon, Color.white);
+            if (tw > 0f) GUI.Label(new Rect(x + iconS + 8f, r.y, tw + 4f, h - 6f), text, lab);
+            return hit;
+        }
+
+        bool TapOnWorldButton(Vector2 gui)
+        {
+            foreach (var r in worldButtons) if (r.Contains(gui)) return true;
+            foreach (var r in worldButtonsLast) if (r.Contains(gui)) return true;
+            return false;
         }
 
         public void Bar(Rect r, float fill, Color c) => UiKit.Bar(r, fill, c);
@@ -796,11 +907,16 @@ namespace Carinderia
                 Builder.DrawStaffLabels();
             }
 
+            if (InMainMenu) { DrawMainMenu(w); return; }
+            if (ActiveModal == Modal.None || ActiveModal == Modal.Payment) DrawFloaters();
             bool hudOn = ActiveModal == Modal.None && !quitPrompt;
             GUI.enabled = hudOn;
             if (CurrentPhase != Phase.Closing) DrawTopBar(w);   // the day summary uses the whole screen
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None)
+            {
                 DrawViewButtons(w);
+                DrawGoalPill(w);
+            }
 
             switch (CurrentPhase)
             {
@@ -816,6 +932,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
             else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);
+            else if (ActiveModal == Modal.Lender) DrawLenderModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)
@@ -824,6 +941,7 @@ namespace Carinderia
                 GUI.Box(new Rect(w / 2f - tw / 2f, VirtualHeight - 150f, tw, 58f), toast, UiKit.Message);
             }
 
+            DrawTutorial(w);
             if (settingsOpen && hudOn) DrawSettings();
             if (quitPrompt) DrawQuitPrompt(w);
         }
@@ -849,6 +967,11 @@ namespace Carinderia
             }
             if (GUI.Button(new Rect(x, r.y + 186f, bw, 70f), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
                 Lang.English = !Lang.English;
+            if (GUI.Button(new Rect(x, r.y + 268f, bw, 70f), Lang.T("Ulitin ang gabay", "Replay guide"), UiKit.Button(UiKit.Orange, 24)))
+            {
+                settingsOpen = false;
+                StartTutorial();
+            }
         }
 
         void DrawQuitPrompt(float w)
@@ -862,12 +985,8 @@ namespace Carinderia
                        : Lang.T("Naka-save ang laro.", "Your game is saved."), sLabel);
             if (GUI.Button(new Rect(r.x + 28, r.yMax - 104, 280, 76), Lang.T("Ituloy", "Resume"), UiKit.Button(UiKit.Green, 28)))
                 SetQuitPrompt(false);
-            if (GUI.Button(new Rect(r.xMax - 308, r.yMax - 104, 280, 76), Lang.T("Umalis", "Quit game"), UiKit.Button(UiKit.Red, 28)))
-            {
-                if (!midDay) SaveGame();
-                Application.Quit();
-                SetQuitPrompt(false); // editor: Quit does nothing
-            }
+            if (GUI.Button(new Rect(r.xMax - 308, r.yMax - 104, 280, 76), Lang.T("Main menu", "Main menu"), UiKit.Button(UiKit.Red, 28)))
+                QuitToMainMenu();
         }
 
         // Freezes cooking timers, patience and the lunch clock while the pause box is open.
@@ -890,7 +1009,16 @@ namespace Carinderia
             string tag; Color tagColor;
             switch (CurrentPhase)
             {
-                case Phase.Service: tag = ServiceTimeLeft > 0f ? Lang.T("Tanghalian", "Lunch rush") : Lang.T("Huling customer", "Last customers"); tagColor = UiKit.Green; break;
+                case Phase.Service:
+                {
+                    int left = LunchMinutesLeft;
+                    string lt = left >= 60 ? (left / 60) + "h " + (left % 60).ToString("00") + "m" : left + "m";
+                    if (ServiceTimeLeft <= 0f) { tag = Lang.T("Huling customer", "Last customers"); tagColor = UiKit.Gray; }
+                    else if (ServiceTimeLeft < 20f) { tag = Lang.T("Huling tawag · " + lt, "Last call · " + lt); tagColor = UiKit.Red; }
+                    else if (left <= 60) { tag = Lang.T("Natitira: " + lt, lt + " left"); tagColor = UiKit.Orange; }
+                    else { tag = Lang.T("Tanghalian · " + lt, "Lunch · " + lt + " left"); tagColor = UiKit.Green; }
+                    break;
+                }
                 case Phase.Prep: tag = Lang.T("Sarado pa", "Closed"); tagColor = UiKit.Gray; break;
                 case Phase.Closing: tag = Lang.T("Sarado na", "Closed"); tagColor = UiKit.Gray; break;
                 default: tag = "Upgrades"; tagColor = UiKit.Blue; break;
@@ -911,7 +1039,7 @@ namespace Carinderia
         string ClockText()
         {
             float t = 1f - ServiceTimeLeft / ServiceSeconds;
-            int minutes = 630 + Mathf.RoundToInt(t * 210f); // 10:30 -> 14:00
+            int minutes = OpenMinute + Mathf.RoundToInt(t * ServiceGameMinutes); // 10:30 -> 15:00
             int h = minutes / 60, m = minutes % 60;
             string ampm = h >= 12 ? "PM" : "AM";
             int h12 = h > 12 ? h - 12 : h;
@@ -934,6 +1062,9 @@ namespace Carinderia
             if (UiKit.IconButton(new Rect(M + 2 * (bw + gap), by, bw, bh), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
                                  InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 21))
                 OpenOrderScreen();
+            if (UiKit.IconButton(new Rect(M + 3 * (bw + gap), by, bw, bh), Lang.T("Utang", "Loan"), UiKit.Gold, "coin",
+                                 Data.lenderOwed > 0 ? "!" : null, UiKit.Red, fontSize: 21))
+                OpenLender();
 
             // Open the stall!
             string open = Lang.T("Buksan na!", "Open the stall!");
@@ -945,7 +1076,7 @@ namespace Carinderia
             GUI.Label(new Rect(orr.x + 94f, orr.y, orr.width - 100f, bh - 7f), open, UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
 
             string hint = ToastActive ? toast
-                : Lang.T("Paghahanda: magluto bago magbukas.  Kanin: ", "Prep: cook before you open.  Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups");
+                : Lang.T("Paghahanda: magluto bago magbukas.  Kanin: ", "Prep: cook before you open.  Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups") + (RicePot.Reserve > 0 ? Lang.T(" (+" + RicePot.Reserve + " reserba)", " (+" + RicePot.Reserve + " reserve)") : "");
             float hw = Mathf.Min(1000f, w - 2f * (74f * K + 3f * M));
             GUI.Box(new Rect(w / 2f - hw / 2f, by - 76f, hw, 58f), hint, UiKit.Message);
         }
@@ -968,41 +1099,111 @@ namespace Carinderia
                 GUI.Box(new Rect(x0 + hw + 16f, by + 4f, (x1 - ew - 16f) - (x0 + hw + 16f), bh - 8f), msg, UiKit.Message);
         }
 
+        Vector2 recipeScroll;
+
         void DrawRecipePicker(float w)
         {
-            float pw = 820f, ph = 560f;
+            float pw = Mathf.Min(900f, w - 40f), ph = 600f;
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f + 20f, pw, ph);
             Panel(r);
             GUI.Box(r, GUIContent.none, sBox);
             GUI.Label(new Rect(r.x + 24, r.y + 16, pw - 48, 44), Lang.T("Ano ang lulutuin?", "What will you cook?"), sTitle);
+            bool lunch = CurrentPhase == Phase.Service, over = lunch && ServiceTimeLeft <= 0f;
+            if (lunch)   // how much lunch is left, top right
+            {
+                int left = LunchMinutesLeft;
+                string lt = left >= 60 ? (left / 60) + "h " + (left % 60).ToString("00") + "m" : left + "m";
+                string txt = over ? Lang.T("Tapos na ang tanghalian", "Lunch is over")
+                                  : Lang.T("Hanggang 3:00 PM · " + lt + " pa", "Until 3:00 PM · " + lt + " left");
+                var ts = UiKit.Label(18, Color.white, TextAnchor.MiddleCenter, true);
+                float tw = ts.CalcSize(new GUIContent(txt)).x + 50f;
+                var tr = new Rect(r.xMax - tw - 24f, r.y + 20f, tw, 36f);
+                GUI.Box(tr, GUIContent.none, UiKit.Slice(over ? UiKit.Gray : left <= 60 ? UiKit.Orange : UiKit.DarkGreen, 18f, 18));
+                UiKit.DrawIcon(new Rect(tr.x + 12f, tr.y + 8f, 20f, 20f), "clock", Color.white);
+                GUI.Label(new Rect(tr.x + 30f, tr.y, tr.width - 34f, tr.height), txt, ts);
+            }
 
-            float y = r.y + 76;
+            // One card per dish: what one pot needs (have / need for each ingredient), then Cook, or Order missing.
+            var name = UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleLeft, true);
+            var info = UiKit.Label(16, UiKit.Muted, TextAnchor.MiddleLeft);
+            var chipText = UiKit.Label(15, UiKit.Brown, TextAnchor.MiddleLeft, true);
+            const float btnW = 210f, pad = 16f;
+            Rect view = new Rect(r.x + 20f, r.y + 70f, pw - 40f, ph - 70f - 84f);
+            float cardW = view.width - 18f, chipsW = cardW - btnW - 3f * pad;
+
+            // lay out first (heights depend on how the chips wrap)
+            var layout = new List<(RecipeDef rec, float h, List<(string label, bool ok, Rect rc)> chips)>();
             foreach (var rec in GameDatabase.Recipes)
             {
-                if (!IsUnlocked(rec.id))
+                if (!IsUnlocked(rec.id)) { layout.Add((rec, 64f, null)); continue; }
+                var chips = new List<(string, bool, Rect)>();
+                float cx = 0f, cy = 0f;
+                foreach (var kv in rec.ingredients)
                 {
-                    GUI.Label(new Rect(r.x + 24, y + 4, 520, 80),
-                        Lang.T("Naka-lock - bilhin sa Upgrades (", "Locked - unlock it in Upgrades (") + GameDatabase.Peso(rec.unlockCost) + ")", sLabelSmall);
-                    GUI.enabled = false;
-                    GUI.Button(new Rect(r.x + 560, y, 236, 70), rec.name + " (lock)", sButton);
-                    GUI.enabled = true;
-                    y += 92f;
+                    int have = GetPantry(kv.Key);
+                    string label = GameDatabase.GetIngredient(kv.Key).Name + "  " + have + "/" + kv.Value;
+                    float cw = chipText.CalcSize(new GUIContent(label)).x + 44f;
+                    if (cx > 0f && cx + cw > chipsW) { cx = 0f; cy += 36f; }
+                    chips.Add((label, have >= kv.Value, new Rect(cx, cy, cw, 30f)));
+                    cx += cw + 8f;
+                }
+                layout.Add((rec, 62f + cy + 30f + 14f, chips));
+            }
+            float contentH = layout.Sum(l => l.h + 10f);
+            UiKit.DragScroll(view, ref recipeScroll, contentH, "recipes");
+            recipeScroll = GUI.BeginScrollView(view, recipeScroll, new Rect(0, 0, cardW, contentH));
+            float y = 0f;
+            foreach (var (rec, h, chips) in layout)
+            {
+                var card = new Rect(0f, y, cardW, h);
+                UiKit.RowCard(card);
+                if (chips == null)   // locked
+                {
+                    GUI.Label(new Rect(pad, y, cardW - btnW - 3f * pad, h - 6f), rec.name + "  ·  " +
+                              Lang.T("Naka-lock - bilhin sa Upgrades (", "Locked - unlock it in Upgrades (") + GameDatabase.Peso(rec.unlockCost) + ")", info);
+                    y += h + 10f;
                     continue;
                 }
                 int can = BatchesPossible(rec);
-                var missing = rec.ingredients.Where(kv => GetPantry(kv.Key) < kv.Value)
-                                             .Select(kv => GameDatabase.GetIngredient(kv.Key).Name).ToList();
-                string info = can > 0
-                    ? rec.servingsPerBatch + " servings, " + GameDatabase.Peso(rec.pricePerServing) + Lang.T(" bawat isa", " each") + "  (mastery " + GetMastery(rec.id) + ")"
-                    : Lang.T("Kulang: ", "Missing: ") + string.Join(", ", missing);
-                GUI.Label(new Rect(r.x + 24, y + 4, 520, 80), info, sLabelSmall);
-                GUI.enabled = can > 0;
-                if (GUI.Button(new Rect(r.x + 560, y, 236, 70), rec.name, sButton)) StartCooking(rec);
-                GUI.enabled = true;
-                y += 92f;
+                bool noTime = lunch && ServiceTimeLeft < SecondsToSell(rec);   // won't be ready in time to sell
+                GUI.Label(new Rect(pad, y + 8f, 220f, 32f), rec.name, name);
+                string infoText = noTime
+                    ? (over ? Lang.T("Wala nang customer - hindi na ito mabebenta", "No more customers - this won't sell")
+                            : Lang.T("Kulang na ang oras para maibenta ito", "Not enough lunch left to sell this"))
+                    : rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(rec.pricePerServing) + Lang.T(" bawat isa", " each") +
+                      (can > 0 ? Lang.T(" · kaya: " + can + " kaldero", " · can cook " + can) : "");
+                GUI.Label(new Rect(pad + 140f, y + 8f, chipsW - 140f, 32f), infoText,
+                          noTime ? UiKit.Label(16, UiKit.Red, TextAnchor.MiddleLeft, true) : info);
+                foreach (var (label, ok, rc) in chips)
+                {
+                    var cr = new Rect(pad + rc.x, y + 50f + rc.y, rc.width, rc.height);
+                    GUI.Box(cr, GUIContent.none, UiKit.Slice(ok ? new Color(0.86f, 0.95f, 0.82f) : new Color(1f, 0.86f, 0.83f), 15f, 15));
+                    UiKit.DrawIcon(new Rect(cr.x + 8f, cr.y + 6f, 18f, 18f), ok ? "check" : "close", ok ? UiKit.DarkGreen : UiKit.Red);
+                    GUI.Label(new Rect(cr.x + 32f, cr.y, cr.width - 36f, cr.height), label, chipText);
+                }
+                var btn = new Rect(cardW - btnW - pad, y + (h - 68f) / 2f, btnW, 68f);
+                if (can > 0 && noTime)
+                {
+                    GUI.enabled = !over;   // after lunch nobody can buy it
+                    if (GUI.Button(btn, Lang.T("Lutuin pa rin", "Cook anyway"), UiKit.Button(UiKit.Gray, 20))) StartCooking(rec);
+                    GUI.enabled = true;
+                }
+                else if (can > 0)
+                {
+                    if (GUI.Button(btn, Lang.T("Lutuin", "Cook"), UiKit.Button(UiKit.Green, 24))) StartCooking(rec);
+                }
+                else if (noTime) { GUI.enabled = false; GUI.Button(btn, Lang.T("Wala nang oras", "No time left"), UiKit.Button(UiKit.Gray, 19)); GUI.enabled = true; }
+                else if (GUI.Button(btn, Lang.T("Umorder ng kulang", "Order missing"), UiKit.Button(UiKit.Orange, 19)))
+                {
+                    ActiveModal = Modal.None;
+                    OpenOrderScreen();
+                    if (ActiveModal == Modal.Order) AddMissingToCart(rec);
+                }
+                y += h + 10f;
             }
+            GUI.EndScrollView();
 
-            if (GUI.Button(new Rect(r.x + pw - 220, r.y + ph - 70, 196, 54), Lang.T("Kanselahin", "Cancel"), sButton))
+            if (GUI.Button(new Rect(r.x + pw - 220, r.y + ph - 74, 196, 68), Lang.T("Kanselahin", "Cancel"), UiKit.Button(UiKit.Gray, 22)))
                 ActiveModal = Modal.None;
         }
 
@@ -1044,6 +1245,12 @@ namespace Carinderia
             if (dayTips == 0 && served > 0) notes.Add(Lang.T("Tip: ang 2-3 star na ulam ay may tip", "Hint: 2-3 star dishes earn tips"));
             if (loanPaidToday > 0 || Data.loan > 0)
                 notes.Add(Lang.T("Bayad sa suki: ", "Suki loan paid: ") + GameDatabase.Peso(loanPaidToday) + Lang.T(" (natitira ", " (left ") + GameDatabase.Peso(Data.loan) + ")");
+            notes.Add((GoalDone ? Lang.T("Goal natapos! +", "Goal done! +") + GameDatabase.Peso(GoalReward) + " +0.1 rep"
+                                : Lang.T("Goal: ", "Goal: ") + GoalText + " (" + GoalProgress + "/" + GoalTarget + ")"));
+            if (RegularsServedToday > 0) notes.Add(Lang.T("Suki na napagsilbihan: ", "Regulars served: ") + RegularsServedToday);
+            if (lenderPaidToday > 0 || Data.lenderOwed > 0)
+                notes.Add(Lang.T("Hulog sa 5-6: ", "5-6 payment: ") + GameDatabase.Peso(lenderPaidToday) + Lang.T(" (utang pa ", " (owed ") + GameDatabase.Peso(Data.lenderOwed) + ")"
+                          + (lenderShortToday ? Lang.T(" — kulang! +multa", " — short! +late fee") : ""));
             if (wagesPaidToday > 0) notes.Add(Lang.T("Sahod ng staff: -", "Staff wages: -") + GameDatabase.Peso(wagesPaidToday));
             if (messLeftToday > 0)
                 notes.Add(Lang.T("Kalat na hindi nawalis: ", "Spills left: ") + messLeftToday + " (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)");
@@ -1147,14 +1354,20 @@ namespace Carinderia
         void DrawUpgradeRows(Rect area)
         {
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (4 + recipes + 3) * 72f + 44f + 72f;
+            float contentH = (8 + recipes + 3) * 72f + 44f + 72f;
             float lw = area.width - 24f;
+            UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
             float x = 0f, y = 0f;
             y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
             y = UpgradeRow(x, y, lw, Lang.T("Ikalawang pwesto sa counter (2 customer sabay)", "2nd serving spot (serve 2 at once)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
+            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na mesa (3 pang upuan para sa kakain dito)", "Extra dining table (3 more seats for dine-in)"), 900, Data.extraTable, () => Data.extraTable = true);
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
             y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
+            // Cozy decorations: each +10% tips and a little reputation every day.
+            y = UpgradeRow(x, y, lw, Lang.T("Halaman sa paso (Cozy +1: +10% tip)", "Potted plants (Cozy +1: +10% tips)"), 300, Data.decorPlants, () => Data.decorPlants = true);
+            y = UpgradeRow(x, y, lw, Lang.T("Lumang TV para sa kumakain (Cozy +1)", "Old TV for diners (Cozy +1)"), 900, Data.decorTv, () => Data.decorTv = true);
+            y = UpgradeRow(x, y, lw, Lang.T("Christmas lights sa harap (Cozy +1)", "String lights out front (Cozy +1)"), 400, Data.decorLights, () => Data.decorLights = true);
             foreach (var rec in GameDatabase.Recipes)
             {
                 if (rec.unlockCost <= 0) continue;

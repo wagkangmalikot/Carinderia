@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kain Na!">
+  <meta name="theme-color" content="#FFF4E0">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="icon" href="icon.png">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #FFF4E0;
+                 -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+    #unity-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; display: block;
+                    background: #FFF4E0; outline: none; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+               gap: 18px; background: #FFF4E0; font-family: -apple-system, system-ui, sans-serif; color: #6B4226; z-index: 2; }
+    #loading img { width: min(60vw, 420px); height: auto; }
+    #bar { width: min(60vw, 360px); height: 14px; border-radius: 7px; background: #F1DFC0; overflow: hidden; }
+    #fill { width: 0%; height: 100%; background: #F28C28; border-radius: 7px; transition: width 0.2s; }
+    #msg { font-size: 15px; opacity: 0.8; text-align: center; padding: 0 20px; }
+    /* The game is landscape only: ask to turn the phone sideways */
+    #rotate { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+              gap: 16px; background: #FFF4E0; color: #6B4226; font-family: -apple-system, system-ui, sans-serif;
+              font-size: 20px; font-weight: 600; text-align: center; z-index: 3; padding: 24px; }
+    #rotate .phone { width: 46px; height: 80px; border: 5px solid #6B4226; border-radius: 10px; animation: turn 1.6s ease-in-out infinite; }
+    @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(90deg); } }
+    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading">
+    <img src="logo.png" alt="Kain Na!">
+    <div id="bar"><div id="fill"></div></div>
+    <div id="msg">Loading the carinderia...</div>
+  </div>
+  <div id="rotate">
+    <div class="phone"></div>
+    <div>Turn your phone sideways to play</div>
+    <div style="font-size:15px;font-weight:400;opacity:0.8">Tip: Share &rarr; Add to Home Screen for full screen</div>
+  </div>
+  <script>
+    var canvas = document.querySelector("#unity-canvas");
+    var buildUrl = "Build";
+    var config = {
+      dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+      frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+      workerUrl: buildUrl + "/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+      codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: buildUrl + "/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // keep the save (written to persistentDataPath) in the browser's storage between visits
+      autoSyncPersistentDataPath: true,
+      // phones have 3x screens: render at most 2x so it stays smooth
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      matchWebGLToCanvasSize: true,
+    };
+
+    function showError(text) {
+      document.querySelector("#msg").textContent = text;
+      document.querySelector("#loading").style.display = "flex";
+    }
+
+    var script = document.createElement("script");
+    script.src = buildUrl + "/{{{ LOADER_FILENAME }}}";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (p) {
+        document.querySelector("#fill").style.width = (100 * p) + "%";
+      }).then(function () {
+        document.querySelector("#loading").style.display = "none";
+      }).catch(function (e) {
+        showError("Sorry, the game couldn't start: " + e);
+      });
+    };
+    script.onerror = function () { showError("Couldn't download the game. Check your connection and reload."); };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>

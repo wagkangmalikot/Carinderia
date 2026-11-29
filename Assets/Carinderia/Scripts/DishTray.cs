@@ -43,6 +43,7 @@ namespace Carinderia
             AvgStars = (AvgStars * Servings + stars * n) / (Servings + n);
             Servings += n;
             UpdateVisual();
+            Juice.Pop(this, 0.18f);
         }
 
         public bool Take(out float stars)

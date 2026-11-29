@@ -39,7 +39,7 @@ namespace Carinderia
             _ => new Color(0.98f, 0.82f, 0.36f),
         };
 
-        static Color CoinColor(int v) => v == 5 || v == 20 ? Gold : Silver;
+        public static Color CoinColor(int v) => v == 5 || v == 20 ? Gold : Silver;
         static float CoinRadius(int v) => v switch { 1 => 0.03f, 5 => 0.034f, 10 => 0.036f, _ => 0.042f };
 
         /// <summary>Builds the drawer with its centre at <paramref name="top"/> (on the table surface).</summary>
@@ -106,6 +106,7 @@ namespace Carinderia
                     coins++;
                 }
                 shown.Add(holder.gameObject);
+                Juice.Drop(holder, 0.09f, shown.Count * 0.04f);
             }
         }
 

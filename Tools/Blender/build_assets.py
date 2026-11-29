@@ -144,6 +144,9 @@ GLASS_MAT = None
 SOFT_BEVEL = 0.0     # (old modifier bevel; boxes and cylinders are now rounded per part, see ROUND_*)
 ROUND_FRAC = 0.24    # every box edge is rounded by this fraction of its smallest side...
 ROUND_MAX = 0.09     # ...up to this many metres (big walls stay crisp-ish, small parts become pebbles)
+OUTLINE_W = 0.009    # ink outline thickness on people (metres)
+OUTLINE_PROPS = True
+OUTLINE_PROP_W = 0.006
 ROUND_MIN = 0.004    # thinner than this: no rounding (paper-thin trims)
 ROUND_SEG = 3
 SMOOTH_ANGLE = 38.0  # degrees: edges flatter than this shade smooth (round things), sharper ones stay crisp
@@ -192,6 +195,7 @@ class Part:
         self.deform = self.bm.verts.layers.deform.verify()
         self.bone = 0          # index into BONES; every new part is weighted 100% to it (rigid skinning)
         self.rigged = False
+        self.outline = False   # people: add a thin inverted-hull ink outline when the mesh is made
 
     @staticmethod
     def _mat(loc, rot, scale):
@@ -207,6 +211,22 @@ class Part:
                 dv.clear()
                 dv[self.bone] = 1.0
         return verts
+
+    def _add_outline(self, w):
+        """Inverted hull: a copy of every part pushed out along its normals, faces flipped, ink coloured.
+        With normal back-face culling (Unity's default) only its rim shows, as a cartoon outline."""
+        bm = self.bm
+        bm.normal_update()
+        old = list(bm.verts)
+        normals = {v: v.normal.copy() for v in old}
+        ret = bmesh.ops.duplicate(bm, geom=old + list(bm.edges) + list(bm.faces))
+        for v_old, v_new in ret["vert_map"].items():
+            if v_old in normals:
+                v_new.co = v_old.co + normals[v_old] * w
+        new_faces = [g for g in ret["geom"] if isinstance(g, bmesh.types.BMFace)]
+        bmesh.ops.reverse_faces(bm, faces=new_faces)
+        for f in new_faces:
+            f[self.col] = C["lash"]
 
     def on(self, bone_name):
         """Following parts are skinned to this bone."""
@@ -233,6 +253,8 @@ class Part:
 
     def cyl(self, r, h, loc, ci, seg=12, r_top=None, rot=(0, 0, 0), caps=True, rnd=None):
         seg = round_segments(seg, max(r, r_top or 0.0))
+        if self.outline:
+            seg = max(10, min(18, int(round(max(r, r_top or 0.0) * 90))))
         verts = bmesh.ops.create_cone(self.bm, cap_ends=caps, cap_tris=False, segments=seg,
                                       radius1=r, radius2=r if r_top is None else r_top, depth=h)["verts"]
         if caps:   # round the rim of the caps (only the cap edges, so the sides stay one smooth surface)
@@ -254,6 +276,9 @@ class Part:
         size = r * max(scale)
         seg = round_segments(seg, size, lo=14, hi=40)
         rings = max(rings * 2, seg // 2) if size > 0.04 else max(rings, 8)
+        if self.outline:   # people: lighter (they are small on a phone screen; smooth shading hides facets)
+            seg = max(10, min(22, int(round(size * 75))))
+            rings = max(6, seg // 2)
         verts = bmesh.ops.create_uvsphere(self.bm, u_segments=seg, v_segments=rings, radius=r)["verts"]
         if half:
             below = [v for v in verts if v.co.z < -1e-4]
@@ -292,6 +317,10 @@ class Part:
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         uv = self.bm.loops.layers.uv.new("UVMap")
+        if self.outline:
+            self._add_outline(OUTLINE_W)
+        elif OUTLINE_PROPS and getattr(mat, "name", "") != "Glass":
+            self._add_outline(OUTLINE_PROP_W)     # props: a slightly thinner line
         for f in self.bm.faces:
             u = swatch_uv(f[self.col])
             for loop in f.loops:
@@ -309,7 +338,7 @@ class Part:
                 ob.vertex_groups.new(name=bn)
         # Smooth shading everywhere; the EdgeSplit below keeps flat faces flat and corners crisp.
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-        if SOFT_BEVEL > 0:   # rounded, toy-like edges on every hard corner (applied on export)
+        if SOFT_BEVEL > 0 and not self.outline:   # rounded, toy-like edges on every hard corner (applied on export)
             bv = ob.modifiers.new("Soft", "BEVEL")
             bv.width = SOFT_BEVEL
             bv.segments = 3
@@ -565,16 +594,11 @@ def build_display_counter(mat, coll):
     p.cyl(0.015, 2.9, (0, -0.36, 0.98), C["steel"], seg=10, rot=(0, math.pi / 2, 0))   # handrail
     for x in (-1.3, 1.3):
         p.box((0.025, 0.06, 0.025), (x, -0.335, 0.97), C["steel"])
-    # Tall open display section (0.72 m) so the food on the trays is fully visible under the roof.
-    p.box((2.95, 0.53, 0.03), (0, 0.02, 1.675), C["steel"])
-    p.box((3.0, 0.03, 0.09), (0, -0.25, 1.72), C["awning_red"])                         # roof trim
-    p.box((3.0, 0.032, 0.03), (0, -0.252, 1.755), C["cream_white"])
-    for x in (-1.45, 1.45):
-        p.box((0.03, 0.5, 0.72), (x, 0.02, 1.30), C["steel"])
+    # Open top (no roof, posts or glass): in the counter view nothing sits between the camera and the
+    # customers' faces, and the food on the trays is in plain view. Just a low red-and-cream rim.
+    p.box((3.0, 0.03, 0.05), (0, -0.25, 1.0), C["awning_red"])                          # front rim
+    p.box((3.0, 0.032, 0.02), (0, -0.252, 1.035), C["cream_white"])
     ob = p.to_object("DisplayCounter", mat, coll=coll)
-    glass = Part()
-    glass.box((2.88, 0.47, 0.70), (0, 0.02, 1.30), C["glass"])
-    g_ob = glass.to_object("Glass", GLASS_MAT, ob, coll)  # give this a transparent material in Unity
     return ob
 
 
@@ -695,125 +719,234 @@ BONE_DEF = {  # name: (head, tail, parent)
 }
 
 
-def chibi_head(p, skin, hair, hz, style, iris, headphones=False, hat=False):
-    """Big chibi head: glossy anime eyes, sculpted hair clumps. Face points -Y. All parts on the Head bone."""
-    R = HEAD_R
-    p.on("Head").sphere(R, (0, 0, hz), skin, scale=(1.08, 1.0, 0.97), seg=24, rings=16)
-    fy = -R * 0.9                                                    # just inside the face surface
-    iris_c = C[iris]
+# ---- Semi-chibi people (approved prototype style: Tools/Blender/proto_person.py) ----
+PROTO_HR, PROTO_HZ = 0.235, 1.35   # prototype head; scaled onto the game's HEAD_R / head centre
+
+
+class _HeadSpace:
+    """Wraps a Part so prototype head/hair code (built around PROTO_HZ at PROTO_HR) lands on a game head."""
+
+    def __init__(self, p, hz):
+        self.p, self.hz, self.s = p, hz, HEAD_R / PROTO_HR
+
+    def _loc(self, loc):
+        x, y, z = loc
+        return (x * self.s, y * self.s, (z - PROTO_HZ) * self.s + self.hz)
+
+    def sphere(self, r, loc, ci, **kw):
+        return self.p.sphere(r * self.s, self._loc(loc), ci, **kw)
+
+    def box(self, size, loc, ci, rnd=None, **kw):
+        return self.p.box(tuple(v * self.s for v in size), self._loc(loc), ci,
+                          rnd=None if rnd is None else rnd * self.s, **kw)
+
+
+def _euler_axes(x, y, z):
+    return Matrix((x.normalized(), y.normalized(), z.normalized())).transposed().to_euler("XYZ")
+
+
+def _lock(h, root, direction, normal, length, width, thick, ci, curl=0.0):
+    """One tapered hair lock (fat root blob + thinner tip blob), in prototype head space."""
+    d = direction.normalized()
+    n = (normal - d * normal.dot(d)).normalized()
+    s = d.cross(n).normalized()
+    mid = root + d * (length * 0.32)
+    h.sphere(1.0, tuple(mid), ci, scale=(width, thick, length * 0.42), seg=12, rings=10, rot=_euler_axes(s, n, d))
+    td = (d + n * curl).normalized()
+    tip = root + d * (length * 0.62) + n * (curl * length * 0.15)
+    h.sphere(1.0, tuple(tip), ci, scale=(width * 0.62, thick * 0.8, length * 0.36), seg=10, rings=8,
+             rot=_euler_axes(td.cross(n).normalized(), n, td))
+
+
+EYE_SPACING = {"bead": 0.085, "dot": 0.09, "happy": 0.084, "sleepy": 0.08, "round": 0.082, "sparkle": 0.082, "lashes": 0.082}
+
+
+def _eye(h, style, sx, ex, ez, fy, iris, skin):
+    """One eye in prototype head space. Each person gets a different style so faces read apart at a glance."""
+    ink = C["lash"]
+    if style == "happy":       # closed, smiling ^ arcs
+        for k in (-1, 1):
+            h.box((0.046, 0.016, 0.016), (ex + k * 0.019, fy - 0.004, ez - 0.004), ink, rot=(0, k * -0.55, 0), rnd=0.007)
+        return
+    if style == "dot":         # tiny friendly dots
+        h.sphere(0.02, (ex, fy - 0.002, ez - 0.006), ink, scale=(0.85, 0.45, 1.15), seg=12, rings=8)
+        h.sphere(0.006, (ex - sx * 0.005, fy - 0.01, ez + 0.003), C["white"], seg=8, rings=6)
+        return
+    if style == "bead":        # small dark ovals with one shine, no lashes
+        h.sphere(0.03, (ex, fy - 0.001, ez - 0.01), ink, scale=(0.85, 0.42, 1.2), seg=14, rings=10)
+        h.sphere(0.022, (ex, fy - 0.006, ez - 0.016), C[iris], scale=(0.8, 0.4, 0.9), seg=12, rings=8)
+        h.sphere(0.009, (ex - sx * 0.008, fy - 0.014, ez + 0.006), C["white"], seg=8, rings=6)
+        return
+    big = {"sparkle": 1.0, "lashes": 1.0, "round": 0.85, "sleepy": 0.9}[style]
+    o = sx * -0.004
+    h.sphere(0.05 * big, (ex, fy + 0.006, ez), C["white"], scale=(1.0, 0.42, 1.1), seg=18, rings=14)
+    h.sphere(0.042 * big, (ex + o, fy - 0.004, ez - 0.004), ink, scale=(0.92, 0.42, 1.12), seg=18, rings=14)
+    h.sphere(0.034 * big, (ex + o, fy - 0.01, ez - 0.014 * big), C[iris], scale=(0.92, 0.4, 0.95), seg=16, rings=12)
+    h.sphere(0.016 * big, (ex + o, fy - 0.016, ez + 0.002), ink, scale=(0.9, 0.5, 1.1), seg=10, rings=8)
+    h.sphere(0.012 * big, (ex - sx * 0.014 * big, fy - 0.022, ez + 0.02 * big), C["white"], seg=10, rings=8)
+    if style != "round":
+        h.sphere(0.005, (ex + sx * 0.012, fy - 0.022, ez - 0.022), C["white"], seg=8, rings=6)
+    if style == "sleepy":      # relaxed half-closed lids
+        h.sphere(0.054, (ex, fy - 0.004, ez + 0.002), skin, scale=(1.02, 0.5, 1.12), seg=18, rings=10, half=True)
+        h.box((0.106, 0.02, 0.014), (ex, fy - 0.022, ez + 0.002), ink, rot=(0, sx * -0.08, 0), rnd=0.006)
+        return
+    if style == "round":       # thin upper lash line only
+        h.box((0.09, 0.016, 0.012), (ex, fy - 0.01, ez + 0.042), ink, rot=(0.25, sx * 0.1, 0), rnd=0.006)
+        return
+    h.box((0.104, 0.022, 0.016), (ex, fy - 0.012, ez + 0.048), ink, rot=(0.25, sx * 0.12, 0), rnd=0.007)
+    h.box((0.026, 0.016, 0.012), (ex + sx * 0.05, fy - 0.006, ez + 0.04), ink, rot=(0.2, sx * 0.6, 0), rnd=0.005)
+    if style == "lashes":      # extra lashes + a lower lash
+        h.box((0.022, 0.014, 0.011), (ex + sx * 0.058, fy - 0.004, ez + 0.022), ink, rot=(0.2, sx * 0.95, 0), rnd=0.005)
+        h.box((0.05, 0.012, 0.009), (ex + sx * 0.022, fy - 0.006, ez - 0.05), ink, rot=(0, sx * -0.25, 0), rnd=0.004)
+
+
+def chibi_head(p, skin, hair, hz, style, iris, headphones=False, hat=False, eyes="sparkle"):
+    """Semi-chibi head: big glossy eyes, small smile, smooth sculpted hair with side-swept bangs. All on the Head bone."""
+    p.on("Head")
+    h = _HeadSpace(p, hz)
+    HR, HZ = PROTO_HR, PROTO_HZ
+    h.sphere(HR, (0, 0, HZ), skin, scale=(0.96, 0.98, 1.02), seg=32, rings=22)
+    fy = -HR * 0.9
     for sx in (-1, 1):
-        ex, ez = sx * 0.112, hz - 0.035
-        p.sphere(0.062, (ex, fy - 0.012, ez), C["lash"], scale=(0.8, 0.35, 1.22), seg=14, rings=10)          # dark iris
-        p.sphere(0.05, (ex, fy - 0.025, ez - 0.022), iris_c, scale=(0.82, 0.3, 0.9), seg=12, rings=8)       # lighter lower iris
-        p.sphere(0.022, (ex - sx * 0.018, fy - 0.04, ez + 0.03), C["white"], seg=8, rings=6)                 # big shine
-        p.sphere(0.009, (ex + sx * 0.02, fy - 0.04, ez - 0.035), C["white"], seg=6, rings=4)                 # small shine
-        p.box((0.115, 0.03, 0.022), (ex, fy - 0.022, ez + 0.07), C["lash"], rot=(0, sx * -0.12, 0), rnd=0.01)   # top lash
-        p.box((0.05, 0.02, 0.012), (ex, -R * 0.86, ez + 0.13), hair, rot=(0, sx * -0.1, 0), rnd=0.005)        # brow
-        p.sphere(0.05, (sx * 0.19, -R * 0.8, hz - 0.11), C["blush"], scale=(1.0, 0.3, 0.6), seg=10, rings=6)  # blush
-        p.sphere(0.05, (sx * R * 1.06, 0.01, hz - 0.03), skin, scale=(0.45, 0.75, 1.0), seg=10, rings=6)      # ears
-    p.box((0.05, 0.02, 0.016), (0, -R * 0.95, hz - 0.13), C["cocoa"], rnd=0.007)                             # small smile
+        ex, ez = sx * EYE_SPACING.get(eyes, 0.082), HZ - 0.02
+        _eye(h, eyes, sx, ex, ez, fy, iris, skin)
+        h.box((0.05, 0.014, 0.011), (ex + sx * 0.004, fy - 0.006, ez + 0.1), hair, rot=(0, sx * 0.16, 0), rnd=0.005)  # brow
+        h.sphere(0.034, (sx * 0.135, -HR * 0.72, HZ - 0.075), C["blush"], scale=(1, 0.25, 0.6), seg=10, rings=8)
+        h.sphere(0.034, (sx * HR * 0.95, 0.01, HZ - 0.01), skin, scale=(0.4, 0.72, 1.0), seg=12, rings=8)
+        h.sphere(0.016, (sx * HR * 0.97, 0.006, HZ - 0.01), C["blush"], scale=(0.35, 0.6, 0.85), seg=8, rings=6)
+    h.sphere(0.024, (0, -HR * 0.955, HZ - 0.105), C["cocoa"], scale=(1.0, 0.25, 0.42), seg=14, rings=8, half=True,
+             rot=(math.pi, 0, 0))                                                                      # smile
     if style == "none":
         return
-    hs = (1.0, 1.0, 1.0)
-    # Hair shell: back + sides + crown, sitting behind the face so the face stays clear.
-    p.sphere(R * 1.08, (0, 0.05, hz + 0.02), hair, scale=(1.08, 1.0, 1.02), seg=22, rings=14)
-    # Crown cap: sits a little back so the bang clumps define the hairline.
-    p.sphere(R * 1.06, (0, 0.035, hz + 0.075), hair, scale=(1.06, 1.0, 0.95), seg=22, rings=12, half=True)
-    # Bangs: chunky clumps fanned across the forehead, tips pointing down, standing proud of the crown.
-    fan = (-58, -32, -8, 16, 40) if style != "curly" else (-50, -25, 0, 25, 50)
-    for i, a in enumerate(fan):
-        ar = math.radians(a)
-        x, y = math.sin(ar) * R * 1.0, -math.cos(ar) * R * 1.0
-        length = 1.7 if i in (1, 2) else 1.4
-        p.sphere(0.085, (x, y, hz + 0.13), hair, scale=(1.0, 0.55, length), seg=14, rings=10,
-                 rot=(-0.38, 0.15 * (1 if a < 0 else -1), ar))
-    # Side locks framing the cheeks
-    side_len = {"bob": 2.6, "long": 3.2}.get(style, 1.7)
-    for sx in (-1, 1):
-        p.sphere(0.075, (sx * R * 0.95, -0.07, hz - 0.02 - 0.03 * (side_len - 1.7)), hair,
-                 scale=(0.6, 0.75, side_len), seg=12, rings=8, rot=(0.1, sx * 0.12, 0))
-    if not hat:   # little tuft + a soft shine streak (hidden under hats, so skipped there)
-        p.sphere(0.04, (0.03, 0.02, hz + R * 1.05), hair, scale=(0.6, 0.6, 1.6), seg=8, rings=6, rot=(0.5, 0.3, 0.4))
-        p.sphere(0.045, (-0.1, -0.1, hz + 0.25), C["hair_shine"], scale=(1.4, 0.25, 0.5), seg=8, rings=6, rot=(-0.7, 0, 0.5))
+
+    c = Vector((0, 0.025, HZ + 0.035))
+    R = HR * 1.1
+    h.sphere(R, tuple(c), hair, scale=(1.03, 1.0, 0.98), seg=40, rings=24, half=True, rot=(-0.42, 0, 0))   # main mass
+    h.sphere(HR * 0.99, (0, 0.075, HZ - 0.05), hair, scale=(1.03, 0.85, 1.0), seg=32, rings=20)          # back / nape
+
+    def shell(theta, phi, lift=0.0):
+        d = Vector((math.sin(phi) * math.sin(theta) * 1.03, -math.sin(phi) * math.cos(theta), math.cos(phi) * 0.98))
+        return c + d * (R + lift), d.normalized()
+
+    if style == "curly":   # soft round curls instead of swoops
+        for k in range(9):
+            t = -1.15 + k * 0.29
+            pos, _ = shell(t, 0.95 if k % 2 else 0.8, -0.01)
+            h.sphere(0.05, tuple(pos), hair, seg=14, rings=10)
+        for k in range(0 if hat else 7):
+            pos, _ = shell(k * 0.9, 0.35, -0.01)
+            h.sphere(0.055, tuple(pos), hair, seg=14, rings=10)
+    elif not hat:          # big bang swoops from a side part, hanging over the forehead (hats cover them)
+        for t0, t1, w, l in ((0.62, 0.05, 0.13, 1.2), (0.3, -0.38, 0.13, 1.2), (-0.05, -0.75, 0.12, 1.15),
+                             (-0.45, -1.05, 0.1, 1.05)):
+            root, nrm = shell(t0, 0.9 if hat else 0.55, -0.01 if hat else -0.005)   # under a hat: start below the brim
+            tip, _ = shell(t1, 1.22, 0.012)
+            dv = tip - root
+            _lock(h, root, dv, nrm, dv.length * l, w, 0.045, hair, curl=0.35)
+        if not hat:
+            part, nrm = shell(0.75, 0.3, -0.02)
+            _lock(h, part, Vector((0.6, 0.2, -0.3)), nrm, 0.16, 0.09, 0.04, hair, curl=0.3)
+    side = {"bob": 0.3, "long": 0.36}.get(style, 0.17)
+    for sx in (-1, 1):   # side locks framing the cheeks
+        root, nrm = shell(sx * 1.25, 0.95, -0.015)
+        _lock(h, root, Vector((sx * 0.1, -0.2, -1)), nrm, side, 0.065 if side > 0.2 else 0.06, 0.035, hair, curl=0.15)
+    if not hat:
+        tuft, nrm = shell(0.3, 0.1, -0.01)
+        _lock(h, tuft, Vector((0.2, 0.6, 0.7)), nrm, 0.09, 0.035, 0.022, hair, curl=0.7)
     if style == "bun":
-        p.sphere(0.11, (0, 0.2, hz + 0.25), hair, seg=14, rings=10)
+        h.sphere(0.075, (0, 0.17, HZ + 0.2), hair, seg=20, rings=14)
+        h.sphere(0.03, (0, 0.13, HZ + 0.16), C["red"], scale=(1.4, 1, 0.7), seg=12, rings=8)         # hair tie
     elif style == "bob":
-        p.sphere(R * 1.08, (0, 0.15, hz - 0.1), hair, scale=(1.02, 0.85, 0.9), seg=20, rings=12)     # bob volume, behind the cheeks
+        h.sphere(HR * 1.05, (0, 0.09, HZ - 0.07), hair, scale=(1.08, 0.88, 0.85), seg=32, rings=20)
     elif style == "long":
-        p.box((0.5, 0.16, 0.5), (0, 0.18, hz - 0.2), hair, rnd=0.08)
-    elif style == "curly":
-        for k in range(8):
-            a = k * math.pi / 4
-            p.sphere(0.09, (math.cos(a) * R * 0.95, 0.06 + math.sin(a) * R * 0.75, hz + 0.08 + 0.06 * math.sin(a * 2)),
-                     hair, seg=12, rings=8)
+        h.sphere(HR * 1.0, (0, 0.13, HZ - 0.2), hair, scale=(1.0, 0.55, 1.3), seg=28, rings=18)
     if headphones:
-        for k in range(7):                                          # band over the top
-            t = -1 + k / 3.0
-            ang = t * 1.25
-            p.box((0.06, 0.05, 0.05), (math.sin(ang) * R * 1.14, 0.03, hz + math.cos(ang) * R * 1.14), C["headphone"],
-                  rot=(0, ang, 0), rnd=0.018)
+        k = HEAD_R * 1.16
+        for i in range(9):
+            ang = -1.3 + i * 0.325
+            p.box((0.05, 0.045, 0.045), (math.sin(ang) * k, 0.02, hz + 0.05 + math.cos(ang) * k), C["headphone"],
+                  rot=(0, ang, 0), rnd=0.016)
         for sx in (-1, 1):
-            p.cyl(0.075, 0.07, (sx * R * 1.12, 0.03, hz - 0.01), C["headphone"], seg=18, rot=(0, math.pi / 2, 0))
-            p.cyl(0.055, 0.075, (sx * R * 1.12, 0.03, hz - 0.01), C["cream_white"], seg=18, rot=(0, math.pi / 2, 0))
+            p.cyl(0.07, 0.07, (sx * HEAD_R * 1.08, 0.02, hz - 0.01), C["headphone"], seg=20, rot=(0, math.pi / 2, 0))
+            p.cyl(0.05, 0.075, (sx * HEAD_R * 1.08, 0.02, hz - 0.01), C["cream_white"], seg=20, rot=(0, math.pi / 2, 0))
 
 
-def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=False, iris="iris_brown", headphones=False, hat=False):
-    """Chibi person. Standing: origin at the feet, facing -Y. Seated: origin at the chair's floor
-    point, hands resting on a table top at ~0.75 m. Returns the seated drop d."""
+def person(p, skin, shirt, pants, hair, skirt=None, hair_style="short", seated=False, iris="iris_brown", headphones=False, hat=False,
+           eyes="sparkle"):
+    """Semi-chibi person with smooth limbs and a thin ink outline. Standing: origin at the feet, facing -Y.
+    Seated: origin at the chair's floor point, hands resting on a table top at ~0.75 m. Returns the seated drop d."""
+    p.outline = True
     d = SEAT_DROP if seated else 0.0
+    shoe = C["shoe"]
+    leg = pants if skirt is None else skin
+    lr = 0.072 if skirt is None else 0.052
     if not seated:
         for sx, side in ((1, "L"), (-1, "R")):
-            leg = pants if skirt is None else skin
-            w = 0.15 if skirt is None else 0.11
-            p.on("Thigh." + side).box((w, w + 0.01, 0.23), (sx * 0.09, 0, 0.375), leg)          # 0.26 - 0.49
-            p.on("Shin." + side).box((w - 0.01, w, 0.21), (sx * 0.09, 0, 0.175), leg)           # 0.07 - 0.28
-            p.box((0.15, 0.23, 0.09), (sx * 0.09, -0.03, 0.05), C["shoe"])
-            p.box((0.155, 0.235, 0.025), (sx * 0.09, -0.03, 0.0125), C["cream_white"])            # sole
+            x = sx * 0.09
+            p.on("Thigh." + side).cyl(lr, 0.25, (x, 0, 0.375), leg, seg=20, r_top=lr * 1.15)
+            p.on("Shin." + side).sphere(lr * 1.05, (x, 0, 0.27), leg, scale=(1, 1, 1.25), seg=16, rings=10)   # knee
+            p.cyl(lr * 0.92, 0.2, (x, 0, 0.17), leg, seg=20, r_top=lr)
+            if skirt is None:
+                p.cyl(lr * 1.08, 0.03, (x, 0, 0.09), pants, seg=20)                                     # rolled cuff
+            p.sphere(0.075, (x, -0.04, 0.06), shoe, scale=(0.9, 1.5, 0.75), seg=20, rings=12)           # sneaker
+            p.sphere(0.078, (x, -0.04, 0.028), C["cream_white"], scale=(0.92, 1.55, 0.36), seg=20, rings=10)   # sole
         if skirt is not None:
-            p.on("Hips").cyl(0.25, 0.30, (0, 0, 0.50), skirt, seg=14, r_top=0.20)
+            p.on("Hips").cyl(0.24, 0.28, (0, 0, 0.5), skirt, seg=28, r_top=0.195)
+            p.cyl(0.245, 0.03, (0, 0, 0.37), skirt, seg=28)                                             # hem
+        else:
+            p.on("Hips").cyl(0.2, 0.1, (0, 0, 0.5), pants, seg=28, r_top=0.198)
     else:
-        leg = pants if skirt is None else skin
         for sx in (-1, 1):
-            p.box((0.16, 0.40, 0.15), (sx * 0.09, -0.15, 0.52), leg)     # thighs on the seat
-            p.box((0.14, 0.14, 0.42), (sx * 0.09, -0.33, 0.25), leg)     # shins
-            p.box((0.15, 0.23, 0.09), (sx * 0.09, -0.40, 0.045), C["shoe"])
+            x = sx * 0.09
+            p.cyl(lr * 1.1, 0.4, (x, -0.15, 0.52), leg, seg=20, rot=(math.pi / 2, 0, 0))               # thighs on the seat
+            p.sphere(lr * 1.15, (x, -0.33, 0.5), leg, seg=16, rings=10)                                 # knee
+            p.cyl(lr * 0.95, 0.42, (x, -0.33, 0.27), leg, seg=20)                                      # shins
+            p.sphere(0.075, (x, -0.38, 0.06), shoe, scale=(0.9, 1.5, 0.75), seg=20, rings=12)
+            p.sphere(0.078, (x, -0.38, 0.028), C["cream_white"], scale=(0.92, 1.55, 0.36), seg=20, rings=10)
         if skirt is not None:
-            p.box((0.42, 0.44, 0.14), (0, -0.12, 0.57), skirt)
+            p.box((0.42, 0.44, 0.14), (0, -0.12, 0.57), skirt, rnd=0.06)
 
     tz = TORSO_C - d
-    p.on("Spine").cyl(0.21, TORSO_H, (0, 0, tz), shirt, seg=16, r_top=0.18)          # bean body
+    p.on("Spine").cyl(0.2, TORSO_H * 0.92, (0, 0, tz - 0.01), shirt, seg=28, r_top=0.182)               # torso
+    p.sphere(0.19, (0, 0, tz + TORSO_H / 2 - 0.03), shirt, scale=(1.05, 0.85, 0.42), seg=28, rings=14)  # shoulders
+    p.cyl(0.075, 0.03, (0, 0, tz + TORSO_H / 2 + 0.005), shirt, seg=20, caps=False)                     # collar
     if skirt is None:
-        p.cyl(0.214, 0.04, (0, 0, tz - TORSO_H / 2 + 0.03), C["cocoa"], seg=16, caps=False)   # belt
-        p.box((0.05, 0.02, 0.035), (0, -0.212, tz - TORSO_H / 2 + 0.03), C["butter"], rnd=0.006)  # buckle
-    for i in range(2):                                                                     # shirt buttons
-        p.sphere(0.012, (0, -0.197 + i * 0.006, tz + 0.08 - i * 0.1), C["cream_white"], seg=6, rings=4)
+        p.cyl(0.204, 0.035, (0, 0, tz - TORSO_H / 2 + 0.03), C["cocoa"], seg=28, caps=False)            # belt
+        p.box((0.045, 0.02, 0.032), (0, -0.205, tz - TORSO_H / 2 + 0.03), C["butter"], rnd=0.006)       # buckle
+    for i in range(2):                                                                                   # buttons
+        p.sphere(0.011, (0, -0.19 + i * 0.006, tz + 0.08 - i * 0.1), C["cream_white"], seg=8, rings=6)
+    sh = tz + TORSO_H / 2 - 0.05        # shoulder joint height
     for sx, side in ((1, "L"), (-1, "R")):
+        x = sx * 0.215
         if not seated:
-            p.on("Arm." + side).box((0.10, 0.11, 0.28), (sx * 0.245, 0, tz - 0.02), shirt, rot=(0, sx * 0.18, 0))
-            p.sphere(0.065, (sx * 0.27, 0, tz - 0.18), skin, seg=8, rings=6)
+            p.on("Arm." + side).sphere(0.072, (x, 0, sh), shirt, seg=18, rings=12)
+            p.cyl(0.068, 0.11, (x + sx * 0.01, 0, sh - 0.06), shirt, seg=20, r_top=0.072, rot=(0, sx * 0.12, 0))     # sleeve
+            p.sphere(0.068, (x + sx * 0.016, 0, sh - 0.115), shirt, scale=(1, 1, 0.45), seg=18, rings=10)            # hem
+            p.cyl(0.04, 0.16, (x + sx * 0.03, -0.004, sh - 0.2), skin, seg=18, r_top=0.047, rot=(0, sx * 0.12, 0))   # arm
+            p.sphere(0.052, (x + sx * 0.042, -0.012, sh - 0.3), skin, scale=(0.8, 0.95, 1.1), seg=16, rings=12)      # hand
+            p.sphere(0.02, (x + sx * 0.014, -0.05, sh - 0.28), skin, scale=(0.9, 0.9, 1.4), seg=10, rings=8, rot=(0.4, 0, sx * 0.5))
         else:
-            p.box((0.10, 0.11, 0.30), (sx * 0.22, -0.17, tz + 0.03), shirt, rot=(-1.1, 0, 0))
-            p.sphere(0.065, (sx * 0.20, -0.34, 0.78), skin, seg=8, rings=6)
-
-    hz = HEAD_Z - d
-    chibi_head(p, skin, hair, hz, hair_style, iris, headphones, hat)
+            p.sphere(0.072, (x, 0, sh), shirt, seg=18, rings=12)
+            p.cyl(0.066, 0.3, (sx * 0.215, -0.15, tz + 0.03), shirt, seg=20, rot=(-1.1, 0, 0))
+            p.sphere(0.052, (sx * 0.205, -0.32, 0.78), skin, scale=(0.85, 1.1, 0.8), seg=16, rings=12)
+    chibi_head(p, skin, hair, HEAD_Z - d, hair_style, iris, headphones, hat, eyes)
     return d
 
 
 def build_customer_worker(mat, coll, seated=False):
     p = Part()
-    d = person(p, C["skin_tan"], C["gray_shirt"], C["denim"], C["hair_black"], seated=seated, iris="iris_brown", hat=True)
+    d = person(p, C["skin_tan"], C["gray_shirt"], C["denim"], C["hair_black"], seated=seated, iris="iris_brown", hat=True, eyes="bead")
     tz, hz = TORSO_C - d, HEAD_Z - d
     p.on("Spine").cyl(0.222, 0.26, (0, 0, tz + 0.03), C["vest_orange"], seg=16, r_top=0.195)    # safety vest
     p.cyl(0.224, 0.04, (0, 0, tz + 0.0), C["butter"], seg=16)                                  # reflective band
-    p.on("Head").sphere(HEAD_R * 1.14, (0, 0.02, hz + 0.1), C["hardhat"], scale=(1.08, 1.06, 0.82), seg=20, rings=10, half=True)
-    p.cyl(HEAD_R * 1.25, 0.03, (0, -0.02, hz + 0.1), C["hardhat"], seg=20)
+    p.on("Head").sphere(HEAD_R * 1.24, (0, 0.03, hz + 0.08), C["hardhat"], scale=(1.08, 1.06, 0.84), seg=20, rings=10, half=True)
+    p.cyl(HEAD_R * 1.36, 0.03, (0, -0.02, hz + 0.08), C["hardhat"], seg=28)
     return p.to_object("Customer_Worker" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
 def build_customer_student(mat, coll, seated=False):
     p = Part()
-    d = person(p, C["skin_light"], C["mustard"], C["navy"], C["hair_orange"], seated=seated, iris="iris_blue", headphones=True)
+    d = person(p, C["skin_light"], C["mustard"], C["navy"], C["hair_orange"], seated=seated, iris="iris_blue", headphones=True, eyes="round")
     tz = TORSO_C - d
     p.on("Spine").box((0.32, 0.14, 0.34), (0, 0.25, tz + 0.04), C["sky"])                     # backpack
     for sx in (-1, 1):
@@ -823,7 +956,7 @@ def build_customer_student(mat, coll, seated=False):
 
 def build_customer_tita(mat, coll, seated=False):
     p = Part()
-    d = person(p, C["skin_mid"], C["coral"], C["pink"], C["hair_choco"], skirt=C["teal"], hair_style="bun", seated=seated, iris="iris_brown")
+    d = person(p, C["skin_mid"], C["coral"], C["pink"], C["hair_choco"], skirt=C["teal"], hair_style="bun", seated=seated, iris="iris_brown", eyes="happy")
     if seated:
         p.box((0.16, 0.08, 0.13), (0.33, 0.05, 0.62), C["red"])                               # bag beside her
     else:
@@ -834,7 +967,7 @@ def build_customer_tita(mat, coll, seated=False):
 
 def build_customer_office(mat, coll, seated=False):
     p = Part()
-    d = person(p, C["skin_light"], C["blue"], C["khaki"], C["hair_choco"], seated=seated, iris="iris_teal")
+    d = person(p, C["skin_light"], C["blue"], C["khaki"], C["hair_choco"], seated=seated, iris="iris_teal", eyes="sleepy")
     tz = TORSO_C - d
     p.on("Spine").box((0.16, 0.03, 0.05), (0, -0.19, tz + 0.18), C["white"])                  # collar
     p.box((0.05, 0.012, 0.24), (0, -0.21, tz + 0.03), C["navy"])                              # tie
@@ -844,7 +977,7 @@ def build_customer_office(mat, coll, seated=False):
 def build_customer_vlogger(mat, coll, seated=False):
     p = Part()
     d = person(p, C["skin_light"], C["lavender"], C["denim"], C["hair_pink"], hair_style="bob", seated=seated,
-               iris="iris_teal", headphones=True)
+               iris="iris_teal", headphones=True, eyes="lashes")
     tz, hz = TORSO_C - d, HEAD_Z - d
     if seated:
         p.box((0.075, 0.012, 0.14), (0.2, -0.36, 0.95), C["phone"], rot=(0.5, 0, 0))             # filming the food
@@ -875,13 +1008,35 @@ def build_motorbike(mat, coll):
 def build_rider(mat, coll, seated=False):
     """Delivery rider: orange jacket, red helmet. Seated version rides the Motorbike."""
     p = Part()
-    d = person(p, C["skin_mid"], C["lpg_orange"], C["navy"], C["hair_black"], hair_style="none", seated=seated)
+    d = person(p, C["skin_mid"], C["lpg_orange"], C["navy"], C["hair_black"], hair_style="none", seated=seated, eyes="dot")
     tz, hz = TORSO_C - d, HEAD_Z - d
     p.on("Head").sphere(HEAD_R * 1.13, (0, 0.01, hz + 0.0), C["red"], scale=(1.04, 1.06, 1.06), seg=16, rings=8, half=True)   # helmet
     p.cyl(HEAD_R * 1.13, 0.06, (0, 0.01, hz - 0.01), C["red"], seg=16)
     p.box((0.30, 0.04, 0.07), (0, -HEAD_R * 1.08, hz + 0.1), C["black"])                                           # visor (up)
     p.on("Spine").cyl(0.215, 0.06, (0, 0, tz + 0.08), C["cream_white"], seg=16)                                    # jacket stripe
     return p.to_object("Rider" + ("_Seated" if seated else ""), mat, coll=coll)
+
+
+def build_collector(mat, coll, seated=False):
+    """5-6 collector ("Kuya Raj"): rides in on his motorbike at closing for the daily hulog.
+    Neat white polo, slacks, trimmed beard and moustache, sling bag and his little listahan notebook."""
+    p = Part()
+    d = person(p, C["skin_tan"], C["white"], C["navy"], C["hair_black"], seated=seated, iris="iris_brown", eyes="bead")
+    tz, hz = TORSO_C - d, HEAD_Z - d
+    s = HEAD_R / PROTO_HR
+    fy = -HEAD_R * 0.93
+    p.on("Head")
+    for sx in (-1, 1):   # moustache: two soft curls
+        p.sphere(0.034 * s, (sx * 0.03 * s, fy - 0.005, hz - 0.075 * s), C["hair_black"], scale=(1.3, 0.45, 0.55),
+                 seg=12, rings=8, rot=(0, sx * 0.25, 0))
+    p.sphere(HEAD_R * 0.42, (0, -HEAD_R * 0.68, hz - HEAD_R * 0.78), C["hair_black"], scale=(1.15, 0.5, 0.36),
+             seg=20, rings=10, half=True, rot=(math.pi, 0, 0))                                                   # short chin beard
+    p.on("Spine").box((0.05, 0.4, 0.02), (0.06, -0.06, tz + 0.06), C["cocoa"], rot=(0, 0, 0.0), rnd=0.008)             # bag strap
+    p.box((0.2, 0.08, 0.16), (-0.17, -0.06, tz - 0.16), C["cocoa"], rnd=0.03)                              # sling bag
+    p.box((0.05, 0.02, 0.03), (-0.17, -0.105, tz - 0.12), C["butter"], rnd=0.006)                          # bag clasp
+    p.on("Arm.R").box((0.1, 0.13, 0.018), (-0.27, -0.06, tz - 0.25), C["red"], rot=(0.3, 0, 0), rnd=0.008)   # listahan
+    p.box((0.085, 0.115, 0.02), (-0.27, -0.062, tz - 0.248), C["cream_white"], rot=(0.3, 0, 0), rnd=0.006)
+    return p.to_object("Collector" + ("_Seated" if seated else ""), mat, coll=coll)
 
 
 def build_staff(mat, coll, role):
@@ -893,12 +1048,13 @@ def build_staff(mat, coll, role):
     }[role]
     p = Part()
     person(p, skin, shirt, C["navy"], hair, hair_style="curly" if role == "Cleaner" else "short", hat=True,
-           iris={"Cleaner": "iris_blue", "Stocker": "iris_brown", "Cook": "iris_teal"}[role])
+           iris={"Cleaner": "iris_blue", "Stocker": "iris_brown", "Cook": "iris_teal"}[role],
+           eyes={"Cleaner": "happy", "Stocker": "bead", "Cook": "sparkle"}[role])
     tz, hz = TORSO_C, HEAD_Z
     p.on("Spine").box((0.30, 0.03, 0.40), (0, -0.205, tz - 0.06), C["cream_white"])   # apron
     p.box((0.34, 0.02, 0.035), (0, -0.19, tz + 0.12), C["steel_dark"])                # apron tie
-    p.on("Head").cyl(0.25, 0.11, (0, 0.02, hz + HEAD_R * 0.95), cap, seg=20)         # cap
-    p.box((0.26, 0.15, 0.03), (0, -0.25, hz + HEAD_R * 0.88), cap)                    # cap visor
+    p.on("Head").sphere(HEAD_R * 1.22, (0, 0.03, hz + 0.08), cap, scale=(1.06, 1.06, 0.8), seg=28, rings=14, half=True)  # cap
+    p.box((0.32, 0.18, 0.03), (0, -0.36, hz + 0.1), cap, rot=(-0.15, 0, 0), rnd=0.012)                         # cap visor
     if role == "Cleaner":
         p.on("Arm.L").cyl(0.018, 0.92, (0.33, -0.05, 0.52), C["wood"], seg=6)         # broom handle
         p.box((0.24, 0.07, 0.11), (0.33, -0.05, 0.07), C["butter"])                   # broom head
@@ -913,7 +1069,7 @@ def build_staff(mat, coll, role):
 # Skeleton + animation clips (shared by every person)
 # --------------------------------------------------------------------------------------
 RIGGED = {"Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger",
-          "Rider", "Staff_Cleaner", "Staff_Stocker", "Staff_Cook"}
+          "Rider", "Collector", "Staff_Cleaner", "Staff_Stocker", "Staff_Cook"}
 FPS = 30
 
 
@@ -969,7 +1125,9 @@ def build_actions(coll):
     def key(frame, rots, hips_up=0.0):
         for bn in BONES:
             pb = tmpl.pose.bones[bn]
-            pb.rotation_euler = (math.radians(rots.get(bn, 0.0)) * sign[bn], 0, 0)
+            v = rots.get(bn, 0.0)
+            rx, ry = (v if isinstance(v, tuple) else (v, 0.0))     # (pitch, yaw) in degrees; yaw only for Head/Spine
+            pb.rotation_euler = (math.radians(rx) * sign[bn], math.radians(ry), 0)
             pb.keyframe_insert("rotation_euler", frame=frame)
         hp = tmpl.pose.bones["Hips"]
         hp.location = (0, hips_up, 0)          # Hips points up: local Y is world up
@@ -1018,11 +1176,27 @@ def build_actions(coll):
         (21, merge(legs(c, -c, 0, -8), hold), 0.0),
     ])
     clip("Sit", [(1, sit, 0.05), (11, sit, 0.05)])
-    clip("Eat", [
-        (1,  sit, 0.05),
-        (13, merge(sit, {"Arm.L": 125, "Head": 6}), 0.05),
-        (25, sit, 0.05),
-        (37, sit, 0.05),
+    lean = {"Spine": 6, "Head": 10}
+    clip("Eat", [                                  # spoon to mouth, chew, look down at the plate again
+        (1,  merge(sit, lean), 0.05),
+        (10, merge(sit, {"Arm.L": 125, "Head": 3, "Spine": 3}), 0.05),
+        (15, merge(sit, {"Arm.L": 118, "Head": 9, "Spine": 3}), 0.045),
+        (20, merge(sit, {"Arm.L": 124, "Head": 4, "Spine": 3}), 0.05),
+        (28, merge(sit, lean), 0.05),
+        (40, merge(sit, lean), 0.05),
+    ])
+    clip("Wipe", [                                 # napkin across the mouth
+        (1,  merge(sit, lean), 0.05),
+        (8,  merge(sit, {"Arm.R": 118, "Head": (4, 8)}), 0.05),
+        (14, merge(sit, {"Arm.R": 110, "Head": (4, -8)}), 0.05),
+        (20, merge(sit, {"Arm.R": 118, "Head": (4, 8)}), 0.05),
+        (30, merge(sit, lean), 0.05),
+    ])
+    full = merge(sit, {"Spine": -14, "Head": -10, "Arm.L": 25, "Arm.R": 25})
+    clip("Full", [                                 # leaning back, satisfied
+        (1, full, 0.05),
+        (30, merge(full, {"Spine": -17, "Head": -13}), 0.06),
+        (60, full, 0.05),
     ])
     up = {"Arm.L": 165, "Arm.R": 165}
     clip("Cheer", [
@@ -1031,6 +1205,68 @@ def build_actions(coll):
         (12, {"Arm.L": 130, "Arm.R": 130}, 0.0),
         (18, up, 0.06),
         (25, {}, 0.0),
+    ])
+    hop_up = {"Arm.L": 140, "Arm.R": 140}
+    crouch = merge(legs(22, 22, -42, -42), {"Arm.L": -10, "Arm.R": -10})
+    clip("Hop", [                                  # happy little jump
+        (1,  {}, 0.0),
+        (5,  crouch, -0.05),
+        (10, hop_up, 0.13),
+        (15, crouch, -0.04),
+        (20, {}, 0.0),
+        (26, {}, 0.0),
+    ])
+    sad = {"Spine": 16, "Head": 22, "Arm.L": -4, "Arm.R": -4}
+    clip("Sad", [                                  # slumped shoulders, head down
+        (1, sad, -0.01),
+        (30, merge(sad, {"Spine": 19, "Head": 26}), -0.018),
+        (60, sad, -0.01),
+    ])
+    clip("IdleLook", [                             # glance around the stall
+        (1,   {}, 0.0),
+        (20,  {"Head": (-4, 35), "Spine": (0, 6)}, 0.0),
+        (45,  {"Head": (-4, 35), "Spine": (0, 6)}, 0.0),
+        (65,  {"Head": (2, -30), "Spine": (0, -5)}, 0.0),
+        (90,  {"Head": (2, -30), "Spine": (0, -5)}, 0.0),
+        (110, {}, 0.0),
+        (120, {}, 0.0),
+    ])
+    phone = {"Arm.L": 78, "Arm.R": 92, "Head": 20, "Spine": 4}
+    clip("IdlePhone", [                            # scrolling on the phone
+        (1,  phone, 0.0),
+        (25, merge(phone, {"Arm.R": 97, "Head": 22}), -0.004),
+        (50, phone, 0.0),
+    ])
+    cross = {"Arm.L": 38, "Arm.R": 38}
+    clip("IdleTap", [                              # relaxed foot tap
+        (1,  cross, 0.0),
+        (6,  merge(cross, legs(10, 0, -18, 0)), 0.0),
+        (11, cross, 0.0),
+        (16, merge(cross, legs(10, 0, -18, 0)), 0.0),
+        (21, cross, 0.0),
+        (40, cross, 0.0),
+    ])
+    clip("Impatient", [                            # fast taps + head shake: "ang tagal!"
+        (1,  merge(cross, {"Spine": -3}), 0.0),
+        (4,  merge(cross, legs(12, 0, -22, 0), {"Head": (0, 12)}), 0.0),
+        (7,  merge(cross, {"Spine": -3}), 0.0),
+        (10, merge(cross, legs(12, 0, -22, 0), {"Head": (0, -12)}), 0.0),
+        (13, merge(cross, {"Spine": -3}), 0.0),
+        (20, merge(cross, {"Spine": -3}), 0.0),
+    ])
+    clip("IdleStretch", [
+        (1,  {}, 0.0),
+        (15, {"Arm.L": 172, "Arm.R": 172, "Spine": -10, "Head": -12}, 0.025),
+        (35, {"Arm.L": 176, "Arm.R": 176, "Spine": -12, "Head": -14}, 0.03),
+        (50, {}, 0.0),
+        (70, {}, 0.0),
+    ])
+    clip("Place", [                                # reach over the counter and set something down
+        (1,  {"Arm.L": 20, "Arm.R": 20}, 0.0),
+        (10, {"Spine": 18, "Arm.R": 88, "Arm.L": 30, "Head": 10}, 0.0),
+        (20, {"Spine": 18, "Arm.R": 82, "Arm.L": 30, "Head": 12}, 0.0),
+        (30, {}, 0.0),
+        (40, {}, 0.0),
     ])
     clip("Work", [
         (1,  {"Spine": 10, "Arm.L": 40, "Arm.R": 75}, 0.0),
@@ -1283,6 +1519,7 @@ def main():
         lambda m, c: build_customer_tita(m, c, True), lambda m, c: build_customer_office(m, c, True),
         lambda m, c: build_customer_vlogger(m, c, True),
         build_motorbike, build_rider, lambda m, c: build_rider(m, c, True),
+        build_collector, lambda m, c: build_collector(m, c, True),
         lambda m, c: build_staff(m, c, "Cleaner"), lambda m, c: build_staff(m, c, "Stocker"),
         lambda m, c: build_staff(m, c, "Cook"),
     ]

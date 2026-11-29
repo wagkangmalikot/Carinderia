@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum CustomerState { Walking, Waiting, Paying, GoingToSeat, Eating, Leaving, Queued }
+    public enum CustomerState { Walking, Waiting, Paying, GoingToSeat, Eating, Leaving, Queued, ToPay }
 
     public partial class Customer : MonoBehaviour
     {
@@ -21,6 +21,22 @@ namespace Carinderia
         public bool InQueue => toQueue && (State == CustomerState.Walking || State == CustomerState.Queued);
         bool toQueue;
         public const float QueuePatienceRate = 0.5f;   // patience drains at half speed while lining up
+        /// <summary>Got their food; standing (or walking to a place) in the line at the cashier.</summary>
+        public bool AtCashier { get; private set; }
+
+        /// <summary>Order complete at the food stand: walk over to the payment line.</summary>
+        public void GoToPayLine(Vector3 pos, bool front)
+        {
+            toQueue = false;
+            Slot = -1;
+            target = pos;
+            AtCashier = false;
+            payFront = front;
+            State = CustomerState.ToPay;
+        }
+        bool payFront;
+        public bool PayFront => payFront;
+        public void MoveInPayLine(Vector3 pos, bool front) { target = pos; payFront = front; AtCashier = false; }
 
         /// <summary>The order bubble shows only when zoomed into the counter and the customer has arrived there.</summary>
         public bool OrderVisible
@@ -49,11 +65,38 @@ namespace Carinderia
         GameObject seatedVisual;
         CharacterAnimator anim;   // rigged model: real walk/sit/eat clips instead of the bob + seated-model swap
         float cheerUntil;
+        string cheerClip = "Cheer";
+        float sadUntil, placeUntil, wipeAt, wipeUntil;
+        float idleSwapAt;
+        string idleClip = "Idle";
+        GameObject carried;     // tray of food (dine-in) or plastic bag (take-out) held while walking
+        static readonly string[] IdleClips = { "Idle", "IdleLook", "IdlePhone", "IdleTap", "IdleStretch", "Idle" };
+        public string CurrentClip { get; private set; } = "";
+        public string RegularId { get; private set; }
+        public string RegularName { get; private set; }
+        /// <summary>A returning regular just says "the usual" — you have to remember what that is.</summary>
+        public bool HidesOrder { get; private set; }
+
+        public void MakeRegular(string id, string displayName, bool knownBefore)
+        {
+            RegularId = id;
+            RegularName = displayName;
+            HidesOrder = knownBefore;
+            MaxPatience *= 1.2f; Patience = MaxPatience;      // regulars are a bit more patient
+        }
+        public bool IsCarrying => carried != null && carried.activeSelf;
         public CharacterAnimator Anim => anim;
         float feetOffset;     // distance from pivot down to the feet
         readonly Queue<Vector3> path = new Queue<Vector3>();
         Seat seat;
         float eatTime, eatTotal;
+        // Dine-in extras: halfway through the meal some diners wave for one more (rice or ulam).
+        public string ExtraWant { get; private set; }
+        float extraAskAt = -1f, extraWaitLeft;
+        bool extraAsked;
+        /// <summary>Was the dining area clean when they sat down? (bigger dine-in tip)</summary>
+        public bool SatAtCleanPlace { get; private set; }
+        public void SetDineIn(bool v) => WantsDineIn = v;
 
         public void Init(Dictionary<string, int> order, Vector3 slotPos, Vector3 exit, float patience, int slot,
                          bool model = false, string modelId = null, bool queued = false)
@@ -74,13 +117,36 @@ namespace Carinderia
             CollectMaterials();
             baseColor = model ? Color.white : Random.ColorHSV(0f, 1f, 0.35f, 0.6f, 0.6f, 0.9f);
             SetTint(baseColor);
-            gameObject.AddComponent<Tappable>().onTap = () => GameManager.Instance.ServeSelectedTo(this);
+            gameObject.AddComponent<Tappable>().onTap = () => GameManager.Instance.TapCustomer(this);
         }
 
         public int Total => ordered.Sum(kv => GameDatabase.ItemPrice(kv.Key) * kv.Value);
         public bool Needs(string id) => needed.TryGetValue(id, out int n) && n > 0;
         public bool OrderComplete => needed.Values.All(v => v <= 0);
         public float AvgStars => starCount > 0 ? starSum / starCount : 2f;
+
+        public int NeededOf(string id) => needed.TryGetValue(id, out int n) ? Mathf.Max(0, n) : 0;
+        public IEnumerable<string> NeededItems => needed.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList();
+        public bool GotAnything => ordered.Any(kv => kv.Value - NeededOf(kv.Key) > 0);
+
+        /// <summary>The dish ran out: swap the remaining servings of it for another dish (to = null: just drop them).</summary>
+        public void ChangeOrder(string from, string to)
+        {
+            int n = NeededOf(from);
+            if (n <= 0) return;
+            needed[from] = 0;
+            ordered[from] -= n;
+            if (ordered[from] <= 0) { ordered.Remove(from); needed.Remove(from); }
+            if (to != null)
+            {
+                ordered[to] = (ordered.TryGetValue(to, out int o) ? o : 0) + n;
+                needed[to] = NeededOf(to) + n;
+            }
+            frownUntil = Time.time + 0.8f;
+        }
+
+        /// <summary>The diner got their extra.</summary>
+        public void GiveExtra() { ExtraWant = null; Happiness = Mathf.Min(1f, Happiness + 0.1f); cheerUntil = 0f; }
 
         public void Deliver(string id, float stars)
         {
@@ -141,7 +207,13 @@ namespace Carinderia
             State = CustomerState.Leaving;
             path.Clear();
             target = exitPoint;
-            if (happy) cheerUntil = Time.time + 0.9f;   // a little cheer before walking off
+            if (happy)
+            {
+                cheerUntil = Time.time + 0.9f;   // a little cheer (or hop) before walking off
+                cheerClip = Random.value < 0.5f ? "Cheer" : "Hop";
+                if (anim != null && seat == null && !WantsDineIn) Carry(bag: true);   // take-out: walks off with the bag
+            }
+            else sadUntil = Time.time + 1.3f;            // slumped shoulders, then walk off
             SetTint(happy ? Color.Lerp(baseColor, Color.green, isModel ? 0.25f : 0.4f) : Color.Lerp(baseColor, Color.red, isModel ? 0.3f : 0.5f));
         }
 
@@ -150,6 +222,7 @@ namespace Carinderia
         {
             seat = s;
             State = CustomerState.GoingToSeat;
+            if (anim != null) Carry(bag: false);      // carries the plate on a tray to the table
             path.Clear();
             foreach (var p in route) path.Enqueue(p);
             target = path.Dequeue();
@@ -171,7 +244,12 @@ namespace Carinderia
                 if (visual != null) visual.gameObject.SetActive(false);
             }
             gm.Builder.ServePlate(seat);
+            if (carried != null) carried.SetActive(false);   // the tray's plate is now on the table
             eatTotal = eatTime = Random.Range(9f, 14f);
+            wipeAt = eatTotal - Random.Range(3f, 5f);
+            SatAtCleanPlace = gm.Builder.LitterCount == 0 && (seat.table == null || (seat.table.DirtyPlates == 0 && !seat.table.stained));
+            extraAsked = false; ExtraWant = null;
+            extraAskAt = Random.value < 0.35f ? eatTotal * Random.Range(0.4f, 0.6f) : -1f;   // eatTime value when they ask
             State = CustomerState.Eating;
         }
 
@@ -180,6 +258,7 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (seatedVisual != null) seatedVisual.SetActive(false);
             if (visual != null) visual.gameObject.SetActive(true);
+            gm.OnDinerFinished(this, seat);
             gm.Builder.MarkDirty(seat);
             var route = gm.Builder.PathFromSeat(seat, exitPoint);
             seat = null;
@@ -221,27 +300,48 @@ namespace Carinderia
                 case CustomerState.Paying:
                     break; // patience frozen while you count the sukli
 
+                case CustomerState.ToPay:      // has the food; no rush, patience frozen
+                    if (MoveToTarget()) { AtCashier = true; FaceTowards(Vector3.forward); }
+                    break;
+
                 case CustomerState.GoingToSeat:
                     if (MoveToTarget() && !NextWaypoint()) SitDown();
                     break;
 
                 case CustomerState.Eating:
+                    if (ExtraWant != null)          // waiting for their extra: the meal pauses
+                    {
+                        extraWaitLeft -= Time.deltaTime;
+                        if (extraWaitLeft <= 0f) { ExtraWant = null; frownUntil = Time.time + 1f; Happiness = Mathf.Max(0f, Happiness - 0.1f); }
+                        break;
+                    }
                     eatTime -= Time.deltaTime;
+                    if (!extraAsked && extraAskAt > 0f && eatTime <= extraAskAt)
+                    {
+                        extraAsked = true;
+                        ExtraWant = GameManager.Instance.PickDinerExtra();
+                        extraWaitLeft = 14f;
+                        if (ExtraWant != null) Sfx.Play("bell", 0.5f);
+                    }
                     if (eatTime <= 0f) StandUpAndLeave();
                     break;
 
                 case CustomerState.Leaving:
-                    if (anim != null && Time.time < cheerUntil) break;     // cheering in place first
+                    if (anim != null && (Time.time < cheerUntil || Time.time < sadUntil)) break;   // react in place first
                     if (MoveToTarget() && !NextWaypoint()) Destroy(gameObject);
                     break;
             }
 
-            if (InLine || State == CustomerState.Queued)
+            if (InLine || State == CustomerState.Queued || State == CustomerState.ToPay)
                 SetTint(Time.time < frownUntil ? Color.Lerp(baseColor, Color.red, 0.6f) : baseColor);
 
-            bool walking = State == CustomerState.Walking || State == CustomerState.Leaving || State == CustomerState.GoingToSeat;
+            bool walking = State == CustomerState.Walking || State == CustomerState.Leaving || State == CustomerState.GoingToSeat ||
+                           (State == CustomerState.ToPay && !AtCashier);
             if (anim != null)
-                anim.Play(AnimFor(walking));
+            {
+                CurrentClip = AnimFor(walking);
+                anim.Play(CurrentClip);
+            }
             else if (visual != null)
             {
                 float bob = walking ? Mathf.Abs(Mathf.Sin(Time.time * 12f)) * 0.06f : 0f;
@@ -251,10 +351,69 @@ namespace Carinderia
 
         string AnimFor(bool walking)
         {
-            if (State == CustomerState.Eating) return eatTime > eatTotal - 1.2f ? "Sit" : "Eat";
-            if (State == CustomerState.Leaving && Time.time < cheerUntil) return "Cheer";
-            if (walking && (transform.position - target).sqrMagnitude > 0.0004f) return "Walk";
+            if (State == CustomerState.Eating)
+            {
+                if (eatTime > eatTotal - 1.2f) return "Sit";
+                if (eatTime < 1.8f) return "Full";                                  // leaning back, busog
+                if (eatTime < wipeAt && eatTime > wipeAt - 1.1f) return "Wipe";
+                return "Eat";
+            }
+            if (State == CustomerState.Leaving && Time.time < cheerUntil) return cheerClip;
+            if (State == CustomerState.Leaving && Time.time < sadUntil) return "Sad";
+            if (walking && (transform.position - target).sqrMagnitude > 0.0004f)
+                return IsCarrying ? "Carry" : "Walk";
+            if (State == CustomerState.Paying) return Time.time < placeUntil ? "Place" : "Idle";
+            if (State == CustomerState.Waiting || State == CustomerState.Queued)
+            {
+                if (MaxPatience > 0f && Patience / MaxPatience < 0.3f) return "Impatient";
+                if (Time.time >= idleSwapAt)
+                {
+                    idleClip = IdleClips[Random.Range(0, IdleClips.Length)];
+                    idleSwapAt = Time.time + Random.Range(4f, 8f);
+                }
+                return idleClip;
+            }
             return "Idle";
+        }
+
+        /// <summary>Paying: reach over the counter to hand over the money.</summary>
+        public void StartPaying()
+        {
+            placeUntil = Time.time + 1.3f;
+        }
+
+        /// <summary>Shows a tray with a plate (dine-in) or a plastic bag (take-out) in front of the chest.</summary>
+        void Carry(bool bag)
+        {
+            if (carried != null) Destroy(carried);
+            carried = new GameObject(bag ? "Take-out bag" : "Food tray");
+            carried.transform.SetParent(transform, false);
+            if (bag)
+            {
+                carried.transform.localPosition = new Vector3(0f, 0.66f, 0.3f);
+                Prop(PrimitiveType.Cube, new Vector3(0f, 0f, 0f), new Vector3(0.2f, 0.2f, 0.1f), new Color(0.97f, 0.97f, 0.95f));
+                Prop(PrimitiveType.Cube, new Vector3(0f, 0.13f, 0f), new Vector3(0.12f, 0.03f, 0.02f), new Color(0.97f, 0.97f, 0.95f));
+                Prop(PrimitiveType.Cylinder, new Vector3(0f, 0.11f, 0f), new Vector3(0.16f, 0.005f, 0.08f), new Color(0.85f, 0.3f, 0.25f)); // tied top
+            }
+            else
+            {
+                carried.transform.localPosition = new Vector3(0f, 0.7f, 0.3f);
+                Prop(PrimitiveType.Cube, Vector3.zero, new Vector3(0.36f, 0.02f, 0.26f), new Color(0.55f, 0.36f, 0.22f));          // tray
+                Prop(PrimitiveType.Cylinder, new Vector3(-0.06f, 0.02f, 0f), new Vector3(0.18f, 0.01f, 0.18f), Color.white);        // plate
+                Prop(PrimitiveType.Sphere, new Vector3(-0.09f, 0.045f, 0f), new Vector3(0.08f, 0.05f, 0.08f), new Color(0.98f, 0.97f, 0.92f)); // rice
+                Prop(PrimitiveType.Sphere, new Vector3(-0.02f, 0.04f, 0.02f), new Vector3(0.08f, 0.035f, 0.07f), new Color(0.45f, 0.25f, 0.12f)); // ulam
+                Prop(PrimitiveType.Cylinder, new Vector3(0.11f, 0.045f, 0.04f), new Vector3(0.06f, 0.045f, 0.06f), new Color(0.7f, 0.88f, 0.95f)); // glass of water
+            }
+        }
+
+        void Prop(PrimitiveType type, Vector3 pos, Vector3 size, Color c)
+        {
+            var g = GameObject.CreatePrimitive(type);
+            Destroy(g.GetComponent<Collider>());
+            g.transform.SetParent(carried.transform, false);
+            g.transform.localPosition = pos;
+            g.transform.localScale = size;
+            g.GetComponent<Renderer>().material.color = c;
         }
 
         bool MoveToTarget()
@@ -287,9 +446,28 @@ namespace Carinderia
             if (State == CustomerState.Eating)
             {
                 if (!gm.WorldToGui(transform.position + Vector3.up * 1.55f, out Vector2 e)) return;
+                if (ExtraWant != null)   // "One more rice!" - tap them with it selected
+                {
+                    var br = new Rect(e.x - 84f, e.y - 62f, 168f, 62f);
+                    float pulse = 1f + Mathf.Sin(Time.time * 6f) * 0.04f;
+                    br = new Rect(e.x - br.width * pulse / 2f, br.y, br.width * pulse, br.height);
+                    GUI.Box(br, GUIContent.none, UiKit.Slice(UiKit.Yellow, 18f, 20));
+                    GUI.Label(new Rect(br.x, br.y + 2f, br.width, 30f), Lang.T("Isa pa! ", "One more! ") + GameDatabase.DisplayName(ExtraWant),
+                              UiKit.Label(18, UiKit.YellowText, TextAnchor.MiddleCenter, true));
+                    gm.Bar(new Rect(e.x - 60f, br.y + 38f, 120f, 9f), extraWaitLeft / 14f, UiKit.Orange);
+                    return;
+                }
                 GUI.Box(new Rect(e.x - 62f, e.y - 50f, 124f, 50f), GUIContent.none, gm.StyleBubble);
                 GUI.Label(new Rect(e.x - 58f, e.y - 49f, 116f, 26f), Lang.T("Kumakain...", "Eating..."), UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter));
                 gm.Bar(new Rect(e.x - 50f, e.y - 21f, 100f, 9f), 1f - eatTime / eatTotal, UiKit.Yellow);
+                return;
+            }
+            // In the cashier line: the one at the front shows "Tap to pay"; the rest just wait.
+            if (State == CustomerState.ToPay)
+            {
+                if (!payFront || !AtCashier || gm.Rig == null || (gm.Rig.View != CameraView.Counter && gm.Rig.View != CameraView.Overview)) return;
+                gm.WorldChip(new Vector3(transform.position.x, HeadTopY() + 0.25f, transform.position.z), "coin",
+                             Lang.T("Bayad ", "Pay ") + GameDatabase.Peso(Total) + Lang.T(" - tap", " - tap"), UiKit.Yellow, true);
                 return;
             }
             // Orders are only readable up close: zoomed into the counter, and only once the
@@ -297,6 +475,13 @@ namespace Carinderia
             if (!OrderVisible) return;
 
             var sb = new StringBuilder();
+            if (RegularName != null) sb.Append(RegularName).Append('\n');
+            if (HidesOrder && !OrderComplete)
+            {
+                int total = ordered.Values.Sum(), got = total - needed.Values.Sum();
+                sb.Append(Lang.T("\"Yung dati!\"  ", "\"The usual!\"  ")).Append(got).Append('/').Append(total).Append('\n');
+            }
+            else
             foreach (var kv in ordered)
             {
                 int done = kv.Value - needed[kv.Key];
@@ -315,7 +500,10 @@ namespace Carinderia
             var txt = UiKit.Label(18, UiKit.Brown);
             float h = txt.CalcHeight(new GUIContent(text), w - 16f) + 30f;
             p.y -= h;
-            p.y = Mathf.Clamp(p.y, 66f, GameManager.VirtualHeight - GameManager.BottomBarHeight - 6f - h);
+            p.y = Mathf.Min(p.y, GameManager.VirtualHeight - GameManager.BottomBarHeight - 6f - h);
+            // stay clear of the top bar, the goal pill and the side buttons
+            var box = gm.KeepClearOfHud(new Rect(p.x - w / 2f, p.y, w, h));
+            p = new Vector2(box.center.x, box.y);
             GUI.Box(new Rect(p.x - w / 2f, p.y, w, h), GUIContent.none, gm.StyleBubble);
             GUI.Label(new Rect(p.x - w / 2f + 8f, p.y + 4f, w - 16f, h - 24f), text, txt);
 

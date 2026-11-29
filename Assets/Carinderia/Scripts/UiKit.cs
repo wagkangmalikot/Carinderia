@@ -307,6 +307,44 @@ namespace Carinderia
         /// Small status chip for the zoomed-out stall view: an icon and/or a short number in a coloured pill,
         /// sitting with its bottom centre on <paramref name="anchor"/>. Replaces the big text bubbles there.
         /// </summary>
+        // ---- Finger drag scrolling for GUI scroll views (IMGUI only scrolls with the bar or a mouse wheel) ----
+        static string dragKey;
+        static Vector2 dragStart;
+        static float dragStartScroll;
+        static bool dragging;
+
+        /// <summary>Call right before GUI.BeginScrollView. Dragging a finger anywhere inside the list scrolls it;
+        /// a short tap still presses the buttons in the list (a real drag cancels the press).</summary>
+        public static void DragScroll(Rect view, ref Vector2 scroll, float contentHeight, string key)
+        {
+            var e = Event.current;
+            float max = Mathf.Max(0f, contentHeight - view.height);
+            switch (e.type)
+            {
+                case EventType.MouseDown:
+                    if (view.Contains(e.mousePosition))
+                    {
+                        dragKey = key; dragStart = e.mousePosition; dragStartScroll = scroll.y; dragging = false;
+                    }
+                    break;
+                case EventType.MouseDrag:
+                    if (dragKey != key) break;
+                    float dy = e.mousePosition.y - dragStart.y;
+                    if (!dragging && Mathf.Abs(dy) > 12f) { dragging = true; GUIUtility.hotControl = 0; }
+                    if (dragging) { scroll.y = Mathf.Clamp(dragStartScroll - dy, 0f, max); e.Use(); }
+                    break;
+                case EventType.MouseUp:
+                    if (dragKey != key) break;
+                    if (dragging) e.Use();
+                    dragKey = null; dragging = false;
+                    break;
+                case EventType.ScrollWheel:
+                    if (view.Contains(e.mousePosition)) { scroll.y = Mathf.Clamp(scroll.y + e.delta.y * 24f, 0f, max); e.Use(); }
+                    break;
+            }
+            scroll.y = Mathf.Clamp(scroll.y, 0f, max);
+        }
+
         public static void Chip(Vector2 anchor, string icon, string text, Color fill, bool pulse = false)
         {
             Color fg = Luma(fill) > 0.72f ? YellowText : White;

@@ -19,6 +19,11 @@ namespace Carinderia
         public void Test_SellLeftovers() => SellLeftovers();
         public void Test_FinishClosing() => FinishClosing();
         public void Test_StartDay() => StartDay();
+        public void Test_ContinueFromMenu() => ContinueFromMenu();
+        public bool Test_TutorialOnRiceReminder => TutorialActive && tutorial[TutorialIndex].en.StartsWith("Wait, no rice");
+        public void Test_EndLunch() => ServiceTimeLeft = 0.01f;
+        public void Test_ForceGoalDone() { GoalKindToday = GoalKind.Customers; GoalTarget = 0; }
+        public bool Test_BuyExtraTable() => TryBuyUpgrade(900, () => Data.extraTable = true);
         public bool Test_BuyFan() => TryBuyUpgrade(600, () => Data.hasFan = true);
         public bool Test_BuyThirdBurner() => TryBuyUpgrade(1500, () => Data.burners = 3);
         public bool Test_UnlockRecipe(string recipeId) => TryUnlockRecipe(GameDatabase.GetRecipe(recipeId));
@@ -60,5 +65,6 @@ namespace Carinderia
     public partial class CustomerSpawner
     {
         public Customer Test_Spawn(Dictionary<string, int> order) => TrySpawn(order);
+        public Dictionary<string, int> Test_GenerateOrder() => GenerateOrder(GameManager.Instance);
     }
 }

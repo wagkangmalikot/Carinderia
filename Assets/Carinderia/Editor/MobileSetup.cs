@@ -57,9 +57,52 @@ namespace Carinderia.EditorTools
             PlayerSettings.iOS.appleEnableAutomaticSigning = true;
             PlayerSettings.statusBarHidden = true;
 
+            ApplyBranding();
             EnsureMainScene();
             AssetDatabase.SaveAssets();
             Debug.Log("[Kain Na] Mobile settings applied: " + BundleId + ", landscape, Main scene in build list.");
+        }
+
+        public const string SplashLogoPath = "Assets/Carinderia/Branding/splash_logo.png";
+        public const string IconPath = "Assets/Carinderia/Branding/icon.png";
+        public static readonly Color SplashBackground = new Color(1f, 0.965f, 0.898f);   // warm cream, same as the UI
+
+        /// Splash screen (our "Kain Na!" logo on cream, no Unity logo) and the app icon.
+        public static void ApplyBranding()
+        {
+            AssetDatabase.ImportAsset(SplashLogoPath);
+            AssetDatabase.ImportAsset(IconPath);
+            if (AssetImporter.GetAtPath(SplashLogoPath) is TextureImporter splash &&
+                (splash.textureType != TextureImporterType.Sprite || splash.mipmapEnabled))
+            {
+                splash.textureType = TextureImporterType.Sprite;
+                splash.spriteImportMode = SpriteImportMode.Single;
+                splash.alphaIsTransparency = true;
+                splash.mipmapEnabled = false;
+                splash.textureCompression = TextureImporterCompression.Uncompressed;
+                splash.SaveAndReimport();
+            }
+            if (AssetImporter.GetAtPath(IconPath) is TextureImporter icon &&
+                (icon.textureCompression != TextureImporterCompression.Uncompressed || icon.mipmapEnabled))
+            {
+                icon.textureType = TextureImporterType.Default;
+                icon.mipmapEnabled = false;
+                icon.textureCompression = TextureImporterCompression.Uncompressed;
+                icon.SaveAndReimport();
+            }
+
+            var logo = AssetDatabase.LoadAssetAtPath<Sprite>(SplashLogoPath);
+            PlayerSettings.SplashScreen.show = true;
+            PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.SplashScreen.backgroundColor = SplashBackground;
+            PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.AllSequential;
+            PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Dolly;
+            PlayerSettings.SplashScreen.overlayOpacity = 0f;
+            if (logo != null)
+                PlayerSettings.SplashScreen.logos = new[] { PlayerSettings.SplashScreenLogo.Create(2.5f, logo) };
+
+            var iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            if (iconTex != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
         }
 
         static void EnsureMainScene()

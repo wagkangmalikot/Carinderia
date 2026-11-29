@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -41,6 +42,82 @@ namespace Carinderia.EditorTools
                 Debug.LogError("[Kain Na] Android build crashed: " + e);
             }
             EditorApplication.Exit(code);
+        }
+
+        /// Same build from inside the open editor: Kain Na > Build Android APK. Writes build/Android/KainNa.apk and a
+        /// one-line result to build/Android/build_result.txt.
+        [MenuItem("Kain Na/Build Android APK")]
+        public static void BuildAndroidFromMenu()
+        {
+            string path = "build/Android/KainNa.apk";
+            string result;
+            try
+            {
+                MobileSetup.Apply();
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+                EditorUserBuildSettings.buildAppBundle = false;
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { MobileSetup.ScenePath },
+                    locationPathName = path,
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                    options = BuildOptions.None,
+                });
+                var s = report.summary;
+                result = $"{s.result} {s.totalSize / (1024 * 1024)}MB errors={s.totalErrors} time={s.totalTime.TotalSeconds:0}s";
+                if (s.result != BuildResult.Succeeded)
+                    foreach (var step in report.steps)
+                        foreach (var m in step.messages)
+                            if (m.type == LogType.Error || m.type == LogType.Exception) result += "\n" + m.content;
+            }
+            catch (Exception e) { result = "Crashed " + e; }
+            Directory.CreateDirectory("build/Android");
+            File.WriteAllText("build/Android/build_result.txt", result);
+            Debug.Log("[Kain Na] " + result);
+        }
+
+        /// Browser build for iPhone / any phone: Kain Na > Build Web (WebGL). Writes build/WebGL (index.html + Build/)
+        /// and build/WebGL_result.txt. Gzip with the decompression fallback so it runs on plain static hosting such as
+        /// GitHub Pages, which doesn't send the Content-Encoding headers Unity's compressed files need.
+        [MenuItem("Kain Na/Build Web (WebGL)")]
+        public static void BuildWebFromMenu()
+        {
+            string path = "build/WebGL";
+            string result;
+            try
+            {
+                MobileSetup.Apply();
+                PlayerSettings.WebGL.template = "PROJECT:KainNa";
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+                PlayerSettings.WebGL.decompressionFallback = true;
+                PlayerSettings.WebGL.dataCaching = true;
+                PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+                PlayerSettings.WebGL.nameFilesAsHashes = true;     // new file names every build: phones never mix an old cached file with a new one
+                PlayerSettings.WebGL.maximumMemorySize = 1024;                         // iPhone Safari kills tabs that grow too big
+                PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Medium);
+                EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;  // phones decode ASTC natively
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { MobileSetup.ScenePath },
+                    locationPathName = path,
+                    target = BuildTarget.WebGL,
+                    targetGroup = BuildTargetGroup.WebGL,
+                    options = BuildOptions.None,
+                });
+                var s = report.summary;
+                result = $"{s.result} {s.totalSize / (1024 * 1024)}MB errors={s.totalErrors} time={s.totalTime.TotalSeconds:0}s";
+                if (s.result != BuildResult.Succeeded)
+                    foreach (var step in report.steps)
+                        foreach (var m in step.messages)
+                            if (m.type == LogType.Error || m.type == LogType.Exception) result += "\n" + m.content;
+                if (s.result == BuildResult.Succeeded) File.WriteAllText(Path.Combine(path, ".nojekyll"), "");   // GitHub Pages: serve files as-is
+            }
+            catch (Exception e) { result = "Crashed " + e; }
+            Directory.CreateDirectory("build");
+            File.WriteAllText("build/WebGL_result.txt", result);
+            Debug.Log("[Kain Na] Web " + result);
         }
 
         static string Arg(string name)
