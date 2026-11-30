@@ -56,9 +56,12 @@ namespace Carinderia
             if (!Spawning || Time.time < nextSpawn) return;
             TrySpawn();
 
-            var data = GameManager.Instance.Data;
+            var gm = GameManager.Instance;
+            var data = gm.Data;
             float interval = Mathf.Lerp(11f, 5f, data.reputation / 5f);
             if (data.hasSignage) interval *= 0.85f;
+            interval /= gm.EventCrowd;          // payday / fiesta: more people
+            if (gm.IsMerienda) interval *= 1.25f;   // merienda is a smaller rush
             nextSpawn = Time.time + interval * Random.Range(0.8f, 1.2f);
         }
 
@@ -117,9 +120,10 @@ namespace Carinderia
             GameObject go;
             bool isModel = false;
             string pick = CustomerModels[Random.Range(0, CustomerModels.Length)];
-            var regular = forcedOrder == null ? gm.PickRegular() : null;
+            var regular = forcedOrder == null && !gm.IsMerienda ? gm.PickRegular() : null;
             if (regular != null && gm.FreeServings(regular.favorite) <= 0) regular = null;   // their usual is sold out today
-            bool dineIn = Random.value < 0.6f;   // decided first: dine-in customers order bigger
+            float dineChance = gm.IsMerienda ? 0.3f : gm.TodayEvent == DayEvent.Fiesta ? 0.75f : 0.6f;
+            bool dineIn = Random.value < dineChance;   // decided first: dine-in customers order bigger
             var order = forcedOrder ?? (regular == null ? GenerateOrder(gm, dineIn) : null);
             if (forcedOrder == null && regular == null && order == null) return null;      // nothing left to sell: they walk by
             if (regular != null)
@@ -219,12 +223,37 @@ namespace Carinderia
         /// people already in line have asked for. Null when nothing is left.</summary>
         static Dictionary<string, int> GenerateOrder(GameManager gm, bool dineIn = false)
         {
+            bool merienda = gm.IsMerienda;
             var free = new Dictionary<string, int>();
-            foreach (var rec in gm.UnlockedRecipes) { int n = gm.FreeServings(rec.id); if (n > 0) free[rec.id] = n; }
+            foreach (var rec in gm.UnlockedRecipes)
+            {
+                if (rec.merienda != merienda) continue;   // lunch = ulam, 3-5 PM = merienda snacks
+                int n = gm.FreeServings(rec.id);
+                if (n > 0) free[rec.id] = n;
+            }
+            var drinksLeft = GameDatabase.DrinkIds.Where(d => gm.FreeServings(d) > 0).ToList();
+            if (merienda)
+            {
+                if (free.Count == 0 && drinksLeft.Count == 0) return null;
+                var snack = new Dictionary<string, int>();
+                int pieces = free.Count == 0 ? 0 : Random.value < 0.35f ? 1 : Random.value < 0.7f ? 2 : 3;
+                for (int i = 0; i < pieces; i++)
+                {
+                    var menu = free.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList();
+                    if (menu.Count == 0) break;
+                    string id = menu[Random.Range(0, menu.Count)];
+                    snack[id] = (snack.TryGetValue(id, out int k) ? k : 0) + 1;
+                    free[id]--;
+                }
+                if (drinksLeft.Count > 0 && (snack.Count == 0 || Random.value < 0.6f))   // palamig with your turon
+                    snack[drinksLeft[Random.Range(0, drinksLeft.Count)]] = 1;
+                return snack.Count > 0 ? snack : null;
+            }
             if (free.Count == 0) return null;
             var order = new Dictionary<string, int>();
 
-            int ulam = Random.value < (dineIn ? 0.5f : 0.3f) ? 2 : 1;   // sitting down = hungrier
+            float extra = gm.TodayEvent == DayEvent.Payday ? 0.2f : gm.TodayEvent == DayEvent.Fiesta ? 0.15f : 0f;   // payday: treat yourself
+            int ulam = Random.value < (dineIn ? 0.5f : 0.3f) + extra ? 2 : 1;   // sitting down = hungrier
             for (int i = 0; i < ulam; i++)
             {
                 var menu = free.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList();
@@ -238,6 +267,10 @@ namespace Carinderia
             int rice = dineIn ? (r < 0.55f ? 1 : 2) : r < 0.15f ? 0 : r < 0.75f ? 1 : 2; // diners always take rice
             rice = Mathf.Min(rice, gm.FreeServings(GameDatabase.RiceId));
             if (rice > 0) order[GameDatabase.RiceId] = rice;
+
+            // A drink on the side: most diners, some take-outs (only what's in the cooler)
+            if (drinksLeft.Count > 0 && Random.value < (dineIn ? 0.55f : 0.25f) + extra)
+                order[drinksLeft[Random.Range(0, drinksLeft.Count)]] = 1;
             return order;
         }
 

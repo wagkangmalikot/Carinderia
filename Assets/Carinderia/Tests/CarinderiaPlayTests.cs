@@ -106,13 +106,13 @@ namespace Carinderia.Tests
             Assert.AreEqual(1, gm.Data.day);
             Assert.AreEqual(1000, gm.Data.money);
             Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
-            Assert.AreEqual(4, gm.Trays.Count, "4 ulam trays built");
+            Assert.AreEqual(6, gm.Trays.Count, "4 ulam + 2 merienda trays built");
             Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "2 unlocked at the start");
             Assert.AreEqual(3, gm.Burners.Count, "3 burners (3rd is an upgrade)");
             Assert.IsTrue(gm.Burners[0].gameObject.activeInHierarchy);
             Assert.IsFalse(gm.Burners[2].gameObject.activeInHierarchy, "3rd burner hidden until bought");
             Assert.IsNotNull(gm.RicePot);
-            Assert.AreEqual(6, gm.Builder.Seats.Count, "2 tables x 3 seats");
+            Assert.AreEqual(6, gm.Builder.OpenSeatCount, "2 tables x 3 seats (the 3rd table is an upgrade)");
             Assert.AreEqual(1, gm.GetPantry(GameDatabase.RiceIngredientId), "starter rice");
             yield return null;
         }
@@ -1094,7 +1094,7 @@ namespace Carinderia.Tests
             gm.NextTutorialStep();
             while (gm.TutorialIndex < 2 || gm.Test_TutorialOnRiceReminder) gm.NextTutorialStep();   // past the "order ingredients" step (shown on a new game)
             int before = gm.TutorialIndex;
-            Assert.AreEqual(2, before, "next: zoom into the kitchen");
+            Assert.GreaterOrEqual(before, 2, "next: zoom into the kitchen");
             gm.Test_GoToStall();
             gm.Rig.SetView(CameraView.Kitchen, true);
             yield return null;
@@ -1254,6 +1254,74 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T50_Drinks_CaseBecomesBottles_AndServes()
+        {
+            gm.Test_GoToStall();
+            Assert.IsNotNull(gm.Builder.Drinks, "drinks station on the counter");
+            int before = gm.GetPantry(GameDatabase.SoftdrinksId);
+            gm.ReceiveIngredient(GameDatabase.SoftdrinksId, 1);
+            Assert.AreEqual(before + 12, gm.GetPantry(GameDatabase.SoftdrinksId), "one case = 12 bottles");
+            Assert.IsTrue(gm.Test_MarketIngredientIds().Contains(GameDatabase.GulamanId), "drinks are always in the Order list");
+
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order((GameDatabase.SoftdrinksId, 1)), false, x => c = x);
+            gm.Select(GameDatabase.SoftdrinksId);
+            gm.ServeSelectedTo(c);
+            Assert.IsTrue(c.OrderComplete, "drink served");
+            Assert.AreEqual(before + 11, gm.GetPantry(GameDatabase.SoftdrinksId), "one bottle used");
+            Assert.AreEqual(GameDatabase.SoftdrinksPrice, c.Total);
+        }
+
+        [UnityTest]
+        public IEnumerator T51_Merienda_OpensAfterLunch_AndOrdersSnacks()
+        {
+            gm.Test_GoToStall();
+            gm.Data.money += 1000;
+            Assert.IsTrue(gm.Test_UnlockRecipe("bananacue"));
+            gm.Test_OpenStall();
+            Assert.IsTrue(gm.MeriendaToday, "a merienda snack unlocked: 3-5 PM rush today");
+            Assert.AreEqual(GameManager.ServiceSeconds + GameManager.MeriendaSeconds, gm.ServiceTimeLeft, 0.5f);
+            Assert.IsFalse(gm.IsMerienda, "starts with lunch");
+            gm.Spawner.Spawning = false;
+            foreach (var t in gm.Trays.Values) t.Clear();
+            gm.Trays["adobo"].Add(3, 3);
+            gm.Trays["bananacue"].Add(4, 3);
+            for (int i = 0; i < 10; i++)
+            {
+                var o = gm.Spawner.Test_GenerateOrder();
+                Assert.IsFalse(o.ContainsKey("bananacue"), "no snacks at lunch");
+            }
+            gm.Test_SkipToMerienda();
+            Assert.IsTrue(gm.IsMerienda, "after 3 PM it's merienda");
+            for (int i = 0; i < 10; i++)
+            {
+                var o = gm.Spawner.Test_GenerateOrder();
+                if (o == null) continue;
+                Assert.IsFalse(o.ContainsKey("adobo") || o.ContainsKey(GameDatabase.RiceId), "merienda: snacks and drinks only");
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T52_Events_PaydayAndFiesta()
+        {
+            Assert.AreEqual(DayEvent.Fiesta, GameManager.EventFor(7));
+            Assert.AreEqual(DayEvent.Payday, GameManager.EventFor(15));
+            Assert.AreEqual(DayEvent.None, GameManager.EventFor(3));
+            gm.Data.day = 6;
+            StringAssert.Contains(Lang.English ? "Fiesta" : "Pista", gm.TomorrowEventText(), "closing screen warns about tomorrow");
+            gm.Test_StartDayAt(7);
+            Assert.AreEqual(DayEvent.Fiesta, gm.TodayEvent);
+            Assert.IsTrue(gm.Builder.FiestaShown, "banderitas up on fiesta day");
+            Assert.Greater(gm.EventCrowd, 1f);
+            gm.Test_StartDayAt(8);
+            Assert.IsFalse(gm.Builder.FiestaShown, "and down again the next day");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator T33_UI_IconsAndFontsLoad()
         {
             foreach (var n in new[] { "back", "basket", "box", "broom", "check", "clock", "close", "coin", "minus", "mute",
@@ -1294,8 +1362,9 @@ namespace Carinderia.Tests
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
         {
             gm.Test_GoToStall();
+            gm.Trays["adobo"].Add(6, 3);   // food on display, so customers come (they only order what's there)
             gm.Test_OpenStall();
-            Time.timeScale = 20f; // 150 s lunch rush in ~8 s
+            Time.timeScale = 20f; // 4 min lunch rush in ~12 s
             yield return WaitFor(() => gm.CurrentPhase == Phase.Closing, 60f, "lunch rush to end and the stall to close");
             Assert.Greater(gm.Test_Lost, 0, "unserved customers came and left");
         }

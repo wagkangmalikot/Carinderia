@@ -127,15 +127,59 @@ def ing_bigas(p):
     p.sphere(0.03, (0, -0.088, 0.12), C["rice"], scale=(1, 0.3, 0.6), seg=10, rings=6)
 
 
+def ing_saba(p):
+    for k in range(4):                                                          # a hand of saba bananas
+        y = (k - 1.5) * 0.055
+        p.cyl(0.034, 0.24, (0.0, y, 0.05 + abs(k - 1.5) * 0.012), C["tarp_yellow"], seg=14, r_top=0.024,
+              rot=(0.0, math.pi / 2 - 0.25, (k - 1.5) * 0.12))
+        p.sphere(0.014, (0.115, y, 0.085 + abs(k - 1.5) * 0.012), C["cocoa"], seg=8, rings=6)   # tip
+    p.box((0.05, 0.22, 0.05), (-0.12, 0.0, 0.035), C["leaf_dark"], rnd=0.015)  # crown
+
+
+def ing_asukal(p):
+    p.box((0.2, 0.15, 0.2), (0, 0, 0.1), C["cardboard"], rnd=0.03)            # paper bag
+    p.sphere(0.085, (0, 0, 0.2), C["cocoa"], scale=(1.05, 0.8, 0.45), seg=18, rings=10)   # brown sugar heap
+    p.box((0.12, 0.012, 0.06), (0, -0.077, 0.1), C["red"], rnd=0.006)          # label
+
+
+def ing_lumpia_wrapper(p):
+    for k in range(6):                                                          # a stack of square wrappers
+        p.box((0.22, 0.22, 0.012), (0, 0, 0.01 + k * 0.014), C["cream_white"], rot=(0, 0, k * 0.08), rnd=0.004)
+    p.box((0.24, 0.05, 0.1), (0, 0, 0.05), C["blue"], rnd=0.01)                # paper band
+
+
+def ing_softdrinks(p):
+    p.box((0.3, 0.2, 0.12), (0, 0, 0.06), C["red"], rnd=0.02)                  # plastic crate
+    for bx in range(3):
+        for by in range(2):
+            x, y = -0.09 + bx * 0.09, -0.045 + by * 0.09
+            p.cyl(0.03, 0.16, (x, y, 0.16), C["soy"], seg=14)                  # bottle
+            p.cyl(0.016, 0.05, (x, y, 0.265), C["soy"], seg=10)                # neck
+            p.cyl(0.018, 0.012, (x, y, 0.295), C["red"], seg=10)               # cap
+
+
+def ing_gulaman(p):
+    p.cyl(0.07, 0.17, (0, 0, 0.085), C["cocoa"], seg=24)                        # arnibal drink in a glass
+    p.cyl(0.074, 0.025, (0, 0, 0.17), C["glass"], seg=24, caps=False)          # glass rim
+    for k in range(6):                                                          # sago pearls on top
+        a = k * 1.05
+        p.sphere(0.013, (math.cos(a) * 0.035, math.sin(a) * 0.035, 0.172), C["cream_white"], seg=8, rings=6)
+    p.box((0.032, 0.032, 0.03), (0.0, 0.0, 0.175), C["green"], rnd=0.006)      # gulaman cube
+    p.cyl(0.007, 0.2, (0.03, 0.02, 0.22), C["red"], seg=8, rot=(0.25, 0.15, 0))  # straw
+
+
 INGREDIENTS = {
     "baboy": ing_baboy, "toyo": ing_toyo, "suka": ing_suka, "bawang": ing_bawang, "sibuyas": ing_sibuyas,
     "kamatis": ing_kamatis, "mantika": ing_mantika, "sampalok": ing_sampalok, "gulay_sinigang": ing_gulay_sinigang,
     "tomato_sauce": ing_tomato_sauce, "patatas_karot": ing_patatas_karot, "gulay_pinakbet": ing_gulay_pinakbet,
     "bagoong": ing_bagoong, "bigas": ing_bigas,
+    "saba": ing_saba, "asukal": ing_asukal, "lumpia_wrapper": ing_lumpia_wrapper,
+    "softdrinks": ing_softdrinks, "gulaman": ing_gulaman,
 }
 
 
 def main():
+    B.OUTLINE_PROPS = False   # no ink hulls on icons: in a Cycles render they shade the whole model dark
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     coll = bpy.data.collections.new("Ingredients")
@@ -146,7 +190,10 @@ def main():
     mat = B.make_material(img)
 
     roots = {}
+    only = [a for a in sys.argv[sys.argv.index("--") + 1:]] if "--" in sys.argv else []
     for key, build in INGREDIENTS.items():
+        if only and key not in only:
+            continue
         p = Part()
         build(p)
         roots[key] = p.to_object("Ing_" + key, mat, coll=coll)

@@ -73,6 +73,7 @@ namespace Carinderia
         float traySpacing = 1.15f;
         float counterMaxHalfWidth = 2.1f;   // trays + rice bowl must fit on the counter
         public RiceCounter RiceCounter { get; private set; }
+        public DrinkStation Drinks { get; private set; }
         readonly System.Collections.Generic.List<DishTray> trayOrder = new System.Collections.Generic.List<DishTray>();
         readonly System.Collections.Generic.List<GameObject> thirdBurnerObjects = new System.Collections.Generic.List<GameObject>();
 
@@ -94,6 +95,7 @@ namespace Carinderia
             Seats.Clear(); extraTableObjects.Clear(); extraSeats.Clear();
             Tables.Clear();
             RiceCounter = null;
+            Drinks = null;
             deliveryBoxes.Clear();
             staff.Clear();
             boxSlots.Clear();
@@ -213,8 +215,13 @@ namespace Carinderia
                 trayRoot.transform.SetParent(root, false);
                 trayRoot.transform.localPosition = new Vector3((i - (n - 1) / 2f) * 1.15f, floor + 0.94f, -2.57f);
                 var empty = ModelLibrary.Spawn("Tray", trayRoot.transform, Vector3.zero, 180f, Vector3.one * trayK);
-                string foodModel = i < DishTrayModels.Length ? DishTrayModels[i] : "Tray_Adobo";
-                var full = ModelLibrary.Spawn(foodModel, trayRoot.transform, Vector3.zero, 180f, Vector3.one * trayK) ?? empty;
+                GameObject full;
+                if (recipe.merienda) full = BuildSnackTray(trayRoot.transform, recipe);   // turon / banana cue, made in code
+                else
+                {
+                    string foodModel = i < DishTrayModels.Length ? DishTrayModels[i] : "Tray_Adobo";
+                    full = ModelLibrary.Spawn(foodModel, trayRoot.transform, Vector3.zero, 180f, Vector3.one * trayK) ?? empty;
+                }
                 ModelLibrary.AddBoundsCollider(trayRoot, 1.1f);
                 var tray = trayRoot.AddComponent<DishTray>();
                 tray.labelHeight = i % 2 == 0 ? 0.35f : 1.3f; // staggered so labels don't overlap
@@ -237,6 +244,7 @@ namespace Carinderia
                 RiceCounter = riceGo.AddComponent<RiceCounter>();
                 RiceCounter.Init(mound);
             }
+            BuildDrinkStation(new Vector3(0f, floor + 0.94f, -2.57f), 1f);
 
             // Kitchen: two work tables, stove A (2 burners), stove B (3rd burner upgrade), rice pot, LPG
             Vector3 tableScale = new Vector3(2f, 1f, 1.6f);
@@ -361,7 +369,37 @@ namespace Carinderia
                 b.transform.localScale = new Vector3(0.09f, 0.12f, 0.09f);
                 b.GetComponent<Renderer>().material.color = bulbs[i % bulbs.Length];
             }
+
+            // Fiesta banderitas: zig-zag strings of coloured paper flags over the front and the dining area
+            banderitas = new GameObject("Fiesta banderitas");
+            banderitas.transform.SetParent(root, false);
+            Color[] flags = { new Color(0.93f, 0.25f, 0.25f), new Color(1f, 0.84f, 0.2f), new Color(0.25f, 0.55f, 0.95f),
+                              new Color(0.3f, 0.78f, 0.4f), new Color(0.98f, 0.98f, 0.95f), new Color(0.95f, 0.45f, 0.75f) };
+            foreach (var (z, y0) in new[] { (-4.3f, 3.0f), (-1.2f, 3.1f), (1.4f, 3.05f) })
+            {
+                for (int i = 0; i <= 26; i++)
+                {
+                    float u = i / 26f;
+                    float x = Mathf.Lerp(-4.2f, 4.2f, u);
+                    float y = y0 - Mathf.Sin(u * Mathf.PI * 2f) * Mathf.Sin(u * Mathf.PI * 2f) * 0.25f;
+                    var f = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    f.name = "Flag (ink)";
+                    Destroy(f.GetComponent<Collider>());
+                    f.transform.SetParent(banderitas.transform, false);
+                    f.transform.localPosition = new Vector3(x, y - 0.08f, z);
+                    f.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                    f.transform.localScale = new Vector3(0.17f, 0.17f, 0.012f);
+                    f.GetComponent<Renderer>().material.color = flags[Mathf.Abs(i + Mathf.RoundToInt(z * 3f)) % flags.Length];
+                    f.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            banderitas.SetActive(false);
         }
+
+        GameObject banderitas;
+        /// <summary>Fiesta day decorations on / off.</summary>
+        public void SetFiesta(bool on) { if (banderitas != null) banderitas.SetActive(on); }
+        public bool FiestaShown => banderitas != null && banderitas.activeSelf;
 
         void AddSeat(Vector3 pos, Vector3 table)
         {
@@ -911,6 +949,7 @@ namespace Carinderia
                 RiceCounter = riceGo.AddComponent<RiceCounter>();
                 RiceCounter.Init(mound);
             }
+            BuildDrinkStation(new Vector3(0f, 1.16f, -2.2f), 1.6f);
 
             // ---------- kitchen: stove table + burners ----------
             Box("Stove table", new Vector3(-1.2f, 0.45f, 1.8f), new Vector3(7.5f, 0.9f, 1.4f), Steel);
@@ -1028,21 +1067,36 @@ namespace Carinderia
                 if (on) visible.Add(t);
             }
             // Ulam trays first, rice bowl at the end, all centred and squeezed to fit the counter.
-            int slots = visible.Count + (RiceCounter != null ? 1 : 0);
+            int slots = visible.Count + (RiceCounter != null ? 1 : 0) + (Drinks != null ? 1 : 0);
             float spacing = slots > 1 ? Mathf.Min(traySpacing, (UsingModels ? counterMaxHalfWidth * 2f : 10f) / (slots - 1)) : traySpacing;
+            // A full counter nudges towards the cashier end (the left of the counter view), so the last tray isn't
+            // tucked under the side buttons there.
+            float shift = UsingModels && slots >= 5 ? 0.3f : 0f;
             for (int i = 0; i < visible.Count; i++)
             {
                 var p = visible[i].transform.localPosition;
-                visible[i].transform.localPosition = new Vector3((i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                visible[i].transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 if (UsingModels || spacing < 2f) visible[i].labelHeight = i % 2 == 0 ? 0.35f : 1.3f;
             }
             if (RiceCounter != null)
             {
-                int i = slots - 1;
+                int i = slots - 1 - (Drinks != null ? 1 : 0);   // rice, then the drinks at the very end
                 var p = RiceCounter.transform.localPosition;
-                RiceCounter.transform.localPosition = new Vector3((i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                RiceCounter.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 RiceCounter.labelHeight = (UsingModels || spacing < 2f) && i % 2 == 1 ? 1.3f : 0.35f;
             }
+            if (Drinks != null)
+            {
+                int i = slots - 1;
+                var p = Drinks.transform.localPosition;
+                Drinks.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                Drinks.labelHeight = (UsingModels || spacing < 2f) && i % 2 == 1 ? 1.3f : 0.35f;
+            }
+            // Crowded counter (many dishes unlocked): shrink everything a little so the trays don't overlap.
+            float fit = UsingModels ? Mathf.Clamp(spacing / 1.1f, 0.75f, 1f) : 1f;
+            foreach (var t in visible) t.transform.localScale = Vector3.one * fit;
+            if (RiceCounter != null) RiceCounter.transform.localScale = Vector3.one * fit;
+            if (Drinks != null) Drinks.transform.localScale = Vector3.one * fit;
         }
 
         // ---------------------------------------------------------------------
@@ -1058,6 +1112,114 @@ namespace Carinderia
             var burner = go.AddComponent<Burner>();
             burner.Init(contents.GetComponent<Renderer>());
             return burner;
+        }
+
+        /// <summary>Merienda on a tray: golden turon rolls, or banana cue sticks (caramelised saba on skewers).</summary>
+        GameObject BuildSnackTray(Transform parent, RecipeDef r)
+        {
+            var g = new GameObject(r.name + " food");
+            g.transform.SetParent(parent, false);
+            var gold = new Color(0.86f, 0.58f, 0.22f);
+            var caramel = new Color(0.62f, 0.32f, 0.12f);
+            for (int k = 0; k < 6; k++)
+            {
+                float x = -0.32f + (k % 3) * 0.32f, z = k < 3 ? -0.1f : 0.12f;
+                if (r.id == "turon")
+                {
+                    var roll = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                    roll.name = "Turon";
+                    Destroy(roll.GetComponent<Collider>());
+                    roll.transform.SetParent(g.transform, false);
+                    roll.transform.localPosition = new Vector3(x, 0.09f, z);
+                    roll.transform.localRotation = Quaternion.Euler(0f, 15f * (k - 2), 90f);
+                    roll.transform.localScale = new Vector3(0.1f, 0.13f, 0.1f);
+                    roll.GetComponent<Renderer>().material.color = k % 2 == 0 ? gold : new Color(0.8f, 0.5f, 0.18f);
+                }
+                else
+                {
+                    for (int b = 0; b < 2; b++)
+                    {
+                        var banana = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        banana.name = "Saba";
+                        Destroy(banana.GetComponent<Collider>());
+                        banana.transform.SetParent(g.transform, false);
+                        banana.transform.localPosition = new Vector3(x - 0.06f + b * 0.12f, 0.08f, z);
+                        banana.transform.localScale = new Vector3(0.11f, 0.08f, 0.19f);
+                        banana.GetComponent<Renderer>().material.color = caramel;
+                    }
+                    var stick = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    stick.name = "Stick (ink)";
+                    Destroy(stick.GetComponent<Collider>());
+                    stick.transform.SetParent(g.transform, false);
+                    stick.transform.localPosition = new Vector3(x, 0.085f, z);
+                    stick.transform.localScale = new Vector3(0.36f, 0.012f, 0.012f);
+                    stick.GetComponent<Renderer>().material.color = new Color(0.86f, 0.75f, 0.55f);
+                }
+            }
+            return g;
+        }
+
+        /// <summary>Drinks slot on the counter: a red crate of softdrink bottles and a jug of sago't gulaman.</summary>
+        void BuildDrinkStation(Vector3 localPos, float k)
+        {
+            var go = new GameObject("Drinks on counter");
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = localPos;
+
+            var soda = new GameObject("Softdrinks").transform;
+            soda.SetParent(go.transform, false);
+            soda.localPosition = new Vector3(-0.24f * k, 0f, 0f);
+            soda.localScale = Vector3.one * k;
+            NoCollider(Box("Crate", Vector3.zero, Vector3.one, new Color(0.85f, 0.2f, 0.18f), soda), new Vector3(0f, 0.07f, 0f), new Vector3(0.4f, 0.14f, 0.3f));
+            NoCollider(Box("Crate rim", Vector3.zero, Vector3.one, new Color(0.95f, 0.95f, 0.9f), soda), new Vector3(0f, 0.145f, -0.151f), new Vector3(0.4f, 0.025f, 0.01f));
+            var bottles = new GameObject("Bottles");
+            bottles.transform.SetParent(soda, false);
+            for (int bx = 0; bx < 3; bx++)
+                for (int bz = 0; bz < 2; bz++)
+                {
+                    var b = Cylinder("Bottle", bottles.transform, new Vector3(-0.12f + bx * 0.12f, 0.2f, -0.065f + bz * 0.13f), new Vector3(0.075f, 0.1f, 0.075f), new Color(0.32f, 0.16f, 0.08f));
+                    Destroy(b.GetComponent<Collider>());
+                    var cap = Cylinder("Cap", bottles.transform, new Vector3(-0.12f + bx * 0.12f, 0.31f, -0.065f + bz * 0.13f), new Vector3(0.04f, 0.012f, 0.04f), new Color(0.9f, 0.15f, 0.12f));
+                    Destroy(cap.GetComponent<Collider>());
+                }
+            var sc = soda.gameObject.AddComponent<BoxCollider>();
+            sc.center = new Vector3(0f, 0.17f, 0f); sc.size = new Vector3(0.46f, 0.4f, 0.4f);
+
+            var jug = new GameObject("Gulaman").transform;
+            jug.SetParent(go.transform, false);
+            jug.localPosition = new Vector3(0.24f * k, 0f, 0f);
+            jug.localScale = Vector3.one * k;
+            var body = Cylinder("Jug (empty)", jug, new Vector3(0f, 0.16f, 0f), new Vector3(0.22f, 0.16f, 0.22f), new Color(0.82f, 0.88f, 0.9f));
+            Destroy(body.GetComponent<Collider>());
+            var drink = new GameObject("Gulaman drink");
+            drink.transform.SetParent(jug, false);
+            var liquid = Cylinder("Liquid", drink.transform, new Vector3(0f, 0.15f, 0f), new Vector3(0.235f, 0.145f, 0.235f), new Color(0.62f, 0.3f, 0.2f));
+            Destroy(liquid.GetComponent<Collider>());
+            for (int s = 0; s < 4; s++)   // sago pearls / gulaman cubes on top
+            {
+                var pearl = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                pearl.name = "Sago";
+                pearl.transform.SetParent(drink.transform, false);
+                pearl.transform.localPosition = new Vector3(Mathf.Cos(s * 1.6f) * 0.06f, 0.3f, Mathf.Sin(s * 1.6f) * 0.06f);
+                pearl.transform.localScale = Vector3.one * 0.035f;
+                pearl.GetComponent<Renderer>().material.color = s % 2 == 0 ? new Color(0.95f, 0.93f, 0.88f) : new Color(0.25f, 0.5f, 0.3f);
+                Destroy(pearl.GetComponent<Collider>());
+            }
+            var lid = Cylinder("Lid", jug, new Vector3(0f, 0.33f, 0f), new Vector3(0.16f, 0.015f, 0.16f), new Color(0.98f, 0.98f, 0.98f));
+            Destroy(lid.GetComponent<Collider>());
+            var jc = jug.gameObject.AddComponent<BoxCollider>();
+            jc.center = new Vector3(0f, 0.17f, 0f); jc.size = new Vector3(0.36f, 0.4f, 0.4f);
+
+            Drinks = go.AddComponent<DrinkStation>();
+            Drinks.Init(soda, bottles, jug, drink);
+        }
+
+        GameObject NoCollider(GameObject g, Vector3 localPos, Vector3 scale)
+        {
+            Destroy(g.GetComponent<Collider>());
+            g.transform.localPosition = localPos;
+            g.transform.localScale = scale;
+            return g;
         }
 
         /// <summary>Small wooden cashier table with a till, where customers order and pay.</summary>

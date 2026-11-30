@@ -156,7 +156,7 @@ namespace Carinderia
         public void ReceiveBox(DeliveryBox box)
         {
             if (box == null) return;
-            foreach (var kv in box.items) AddPantry(kv.Key, kv.Value);
+            foreach (var kv in box.items) ReceiveIngredient(kv.Key, kv.Value);
             string list = string.Join(", ", box.items.Select(kv => GameDatabase.GetIngredient(kv.Key).Name + " x" + kv.Value));
             Builder.RemoveDeliveryBox(box);
             Sfx.Play("buy");
@@ -168,14 +168,14 @@ namespace Carinderia
         {
             foreach (var d in inTransit)
             {
-                foreach (var kv in d.items) AddPantry(kv.Key, kv.Value);
+                foreach (var kv in d.items) ReceiveIngredient(kv.Key, kv.Value);
                 if (d.run != null) Destroy(d.run.gameObject);
             }
             inTransit.Clear();
             Builder.ReleaseAllSlots();
             foreach (var box in Builder.DeliveryBoxes.ToList())
             {
-                foreach (var kv in box.items) AddPantry(kv.Key, kv.Value);
+                foreach (var kv in box.items) ReceiveIngredient(kv.Key, kv.Value);
                 Builder.RemoveDeliveryBox(box);
             }
         }

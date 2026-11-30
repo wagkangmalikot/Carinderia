@@ -90,7 +90,8 @@ namespace Carinderia
             Vector3 anchor = rig != null && rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
                                                                 : transform.position + Vector3.up * labelHeight;
             GameManager.Instance.WorldLabel(anchor,
-                Recipe.name + "\n" + Servings + Lang.T(" serving", (Servings == 1 ? " serving" : " servings")) + stars, labelWidth, selected);
+                Recipe.name + "\n" + Servings + Lang.T(" serving", (Servings == 1 ? " serving" : " servings")) + stars,
+                rig != null && rig.FacingCustomers ? Mathf.Min(labelWidth, 104f) : labelWidth, selected);   // counter view: narrower so neighbours don't overlap
         }
     }
 }

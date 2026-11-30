@@ -12,6 +12,7 @@ namespace Carinderia
         public string nameEn;   // English
         public int price;
         public bool perishable; // spoils overnight (no fridge yet)
+        public int servingsPerPack = 1;   // drinks come by the case: one pack = this many servings in the pantry
 
         public string Name => Lang.T(name, nameEn);
 
@@ -39,6 +40,7 @@ namespace Carinderia
         public string[] steps;   // Filipino: one timing mini-game per step
         public string[] stepsEn; // English
         public string[] Steps => Lang.English && stepsEn != null ? stepsEn : steps;
+        public bool merienda;    // afternoon snack (turon, banana cue): sold 3-5 PM, not with rice
     }
 
     public static class GameDatabase
@@ -47,6 +49,11 @@ namespace Carinderia
         public const string RiceIngredientId = "bigas";
         public const int RicePrice = 12;        // per cup of kanin
         public const int RiceCupsPerKilo = 8;
+        // Drinks: bought by the case (Order), served straight from the cooler / jug on the counter.
+        public const string SoftdrinksId = "softdrinks", GulamanId = "gulaman";
+        public static readonly string[] DrinkIds = { SoftdrinksId, GulamanId };
+        public static bool IsDrink(string id) => id == SoftdrinksId || id == GulamanId;
+        public const int SoftdrinksPrice = 20, GulamanPrice = 15;
         public const int LeftoverSalePrice = 15;
 
         // Staff: one-time hire cost + daily wage (paid at closing).
@@ -76,6 +83,11 @@ namespace Carinderia
             new IngredientDef("gulay_pinakbet", "Gulay pang-pinakbet", "Pinakbet vegetables",  50, true),
             new IngredientDef("bagoong",        "Bagoong",             "Shrimp paste",         20, false),
             new IngredientDef(RiceIngredientId, "Bigas (1 kilo)",      "Rice (1 kilo)",        55, false),
+            new IngredientDef("saba",           "Saging na saba",      "Saba bananas",         35, false),
+            new IngredientDef("asukal",         "Asukal na pula",      "Brown sugar",          20, false),
+            new IngredientDef("lumpia_wrapper", "Lumpia wrapper",      "Spring roll wrappers", 25, false),
+            new IngredientDef(SoftdrinksId,     "Softdrinks (12 bote)", "Softdrinks (12 bottles)", 150, false) { servingsPerPack = 12 },
+            new IngredientDef(GulamanId,        "Sago't gulaman (10 baso)", "Sago't gulaman (10 cups)", 70, false) { servingsPerPack = 10 },
         };
 
         public static readonly List<RecipeDef> Recipes = new List<RecipeDef>
@@ -112,6 +124,23 @@ namespace Carinderia
                 steps = new[] { "Igisa ang bagoong", "Ilagay ang kalabasa", "I-toss ang gulay (huwag haluin)" },
                 stepsEn = new[] { "Saute the shrimp paste", "Add the squash", "Toss the vegetables (don't stir)" }
             },
+            // Merienda (unlock one in Upgrades to open the 3-5 PM merienda rush)
+            new RecipeDef
+            {
+                id = "bananacue", name = "Banana cue", pricePerServing = 15, unlockCost = 350, servingsPerBatch = 8, cookSeconds = 5f,
+                color = new Color(0.85f, 0.55f, 0.2f), merienda = true,
+                ingredients = new Dictionary<string, int> { { "saba", 1 }, { "asukal", 1 }, { "mantika", 1 } },
+                steps = new[] { "Iprito ang saba", "Ibudbod ang asukal", "Ituhog sa stick" },
+                stepsEn = new[] { "Fry the saba", "Sprinkle the sugar", "Skewer on sticks" }
+            },
+            new RecipeDef
+            {
+                id = "turon", name = "Turon", pricePerServing = 18, unlockCost = 450, servingsPerBatch = 8, cookSeconds = 5f,
+                color = new Color(0.9f, 0.68f, 0.3f), merienda = true,
+                ingredients = new Dictionary<string, int> { { "saba", 1 }, { "lumpia_wrapper", 1 }, { "asukal", 1 }, { "mantika", 1 } },
+                steps = new[] { "Ibalot ang saba sa wrapper", "Iprito hanggang golden", "Ibudbod ang asukal" },
+                stepsEn = new[] { "Wrap the saba", "Fry until golden", "Sprinkle the sugar" }
+            },
         };
 
         public static IngredientDef GetIngredient(string id) => Ingredients.Find(i => i.id == id);
@@ -120,6 +149,8 @@ namespace Carinderia
         public static string DisplayName(string itemId)
         {
             if (itemId == RiceId) return Lang.T("Kanin", "Rice");
+            if (itemId == SoftdrinksId) return "Softdrinks";
+            if (itemId == GulamanId) return "Gulaman";
             var r = GetRecipe(itemId);
             return r != null ? r.name : itemId;
         }
@@ -127,6 +158,8 @@ namespace Carinderia
         public static int ItemPrice(string itemId)
         {
             if (itemId == RiceId) return RicePrice;
+            if (itemId == SoftdrinksId) return SoftdrinksPrice;
+            if (itemId == GulamanId) return GulamanPrice;
             var r = GetRecipe(itemId);
             return r != null ? r.pricePerServing : 0;
         }

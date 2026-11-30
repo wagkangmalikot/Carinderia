@@ -53,7 +53,7 @@ namespace Carinderia
                                    : Lang.T("Kanin\nubos", "Rice\nempty");
             Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
                                                                       : transform.position + Vector3.up * labelHeight;
-            gm.WorldLabel(anchor, text, labelWidth, gm.SelectedItem == GameDatabase.RiceId);
+            gm.WorldLabel(anchor, text, gm.Rig != null && gm.Rig.FacingCustomers ? Mathf.Min(labelWidth, 104f) : labelWidth, gm.SelectedItem == GameDatabase.RiceId);
         }
     }
 }
