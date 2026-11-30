@@ -28,7 +28,12 @@ ROLES = {
     "Cleaner": dict(skin="skin_mid", hair="hair_cream", hair_style="curly", iris="iris_blue", mouth="cat"),
     "Stocker": dict(skin="skin_tan", hair="hair_black", hair_style="spiky", iris="iris_brown", mouth="grin"),
     "Cook":    dict(skin="skin_light", hair="hair_orange", hair_style="short", iris="iris_teal", mouth="smile"),
+    # The restaurant's waiter. Shares the cleaner's skin / hair / iris swatches (each staff member gets their own
+    # palette copy, so they never clash); the shirt / bow tie / vest use the shirt / cap / apron swatches.
+    "Waiter":  dict(skin="skin_mid", hair="hair_cream", hair_style="short", iris="iris_blue", mouth="smile"),
 }
+# Optional: build only some roles:  python3 Tools/Blender/build_staff_faces.py -- Waiter
+ONLY = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
 # Cuter staff: a bigger head, bigger and lower eyes, rosier cheeks, and small headwear that shows their hair.
@@ -53,6 +58,8 @@ def headwear(p, role, hz):
     h = B._HeadSpace(p, hz)
     HR, HZ = B.PROTO_HR, B.PROTO_HZ
     cap = C["peach"]
+    if role == "Waiter":      # no hat: neat hair; the "cap" colour is the bow tie
+        return
     if role == "Cook":        # chef's toque: pleated band and a big puffy top
         h.cyl(HR * 0.9, 0.11, (0, 0.03, HZ + 0.21), cap, r_top=HR * 0.95, seg=32, rot=(-0.22, 0, 0))
         for k in range(12):   # pleats
@@ -94,6 +101,10 @@ def build(mat, coll, role):
                  iris=r["iris"], eyes=None, mouth_style=r["mouth"], face=STAFF_FACE)
         tz, hz = B.TORSO_C, B.HEAD_Z
         headwear(p, role, hz)
+    if role == "Waiter":
+        waiter_outfit(p, tz)
+        body = p.to_object("Staff_" + role, mat, coll=coll)
+        return body, face_meshes(mat, coll, r)
     p.on("Spine").box((0.30, 0.03, 0.40), (0, -0.205, tz - 0.06), C["mint"], rnd=0.05)        # apron (rounded)
     p.box((0.14, 0.02, 0.08), (0, -0.218, tz - 0.17), C["mint"], rnd=0.02)                     # apron pocket
     for sx in (-1, 1):                                                                           # little heart patch
@@ -108,7 +119,10 @@ def build(mat, coll, role):
     else:
         p.on("Arm.L").box((0.035, 0.035, 0.30), (0.28, -0.1, tz - 0.12), C["wood"], rot=(0.4, 0, 0), rnd=0.01)
     body = p.to_object("Staff_" + role, mat, coll=coll)
+    return body, face_meshes(mat, coll, r)
 
+
+def face_meshes(mat, coll, r):
     eyes = []
     for st in EYE_STYLES:
         q = Part()
@@ -118,7 +132,34 @@ def build(mat, coll, role):
             h = B._HeadSpace(q, STAFF_HEAD_Z)
             B.eye_pair(h, st, r["iris"], C[r["skin"]], STAFF_FACE)
         eyes.append(q.to_object("Eyes_" + st, mat, coll=coll))
-    return body, eyes
+    return eyes
+
+
+def waiter_outfit(p, tz):
+    """Waiter: a vest over the shirt ("mint" = the apron colour), a bow tie ("peach" = the cap colour), a white
+    towel over the left arm and a round steel serving tray with a glass of juice on the right hand."""
+    vest = C["mint"]
+    p.on("Spine")
+    for sx in (-1, 1):   # two front panels with a V opening at the top
+        p.box((0.15, 0.03, 0.38), (sx * 0.08, -0.2, tz - 0.05), vest, rot=(0, sx * 0.06, 0), rnd=0.03)
+        p.box((0.05, 0.035, 0.16), (sx * 0.035, -0.213, tz + 0.06), C["lavender"], rot=(0, -sx * 0.5, 0), rnd=0.01)  # shirt in the V
+    p.box((0.30, 0.03, 0.40), (0, 0.2, tz - 0.05), vest, rnd=0.05)                               # back panel
+    for k in range(3):                                                                           # buttons
+        p.sphere(0.014, (0.0, -0.222, tz - 0.02 - k * 0.075), C["cream_white"], scale=(1, 0.5, 1), seg=10, rings=6)
+    p.box((0.07, 0.02, 0.012), (-0.085, -0.218, tz + 0.04), C["cream_white"], rnd=0.004)       # pocket edge
+    # bow tie at the collar
+    for sx in (-1, 1):
+        p.sphere(0.04, (sx * 0.042, -0.205, tz + 0.17), C["peach"], scale=(1.1, 0.5, 0.75), seg=12, rings=8,
+                 rot=(0, sx * 0.25, 0))
+    p.sphere(0.02, (0, -0.215, tz + 0.17), C["peach"], scale=(1, 0.6, 1), seg=10, rings=6)       # knot
+    # towel over the left forearm
+    p.on("Arm.L").box((0.07, 0.11, 0.2), (0.28, -0.04, tz - 0.14), C["cream_white"], rnd=0.02)
+    # round serving tray on the right hand, with a glass of juice and a folded napkin
+    p.on("Arm.R").cyl(0.16, 0.018, (-0.31, -0.13, tz - 0.12), C["steel"], seg=28)
+    p.cyl(0.165, 0.012, (-0.31, -0.13, tz - 0.112), C["steel_dark"], seg=28, caps=False)          # rim
+    p.cyl(0.035, 0.11, (-0.35, -0.11, tz - 0.055), C["glass"], seg=14)
+    p.cyl(0.032, 0.08, (-0.35, -0.11, tz - 0.065), C["lpg_orange"], seg=14)                      # juice
+    p.box((0.07, 0.07, 0.02), (-0.26, -0.17, tz - 0.1), C["white"], rot=(0, 0, 0.6), rnd=0.008)  # napkin
 
 
 def main():
@@ -128,7 +169,7 @@ def main():
     scene.collection.children.link(coll)
     img = B.make_palette_image("/tmp/staff_palette.png")
     mat = B.make_material(img)
-    built = [build(mat, coll, role) for role in ROLES]
+    built = [build(mat, coll, role) for role in ROLES if not ONLY or role in ONLY]
     B.build_actions(coll)
     scene.render.fps = B.FPS
     for body, eyes in built:

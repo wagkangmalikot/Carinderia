@@ -115,8 +115,9 @@ namespace Carinderia
             float ox = px + pwid + 30f, ow = r.xMax - 24f - ox, oy = r.y + 100f;
             bool changed = false;
             changed |= SwatchRow(ref oy, ox, ow, Lang.T("Damit", "Shirt"), StaffLook.Uniform, ref d.shirt);
-            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Sombrero", "Cap"), StaffLook.Uniform, ref d.cap);
-            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Apron", "Apron"), StaffLook.Uniform, ref d.apron);
+            bool waiter = lookRole == StaffRole.Waiter;   // the waiter's "cap" is a bow tie and the "apron" a vest
+            changed |= SwatchRow(ref oy, ox, ow, waiter ? Lang.T("Bow tie", "Bow tie") : Lang.T("Sombrero", "Cap"), StaffLook.Uniform, ref d.cap);
+            changed |= SwatchRow(ref oy, ox, ow, waiter ? Lang.T("Tsaleko", "Vest") : Lang.T("Apron", "Apron"), StaffLook.Uniform, ref d.apron);
             changed |= SwatchRow(ref oy, ox, ow, Lang.T("Balat", "Skin"), StaffLook.Skin, ref d.skin);
             changed |= SwatchRow(ref oy, ox, ow, Lang.T("Buhok", "Hair"), StaffLook.Hair, ref d.hair);
             changed |= SwatchRow(ref oy, ox, ow, Lang.T("Kulay ng mata", "Eye colour"), StaffLook.Iris, ref d.iris);

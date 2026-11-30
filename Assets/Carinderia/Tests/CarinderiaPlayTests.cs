@@ -1647,7 +1647,13 @@ namespace Carinderia.Tests
             Assert.IsFalse(gm.HireStaff(StaffRole.Waiter), "waiter only once you're a restaurant");
             MakeRestaurant();
             Assert.IsTrue(gm.HireStaff(StaffRole.Waiter));
-            Assert.IsNotNull(gm.Builder.GetStaff(StaffRole.Waiter), "waiter appears");
+            var waiter = gm.Builder.GetStaff(StaffRole.Waiter);
+            Assert.IsNotNull(waiter, "waiter appears");
+            if (gm.Builder.UsingModels)
+            {
+                Assert.IsTrue(ModelLibrary.Has("Staff_Waiter"), "the waiter has a model of their own");
+                Assert.IsTrue(waiter.GetComponentsInChildren<Transform>(true).Any(t => t.name.StartsWith("Eyes_")), "with swappable eyes");
+            }
             Assert.Greater(gm.DailyWages, 0);
 
             gm.Test_OpenStall();
