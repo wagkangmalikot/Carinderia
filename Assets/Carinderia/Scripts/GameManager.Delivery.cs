@@ -283,8 +283,8 @@ namespace Carinderia
             {
                 // One tap = ingredients for one kaldero (a whole batch), not one plate: say so, with cost vs sales.
                 string label = "+ " + rec.name + Lang.T("  (1 kaldero = " + rec.servingsPerBatch + " order)", "  (1 pot = " + rec.servingsPerBatch + " plates)") + "\n" +
-                               Lang.T("Sangkap " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Benta " + GameDatabase.Peso(rec.pricePerServing * rec.servingsPerBatch),
-                                      "Ingredients " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Sells " + GameDatabase.Peso(rec.pricePerServing * rec.servingsPerBatch));
+                               Lang.T("Sangkap " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Benta " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id) * rec.servingsPerBatch),
+                                      "Ingredients " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Sells " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id) * rec.servingsPerBatch));
                 if (GUI.Button(new Rect(rx, ry, rightW, 60), label, UiKit.ButtonH(60, quick[qi++ % quick.Length], 17)))
                     AddMissingToCart(rec);
                 ry += 64;

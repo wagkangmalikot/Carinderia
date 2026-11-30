@@ -155,13 +155,25 @@ namespace Carinderia
             return r != null ? r.name : itemId;
         }
 
+        /// <summary>Menu prices go up after the renovation (1.2). Set from the save when it loads.</summary>
+        public static float PriceMultiplier = 1f;
+
         public static int ItemPrice(string itemId)
         {
-            if (itemId == RiceId) return RicePrice;
-            if (itemId == SoftdrinksId) return SoftdrinksPrice;
-            if (itemId == GulamanId) return GulamanPrice;
-            var r = GetRecipe(itemId);
-            return r != null ? r.pricePerServing : 0;
+            int p;
+            if (itemId == RiceId) p = RicePrice;
+            else if (itemId == SoftdrinksId) p = SoftdrinksPrice;
+            else if (itemId == GulamanId) p = GulamanPrice;
+            else { var r = GetRecipe(itemId); p = r != null ? r.pricePerServing : 0; }
+            return Marked(p);
+        }
+
+        /// <summary>Applies the price multiplier; dishes and drinks stay on round 5-peso prices so change is easy.</summary>
+        public static int Marked(int basePrice)
+        {
+            if (PriceMultiplier == 1f || basePrice <= 0) return basePrice;
+            float m = basePrice * PriceMultiplier;
+            return basePrice >= 15 ? Mathf.RoundToInt(m / 5f) * 5 : Mathf.RoundToInt(m);
         }
 
         /// <summary>Peso text. Uses "P" because the default Unity font may not have the peso sign.</summary>
@@ -219,10 +231,11 @@ namespace Carinderia
         public bool extraTable;                                       // 3rd dining table (3 more seats)
         public bool kitchenExt;                                       // store extension: kitchen annex (burners 4 and 5)
         public bool diningExt;                                        // store extension: dining annex (2 tables, 6 seats)
+        public bool renovated;                                        // stage 2: renovation (+20% prices, Cozy +2)
         public bool AnyExtension => kitchenExt || diningExt;
         public bool decorPlants, decorTv, decorLights;                // cozy decorations: each = +1 Cozy
         /// <summary>Cozy points from decorations: +10% tips and +0.01 reputation per closing, each.</summary>
-        public int Cozy => (decorPlants ? 1 : 0) + (decorTv ? 1 : 0) + (decorLights ? 1 : 0) + Mathf.Min(4, decor.Count / 2);
+        public int Cozy => (renovated ? 2 : 0) + (decorPlants ? 1 : 0) + (decorTv ? 1 : 0) + (decorLights ? 1 : 0) + Mathf.Min(4, decor.Count / 2);
         /// <summary>Decorations the player bought and placed (Decorate mode). Every 2 pieces = +1 Cozy (up to +4).</summary>
         public List<PlacedDecor> decor = new List<PlacedDecor>();
         /// <summary>How each staff member looks (Customize staff).</summary>

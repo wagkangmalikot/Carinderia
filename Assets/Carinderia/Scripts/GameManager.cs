@@ -765,6 +765,7 @@ namespace Carinderia
                 loaded.pantry.Add(new IntEntry { id = GameDatabase.RiceIngredientId, value = 1 });
             }
             Data = loaded;
+            GameDatabase.PriceMultiplier = Data.renovated ? RenovationPriceMultiplier : 1f;
             // Future: migrate old saves here when saveVersion changes.
 
             pantry.Clear();
@@ -799,6 +800,7 @@ namespace Carinderia
             catch (System.Exception e) { Debug.LogWarning(e.Message); }
             LoadGame();
             Builder.ApplyUpgrades(Data);
+            InitCameraViews();   // the store may have shrunk back (no extension)
             RebuildDecor();
             StartDay();
         }
@@ -1237,7 +1239,7 @@ namespace Carinderia
                     ? (over ? Lang.T("Wala nang customer - hindi na ito mabebenta", "No more customers - this won't sell")
                             : IsMerienda && !rec.merienda ? Lang.T("Merienda na - hindi na bibili ng ulam", "It's merienda - nobody buys ulam now")
                             : Lang.T("Kulang na ang oras para maibenta ito", "Not enough lunch left to sell this"))
-                    : rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(rec.pricePerServing) + Lang.T(" bawat isa", " each") +
+                    : rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat isa", " each") +
                       (can > 0 ? Lang.T(" · kaya: " + can + " kaldero", " · can cook " + can) : "");
                 GUI.Label(new Rect(pad + 140f, y + 8f, chipsW - 140f, 32f), infoText,
                           noTime ? UiKit.Label(16, UiKit.Red, TextAnchor.MiddleLeft, true) : info);
@@ -1387,11 +1389,11 @@ namespace Carinderia
         {
             if (Data.money < cost) { Sfx.Play("wrong"); return false; }
             Data.money -= cost;
-            bool kitchenBefore = Data.kitchenExt, diningBefore = Data.diningExt;
+            bool kitchenBefore = Data.kitchenExt, diningBefore = Data.diningExt, renovatedBefore = Data.renovated;
             apply();
             Sfx.Play("unlock");
             Builder.ApplyUpgrades(Data);
-            if (Data.kitchenExt != kitchenBefore || Data.diningExt != diningBefore)
+            if (Data.kitchenExt != kitchenBefore || Data.diningExt != diningBefore || Data.renovated != renovatedBefore)
             {
                 var view = Rig.View;
                 InitCameraViews();          // the close-ups widen to take in the annex
@@ -1443,7 +1445,7 @@ namespace Carinderia
         void DrawUpgradeRows(Rect area)
         {
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (10 + recipes + 3) * 72f + 44f + 72f + 76f;
+            float contentH = (11 + recipes + 3) * 72f + 44f + 72f + 76f;
             float lw = area.width - 24f;
             UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
@@ -1468,6 +1470,10 @@ namespace Carinderia
             y = UpgradeRow(x, y, lw, Lang.T("Dagdag na kainan: 2 mesa (+6 upuan, mas maraming customer)", "Dining extension: 2 tables (+6 seats, more customers)"),
                            DiningExtCost, Data.diningExt, BuyDiningExt,
                            locked: !Data.extraTable, lockedText: Lang.T("Dagdag na mesa muna", "Get the extra table first"));
+            y = UpgradeRow(x, y, lw, Lang.T("Renobasyon: bagong sahig, kahoy na dingding, bintana at karatula (+20% presyo, Cozy +2)",
+                                            "Renovation: new floor, wood panels, windows and signboard (+20% prices, Cozy +2)"),
+                           RenovationCost, Data.renovated, BuyRenovation,
+                           locked: !Data.renovated && !CanRenovate, lockedText: RenovationLockText);
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
             y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
             // Cozy decorations: each +10% tips and a little reputation every day.

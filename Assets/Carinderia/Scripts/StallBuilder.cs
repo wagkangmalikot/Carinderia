@@ -96,6 +96,7 @@ namespace Carinderia
             Seats.Clear(); extraTableObjects.Clear(); extraSeats.Clear();
             annexShell.Clear(); annexKitchen.Clear(); annexDining.Clear(); annexSeats.Clear(); annexLand.Clear();
             HasAnnexSite = false;
+            renovation = null; annexRenovation = null; RenovationShown = false;
             Tables.Clear();
             RiceCounter = null;
             Drinks = null;
@@ -314,6 +315,7 @@ namespace Carinderia
             BuildDecor(floor);
             BuildDiningDoor(floor);
             BuildAnnex(gm, floor, tableScale, tableTop, potY);
+            BuildRenovation(floor);
         }
 
         // ---- Cozy decorations (bought in Upgrades) ----------------------------------------------
@@ -1000,8 +1002,8 @@ namespace Carinderia
             foreach (var s in extraSeats) s.locked = !d.extraTable;
             foreach (var go in thirdBurnerObjects) if (go != null) go.SetActive(d.burners >= 3);
             ApplyExtension(d);
+            ApplyRenovation(d);
             if (fan != null) fan.SetActive(d.hasFan);
-            if (sign != null) sign.SetActive(d.hasSignage);
             if (decorPlants != null) decorPlants.SetActive(d.decorPlants);
             if (decorTv != null) decorTv.SetActive(d.decorTv);
             if (decorLights != null) decorLights.SetActive(d.decorLights);

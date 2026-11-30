@@ -38,6 +38,16 @@ namespace Carinderia.EditorTools
             }));
         }
 
+        [MenuItem("Kain Na/Preview Renovation")]
+        public static void PreviewRenovation()
+        {
+            ScriptableObject.CreateInstance<TestRunnerApi>().Execute(new ExecutionSettings(new Filter
+            {
+                testMode = TestMode.PlayMode,
+                testNames = new[] { "Carinderia.Tests.CarinderiaPlayTests.Z_Preview_Renovation" },
+            }));
+        }
+
         class Report : ICallbacks
         {
             public void RunStarted(ITestAdaptor testsToRun)

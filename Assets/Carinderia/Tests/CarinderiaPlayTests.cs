@@ -907,6 +907,31 @@ namespace Carinderia.Tests
         /// <summary>Not part of the normal run (menu "Kain Na/Preview Store Extension"): builds both halves of the
         /// store extension on the test save and writes screenshots of the overview, kitchen and dining views to
         /// TestResults/ext_*.png. Your real game is untouched.</summary>
+        /// <summary>Not part of the normal run (menu "Kain Na/Preview Renovation"): extension + renovation on the
+        /// test save, screenshots to TestResults/reno_*.png.</summary>
+        [UnityTest, Explicit]
+        public IEnumerator Z_Preview_Renovation()
+        {
+            gm.Test_GoToStall();
+            gm.Data.money = 30000;
+            gm.Data.reputation = 4.5f;
+            gm.Data.hasSignage = true;
+            gm.Test_BuyThirdBurner();
+            gm.Test_BuyExtraTable();
+            gm.Test_BuyKitchenExt();
+            gm.Test_BuyDiningExt();
+            gm.Test_BuyRenovation();
+            gm.ActiveModal = Modal.None;
+            Directory.CreateDirectory("TestResults");
+            foreach (var v in new[] { CameraView.Overview, CameraView.Kitchen, CameraView.Dining })
+            {
+                gm.Rig.SetView(v, true);
+                yield return new WaitForSecondsRealtime(1.5f);
+                ScreenCapture.CaptureScreenshot("TestResults/reno_" + v.ToString().ToLower() + ".png");
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+        }
+
         [UnityTest, Explicit]
         public IEnumerator Z_Preview_Extension()
         {
@@ -1419,6 +1444,41 @@ namespace Carinderia.Tests
             Assert.AreEqual(4, legs.Count, "around the front of the wall");
             Assert.IsTrue(legs.Exists(p => p.z < -4f), "passes in front of the wall's end");
             Assert.AreEqual(0, gm.Builder.StaffRoute(new Vector3(0f, 0.12f, -1f), new Vector3(1f, 0.12f, 0f)).Count, "no detour inside the stall");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T57_Renovation_NeedsStarsAndExtension_RaisesPrices()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("renovation needs the Blender-model layout");
+            gm.Data.money = 30000;
+            int adobo = GameDatabase.ItemPrice("adobo");
+            int cozy = gm.Data.Cozy;
+            gm.Data.reputation = 4.5f;
+            Assert.IsFalse(gm.Test_BuyRenovation(), "locked without an extension");
+            gm.Test_BuyThirdBurner();
+            gm.Test_BuyKitchenExt();
+            gm.Data.reputation = 3.5f;
+            Assert.IsFalse(gm.Test_BuyRenovation(), "locked below 4 stars");
+            gm.Data.reputation = 4.5f;
+            int before = gm.Data.money;
+            Assert.IsTrue(gm.Test_BuyRenovation(), "renovation can be bought");
+            Assert.AreEqual(before - GameManager.RenovationCost, gm.Data.money);
+            Assert.IsTrue(gm.Data.renovated);
+            Assert.IsTrue(gm.Builder.RenovationShown, "new floor, panels and signboard shown");
+            Assert.AreEqual(60, GameDatabase.ItemPrice("adobo"), "adobo P50 -> P60");
+            Assert.Greater(GameDatabase.ItemPrice("adobo"), adobo);
+            Assert.AreEqual(0, GameDatabase.ItemPrice("sinigang") % 5, "dish prices stay on round 5s");
+            Assert.AreEqual(cozy + 2, gm.Data.Cozy, "Cozy +2");
+            Assert.IsFalse(gm.Test_BuyRenovation(), "only once");
+
+            // a customer's bill uses the new prices
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            var c = gm.Spawner.Test_Spawn(Order(("adobo", 2), (GameDatabase.RiceId, 2)));
+            Assert.AreEqual(2 * 60 + 2 * GameDatabase.ItemPrice(GameDatabase.RiceId), c.Total);
+            Assert.AreEqual(14, GameDatabase.ItemPrice(GameDatabase.RiceId), "rice P12 -> P14");
             yield return null;
         }
 
