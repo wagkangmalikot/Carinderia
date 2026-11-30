@@ -164,7 +164,7 @@ namespace Carinderia
                           UiKit.Label(19, UiKit.Muted, TextAnchor.MiddleCenter));
                 GUI.enabled = ok;
                 if (GUI.Button(new Rect(c.x + 14f, c.yMax - 78f, c.width - 28f, 64f), ok ? Lang.T("Umutang", "Borrow") : Lang.T("Sarado", "Locked"),
-                               UiKit.Button(ok ? UiKit.Orange : UiKit.Gray, 24)))
+                               UiKit.ButtonH(64, ok ? UiKit.Orange : UiKit.Gray, 24)))
                     BorrowFromLender(amt);
                 GUI.enabled = true;
             }

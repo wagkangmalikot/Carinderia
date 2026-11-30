@@ -96,7 +96,7 @@ namespace Carinderia
                 float pop = 1f + 0.15f * Mathf.Max(0f, 1f - since * 5f);
                 float bw = 220f * pop, bh = 48f * pop;
                 var pill = new Rect(sx0 + starsW + 30f, y + (starS - bh) / 2f, bw, bh);
-                GUI.Box(pill, lastResult, UiKit.Button(lastHit ? UiKit.Green : UiKit.Red, 24));
+                GUI.Box(pill, lastResult, UiKit.ButtonH(bh, lastHit ? UiKit.Green : UiKit.Red, 24));
                 GUI.color = oldc;
             }
             if (masteryBonus > 0f)

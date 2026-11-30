@@ -185,6 +185,39 @@ namespace Carinderia
             return st;
         }
 
+        /// <summary>Same look as Button for short buttons (under ~66 px): smaller corners, outline and shadow, so the
+        /// 9-slice borders don't overlap and break the shape.</summary>
+        public static GUIStyle ButtonSmall(Color fill, int fontSize = 18, Color? text = null)
+        {
+            string key = "btns" + ColorUtility.ToHtmlStringRGB(fill) + fontSize + (text.HasValue ? ColorUtility.ToHtmlStringRGB(text.Value) : "");
+            if (styles.TryGetValue(key, out var st)) return st;
+            Color tc = text ?? (Luma(fill) > 0.72f ? Brown : White);
+            const float r = 14f, o = 3f, sh = 4f;
+            st = new GUIStyle(GUI.skin.button)
+            {
+                font = Bold,
+                fontSize = fontSize,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+                border = new RectOffset(17, 17, 17, 21),
+                padding = new RectOffset(8, 8, 3, 3 + (int)sh),
+                margin = new RectOffset(0, 0, 0, 0),
+            };
+            st.normal.background = RoundTex(fill, White, r, o, sh, ShadowCol);
+            st.hover.background = RoundTex(Lighter(fill, 0.08f), White, r, o, sh, ShadowCol);
+            st.active.background = RoundTex(Color.Lerp(fill, Color.black, 0.06f), White, r, o, sh, ShadowCol, true);
+            st.onNormal.background = st.normal.background;
+            st.onHover.background = st.hover.background;
+            st.onActive.background = st.active.background;
+            st.normal.textColor = st.hover.textColor = st.active.textColor = st.onNormal.textColor = st.onHover.textColor = st.onActive.textColor = tc;
+            styles[key] = st;
+            return st;
+        }
+
+        /// <summary>Picks Button or ButtonSmall from the button's height.</summary>
+        public static GUIStyle ButtonFor(Rect r, Color fill, int fontSize = 22) => ButtonH(r.height, fill, fontSize);
+        public static GUIStyle ButtonH(float height, Color fill, int fontSize = 22) => height < 66f ? ButtonSmall(fill, Mathf.Min(fontSize, 20)) : Button(fill, fontSize);
+
         static float Luma(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
 
         /// <summary>Cream pill (top bar counters, holding / earnings).</summary>

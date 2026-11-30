@@ -101,7 +101,8 @@ namespace Carinderia
             {
                 if (!Hired(role)) continue;
                 bool on = role == lookRole;
-                if (GUI.Button(new Rect(px, ty, pwid, 46f), RoleName(role), UiKit.Button(on ? UiKit.Teal : UiKit.Gray, 20)) && !on)
+                var rr = new Rect(px, ty, pwid, 46f);
+                if (GUI.Button(rr, RoleName(role), UiKit.ButtonFor(rr, on ? UiKit.Teal : UiKit.Gray, 20)) && !on)
                 { lookRole = role; BuildPreviewModel(); Sfx.Play("tap"); }
                 ty += 52f;
             }
@@ -124,19 +125,20 @@ namespace Carinderia
             {
                 string e = StaffLook.Eyes[i];
                 bool on = (d.eyes ?? StaffLook.Default(lookRole).eyes) == e;
-                if (GUI.Button(new Rect(ox + i * (ew + 8f), oy, ew, 48f), StaffLook.EyeName(e), UiKit.Button(on ? UiKit.Purple : UiKit.Gray, 16)) && !on)
+                var er = new Rect(ox + i * (ew + 8f), oy, ew, 48f);
+                if (GUI.Button(er, StaffLook.EyeName(e), UiKit.ButtonFor(er, on ? UiKit.Purple : UiKit.Gray, 17)) && !on)
                 { d.eyes = e; changed = true; }
             }
             oy += 60f;
 
             float bw = 200f;
-            if (GUI.Button(new Rect(ox, r.yMax - 84f, bw, 62f), Lang.T("Ibalik", "Reset"), UiKit.Button(UiKit.Gray, 22)))
+            if (GUI.Button(new Rect(ox, r.yMax - 84f, bw, 62f), Lang.T("Ibalik", "Reset"), UiKit.ButtonH(62, UiKit.Gray, 22)))
             {
                 var def = StaffLook.Default(lookRole);
                 d.shirt = def.shirt; d.cap = def.cap; d.apron = def.apron; d.skin = def.skin; d.hair = def.hair; d.iris = def.iris; d.eyes = def.eyes;
                 changed = true;
             }
-            if (GUI.Button(new Rect(r.xMax - 24f - bw, r.yMax - 84f, bw, 62f), Lang.T("Tapos", "Done"), UiKit.Button(UiKit.Green, 24)))
+            if (GUI.Button(new Rect(r.xMax - 24f - bw, r.yMax - 84f, bw, 62f), Lang.T("Tapos", "Done"), UiKit.ButtonH(62, UiKit.Green, 24)))
             { CloseStaffLook(); return; }
             if (changed) { ApplyLookEverywhere(); Sfx.Play("tap"); }
         }

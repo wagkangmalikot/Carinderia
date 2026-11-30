@@ -812,6 +812,15 @@ namespace Carinderia
         // =====================================================================
         // UI helpers
         // =====================================================================
+        /// <summary>Brown message bar that grows upward (bottom edge stays put) so long messages never spill out.</summary>
+        void DrawMessage(Rect r, string text)
+        {
+            var st = UiKit.Message;
+            float need = st.CalcHeight(new GUIContent(text), r.width) + 8f;
+            if (need > r.height) r = new Rect(r.x, r.yMax - need, r.width, need);
+            GUI.Box(r, text, st);
+        }
+
         public void Toast(string msg)
         {
             toast = msg;
@@ -897,7 +906,7 @@ namespace Carinderia
             float bounce = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)) * 6f;
             var r = KeepClearOfHud(new Rect(p.x - w / 2f, p.y - h - bounce, w, h));
             worldButtons.Add(r);
-            bool hit = GUI.Button(r, GUIContent.none, UiKit.Button(fill, 18));
+            bool hit = GUI.Button(r, GUIContent.none, UiKit.ButtonH(h, fill, 18));
             float x = r.x + (w - (iconS + (tw > 0f ? 8f + tw : 0f))) / 2f;
             UiKit.DrawIcon(new Rect(x, r.y + (h - iconS) / 2f - 3f, iconS, iconS), icon, Color.white);
             if (tw > 0f) GUI.Label(new Rect(x + iconS + 8f, r.y, tw + 4f, h - 6f), text, lab);
@@ -994,7 +1003,7 @@ namespace Carinderia
             if (ToastActive && !inStall)
             {
                 float tw = Mathf.Min(820f, w - 80f);
-                GUI.Box(new Rect(w / 2f - tw / 2f, VirtualHeight - 150f, tw, 58f), toast, UiKit.Message);
+                DrawMessage(new Rect(w / 2f - tw / 2f, VirtualHeight - 150f, tw, 58f), toast);
             }
 
             DrawTutorial(w);
@@ -1138,7 +1147,7 @@ namespace Carinderia
             string hint = ToastActive ? toast
                 : Lang.T("Paghahanda: magluto bago magbukas.  Kanin: ", "Prep: cook before you open.  Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups") + (RicePot.Reserve > 0 ? Lang.T(" (+" + RicePot.Reserve + " reserba)", " (+" + RicePot.Reserve + " reserve)") : "");
             float hw = Mathf.Min(1000f, w - 2f * (74f * K + 3f * M));
-            GUI.Box(new Rect(w / 2f - hw / 2f, by - 76f, hw, 58f), hint, UiKit.Message);
+            DrawMessage(new Rect(w / 2f - hw / 2f, by - 76f, hw, 58f), hint);
         }
 
         /// <summary>Lunch: holding pill, message strip, earnings pill along the bottom.</summary>
@@ -1156,7 +1165,7 @@ namespace Carinderia
 
             string msg = ToastActive ? toast : ServiceTimeLeft <= 0f ? Lang.T("Huling customers na! Pagsilbihan sila.", "Last customers! Serve them before closing.") : null;
             if (!string.IsNullOrEmpty(msg))
-                GUI.Box(new Rect(x0 + hw + 16f, by + 4f, (x1 - ew - 16f) - (x0 + hw + 16f), bh - 8f), msg, UiKit.Message);
+                DrawMessage(new Rect(x0 + hw + 16f, by + 4f, (x1 - ew - 16f) - (x0 + hw + 16f), bh - 8f), msg);
         }
 
         Vector2 recipeScroll;
@@ -1339,9 +1348,9 @@ namespace Carinderia
                 string list = string.Join(", ", Trays.Values.Where(t => t.Servings > 0).Select(t => t.Recipe.name + " x" + t.Servings));
                 GUI.Label(new Rect(x + 4f, by - 40f, lw - contW - 20f, 34f), Lang.T("Tira: ", "Leftovers: ") + list, UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
                 float bw = (lw - contW - 20f - 12f) / 2f;
-                if (GUI.Button(new Rect(x, by, bw, 64f), Lang.T("Ibenta (", "Sell cheap (") + GameDatabase.Peso(GameDatabase.LeftoverSalePrice) + Lang.T(" bawat isa)", " each)"), UiKit.Button(UiKit.Orange, 22)))
+                if (GUI.Button(new Rect(x, by, bw, 64f), Lang.T("Ibenta (", "Sell cheap (") + GameDatabase.Peso(GameDatabase.LeftoverSalePrice) + Lang.T(" bawat isa)", " each)"), UiKit.ButtonH(64, UiKit.Orange, 22)))
                     SellLeftovers();
-                if (GUI.Button(new Rect(x + bw + 12f, by, bw, 64f), Lang.T("Ipamigay (+rep)", "Give away (+rep)"), UiKit.Button(UiKit.Teal, 22)))
+                if (GUI.Button(new Rect(x + bw + 12f, by, bw, 64f), Lang.T("Ipamigay (+rep)", "Give away (+rep)"), UiKit.ButtonH(64, UiKit.Teal, 22)))
                 {
                     float rep = Mathf.Min(0.5f, leftovers * 0.05f);
                     ChangeReputation(rep);
@@ -1353,7 +1362,7 @@ namespace Carinderia
             else if (!string.IsNullOrEmpty(leftoverMessage))
                 GUI.Label(new Rect(x + 4f, by, lw - contW - 20f, 64f), leftoverMessage, UiKit.Label(21, UiKit.DarkGreen, TextAnchor.MiddleLeft, true));
 
-            if (GUI.Button(new Rect(r.xMax - pad - contW, by, contW, 64f), Lang.T("Tuloy >", "Continue >"), sBigButton))
+            if (GUI.Button(new Rect(r.xMax - pad - contW, by, contW, 64f), Lang.T("Tuloy >", "Continue >"), UiKit.ButtonH(64, UiKit.Green, 30)))
                 FinishClosing();
         }
 
@@ -1428,11 +1437,11 @@ namespace Carinderia
             if (CurrentPhase == Phase.Prep && CanDecorate)   // make it yours: decorations and staff looks
             {
                 float hw = (lw - 12f) / 2f;
-                if (GUI.Button(new Rect(x, y, hw, 64f), Lang.T("Disenyo ng tindahan", "Decorate the store"), UiKit.Button(UiKit.Pink, 22))) EnterDecorMode();
+                if (GUI.Button(new Rect(x, y, hw, 64f), Lang.T("Disenyo ng tindahan", "Decorate the store"), UiKit.ButtonH(64, UiKit.Pink, 22))) EnterDecorMode();
                 bool anyStaff = Data.staffCleaner || Data.staffStocker || Data.staffCook;
                 GUI.enabled = anyStaff;
                 if (GUI.Button(new Rect(x + hw + 12f, y, hw, 64f), anyStaff ? Lang.T("Itsura ng staff", "Customize staff") : Lang.T("Itsura ng staff (mag-hire muna)", "Customize staff (hire first)"),
-                               UiKit.Button(UiKit.Teal, 22))) OpenStaffLook();
+                               UiKit.ButtonH(64, UiKit.Teal, 22))) OpenStaffLook();
                 GUI.enabled = true;
                 y += 76f;
             }
@@ -1474,7 +1483,7 @@ namespace Carinderia
 
             bool hard = GUI.Toggle(new Rect(x, y + 6, lw, 60), Data.hideChange,
                 (Data.hideChange ? "ON  -  " : "OFF  -  ") + Lang.T("Hard mode: itago ang halaga ng sukli", "Hard mode: hide the change amount"),
-                UiKit.Button(Data.hideChange ? UiKit.Purple : UiKit.Gray, 20));
+                UiKit.ButtonH(60, Data.hideChange ? UiKit.Purple : UiKit.Gray, 20));
             if (hard != Data.hideChange) { Data.hideChange = hard; SaveGame(); }
             GUI.EndScrollView();
         }
@@ -1513,7 +1522,7 @@ namespace Carinderia
             {
                 bool prev = GUI.enabled;   // keep a parent "disabled" (e.g. under the order screen)
                 GUI.enabled = prev && Data.money >= cost;
-                if (GUI.Button(new Rect(x + lw - 240, y + 2, 232, 60), Lang.T("Bili ", "Buy ") + GameDatabase.Peso(cost), UiKit.Button(UiKit.Green, 22)))
+                if (GUI.Button(new Rect(x + lw - 240, y + 2, 232, 60), Lang.T("Bili ", "Buy ") + GameDatabase.Peso(cost), UiKit.ButtonH(60, UiKit.Green, 22)))
                     TryBuyUpgrade(cost, apply);
                 GUI.enabled = prev;
             }

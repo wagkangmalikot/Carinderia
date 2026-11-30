@@ -157,7 +157,10 @@ namespace Carinderia
         {
             if (box == null) return;
             foreach (var kv in box.items) ReceiveIngredient(kv.Key, kv.Value);
-            string list = string.Join(", ", box.items.Select(kv => GameDatabase.GetIngredient(kv.Key).Name + " x" + kv.Value));
+            // Short: the first few items, then "+N more" (a full box doesn't fit the message bar)
+            var parts = box.items.Select(kv => GameDatabase.GetIngredient(kv.Key).Name + " x" + kv.Value).ToList();
+            string list = parts.Count <= 4 ? string.Join(", ", parts)
+                        : string.Join(", ", parts.Take(3)) + Lang.T("  +" + (parts.Count - 3) + " pa", "  +" + (parts.Count - 3) + " more");
             Builder.RemoveDeliveryBox(box);
             Sfx.Play("buy");
             Toast(Lang.T("Naitabi: ", "Put away: ") + list);
@@ -261,11 +264,11 @@ namespace Carinderia
                 GUI.Label(new Rect(listW - 310, y, 100, rowH - 16), GameDatabase.Peso(ing.price), price);
                 int inCart = CartOf(ing.id);
                 GUI.enabled = inCart > 0;
-                if (GUI.Button(new Rect(listW - 200, y + 6, 62, 58), GUIContent.none, UiKit.Button(UiKit.Gray, 20))) RemoveFromCart(ing);
+                if (GUI.Button(new Rect(listW - 200, y + 6, 62, 58), GUIContent.none, UiKit.ButtonH(58, UiKit.Gray, 20))) RemoveFromCart(ing);
                 UiKit.DrawIcon(new Rect(listW - 186, y + 15, 34, 34), "minus", Color.white);
                 GUI.enabled = true;
                 GUI.Label(new Rect(listW - 136, y, 54, rowH - 16), inCart.ToString(), count);
-                if (GUI.Button(new Rect(listW - 80, y + 6, 62, 58), GUIContent.none, UiKit.Button(UiKit.Green, 20))) AddToCart(ing);
+                if (GUI.Button(new Rect(listW - 80, y + 6, 62, 58), GUIContent.none, UiKit.ButtonH(58, UiKit.Green, 20))) AddToCart(ing);
                 UiKit.DrawIcon(new Rect(listW - 66, y + 15, 34, 34), "plus", Color.white);
             }
             GUI.EndScrollView();
@@ -282,7 +285,7 @@ namespace Carinderia
                 string label = "+ " + rec.name + Lang.T("  (1 kaldero = " + rec.servingsPerBatch + " order)", "  (1 pot = " + rec.servingsPerBatch + " plates)") + "\n" +
                                Lang.T("Sangkap " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Benta " + GameDatabase.Peso(rec.pricePerServing * rec.servingsPerBatch),
                                       "Ingredients " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Sells " + GameDatabase.Peso(rec.pricePerServing * rec.servingsPerBatch));
-                if (GUI.Button(new Rect(rx, ry, rightW, 60), label, UiKit.Button(quick[qi++ % quick.Length], 17)))
+                if (GUI.Button(new Rect(rx, ry, rightW, 60), label, UiKit.ButtonH(60, quick[qi++ % quick.Length], 17)))
                     AddMissingToCart(rec);
                 ry += 64;
             }

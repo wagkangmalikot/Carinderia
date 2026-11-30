@@ -269,7 +269,8 @@ namespace Carinderia
                 Lang.T("Disenyo ng tindahan: tap \"Dagdag\", tapos i-drag para ilipat. Bawat 2 dekorasyon = Cozy +1.",
                        "Decorate: tap \"Add\", then drag pieces to move them. Every 2 pieces = Cozy +1."),
                 UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleLeft, true));
-            if (GUI.Button(new Rect(decorTopRect.xMax - 180f, decorTopRect.y + 8f, 166f, 56f), Lang.T("Tapos", "Done"), UiKit.Button(UiKit.Green, 24)))
+            var doneR = new Rect(decorTopRect.xMax - 180f, decorTopRect.y + 8f, 166f, 56f);
+            if (GUI.Button(doneR, Lang.T("Tapos", "Done"), UiKit.ButtonFor(doneR, UiKit.Green, 24)))
                 ExitDecorMode();
 
             // Bottom toolbar
