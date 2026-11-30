@@ -6,7 +6,7 @@ namespace Carinderia
     /// <summary>
     /// Little story scenes: movie bars top and bottom, and a talk box at the bottom with the speaker's name, a round
     /// picture, big text and a Next button. The last line can offer choices. A line can wait for something in the
-    /// world (say, Kuya Raj walking up to the counter) before it shows.
+    /// world (say, Mang Kanor walking up to the counter) before it shows.
     /// </summary>
     public partial class GameManager
     {

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Carinderia
 {
     /// <summary>
-    /// Kuya Raj's loan scene. When a morning starts with not enough money for ingredients (or the first time the
+    /// Mang Kanor's loan scene. When a morning starts with not enough money for ingredients (or the first time the
     /// player taps Loan), the 5-6 lender rides up on his motorbike, walks to the counter and explains how his loan
     /// works in plain words: borrow ₱1,000, pay back ₱1,200, a little at every closing, late fee if short. Then the
     /// player chooses: borrow, see other amounts, or say no (the suki vendor still makes sure they can cook).
@@ -74,8 +74,8 @@ namespace Carinderia
                 lines.Add(Narrator("Teka, may motor na paparating!", "Wait, someone's coming on a motorbike!", "truck"));
             }
             else lines.Add(Narrator("May bisita ka! Paparating sa kahera...", "You have a visitor! They're coming to the counter...", "truck"));
-            lines.Add(Raj("Magandang umaga, boss! Ako si Kuya Raj. Nagpapautang ako, 5-6.",
-                          "Good morning, boss! I'm Kuya Raj. I lend money, 5-6 style.", here));
+            lines.Add(Raj("Magandang umaga, boss! Ako si Mang Kanor. Nagpapautang ako, 5-6.",
+                          "Good morning, boss! I'm Mang Kanor. I lend money, 5-6 style.", here));
             lines.Add(Raj("Pautangin kita ng " + a + ". Pero ang babayaran mo sa akin: " + back + ".",
                           "I can lend you " + a + ". But you pay me back " + back + "."));
             lines.Add(Raj("Hulugan lang: " + daily + " tuwing sarado ang tindahan, sa loob ng " + days + " araw. Pupunta ako sa kahera para kunin.",
@@ -94,8 +94,8 @@ namespace Carinderia
                     {
                         Raj("Ayan, boss! " + a + ". Bili ka na ng sangkap. Kita tayo pag-sarado!",
                             "There you go, boss! " + a + ". Go buy your ingredients. See you at closing!"),
-                        Narrator("Tandaan: " + daily + " ang kukunin ni Kuya Raj tuwing sarado. Magtabi ng pera!",
-                                 "Remember: Kuya Raj takes " + daily + " every closing. Keep some money for him!", "coin"),
+                        Narrator("Tandaan: " + daily + " ang kukunin ni Mang Kanor tuwing sarado. Magtabi ng pera!",
+                                 "Remember: Mang Kanor takes " + daily + " every closing. Keep some money for him!", "coin"),
                     }, null, FinishLoanScene);
                 } },
                 new StoryChoice { fil = "Ibang halaga", en = "Other amounts", color = UiKit.Blue, act = () =>
@@ -119,7 +119,7 @@ namespace Carinderia
 
         void FinishLoanScene()
         {
-            loanSceneOn = false;     // releases Kuya Raj: he waves and rides off
+            loanSceneOn = false;     // releases Mang Kanor: he waves and rides off
         }
 
         /// <summary>From Update: the suki safety net still applies if "Other amounts" was closed without borrowing.</summary>
@@ -132,7 +132,7 @@ namespace Carinderia
             }
         }
 
-        /// <summary>The first time Kuya Raj collects at closing, he says what's happening.</summary>
+        /// <summary>The first time Mang Kanor collects at closing, he says what's happening.</summary>
         void ExplainFirstCollection(DeliveryRun run)
         {
             if (Data.lenderCollectSeen || run == null) return;

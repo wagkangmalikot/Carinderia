@@ -30,7 +30,7 @@ namespace Carinderia.Tests
             GameManager.ShowMainMenuOnStart = false;   // tests start straight in day 1 (T46 checks the title screen)
             GameManager.SoldOutSwaps = false;          // tests give set orders without stocking trays (T47 checks it)
             GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
-            GameManager.LoanScenes = false;            // Kuya Raj's scenes would pause money tests; T64 plays them
+            GameManager.LoanScenes = false;            // Mang Kanor's scenes would pause money tests; T64 plays them
             GameManager.GuideBlocksInput = false;      // tests drive the game directly; T66 checks the guided input
             PlayerPrefs.DeleteKey("ui_size");          // Auto text size (Normal in the editor); T65 changes it
             GameManager.SaveFileName = "carinderia_test_save.json";
@@ -1824,7 +1824,7 @@ namespace Carinderia.Tests
                 yield return null;
             }
             Time.timeScale = 1f;
-            Assert.IsTrue(gm.StoryShowingChoices, "the scene reaches Kuya Raj's question");
+            Assert.IsTrue(gm.StoryShowingChoices, "the scene reaches Mang Kanor's question");
         }
 
         [UnityTest]
@@ -1832,7 +1832,7 @@ namespace Carinderia.Tests
         {
             GameManager.LoanScenes = true;
             gm.EndTutorial();
-            // Broke morning: Kuya Raj rides in
+            // Broke morning: Mang Kanor rides in
             gm.Data.lenderOwed = 0;
             gm.Data.money = 0;
             gm.Test_ClearPantry();
@@ -1868,7 +1868,7 @@ namespace Carinderia.Tests
             gm.Test_StartDayAt(6);
             Assert.IsFalse(gm.LoanSceneActive, "not broke: no scene on its own");
             gm.OpenLender();
-            Assert.IsTrue(gm.LoanSceneActive, "first Loan tap: Kuya Raj explains 5-6");
+            Assert.IsTrue(gm.LoanSceneActive, "first Loan tap: Mang Kanor explains 5-6");
             yield return AdvanceStoryToChoices();
             gm.StoryChoose(1);
             Assert.AreEqual(Modal.Lender, gm.ActiveModal, "other amounts: the loan screen");
@@ -1897,7 +1897,7 @@ namespace Carinderia.Tests
         }
 
         /// <summary>Not part of the normal run (menu "Kain Na/Preview Kids Guide + Loan"): screenshots of the guide's
-        /// picture card, the order-screen pointer, the stove spotlight and Kuya Raj's loan scene, at the Big text
+        /// picture card, the order-screen pointer, the stove spotlight and Mang Kanor's loan scene, at the Big text
         /// size phones use. TestResults/kids_*.png.</summary>
         [UnityTest, Explicit]
         public IEnumerator Z_Preview_KidsGuide_Loan()
@@ -2017,7 +2017,7 @@ namespace Carinderia.Tests
             gm.OpenLender();
             yield return null;
             Assert.IsTrue(gm.LoanSceneActive);
-            Assert.IsTrue(gm.TutorialStepIs("Listen to Kuya Raj"));
+            Assert.IsTrue(gm.TutorialStepIs("Listen to Mang Kanor"));
             yield return AdvanceStoryToChoices();
             gm.StoryChoose(2);
             gm.StoryNext();

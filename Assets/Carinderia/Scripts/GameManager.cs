@@ -258,7 +258,7 @@ namespace Carinderia
             PickDailyGoal();
             SetupDayEvent();
             loanSceneOn = false; rajArrived = false; sukiCheckAfterLender = false; storyLines = null;
-            // Not enough money to cook? Kuya Raj (5-6) rides in and offers a loan (the suki vendor still steps in
+            // Not enough money to cook? Mang Kanor (5-6) rides in and offers a loan (the suki vendor still steps in
             // if the player says no). The guide day and an unpaid 5-6 loan skip the scene.
             bool brokeScene = LoanScenes && Data.money < CheapestBatchCost() && Data.lenderOwed == 0 && Data.day > 1 && !TutorialActive;
             if (!brokeScene) CheckSukiLoan();

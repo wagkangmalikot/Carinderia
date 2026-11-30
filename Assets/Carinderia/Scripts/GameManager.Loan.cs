@@ -15,9 +15,9 @@ namespace Carinderia
         DeliveryRun collectorRun;
         float collectorGiveUpAt;
         public bool CollectorVisiting => collectorRun != null;
-        public const string CollectorName = "Kuya Raj";
+        public const string CollectorName = "Mang Kanor";
 
-        /// <summary>End of lunch with a 5-6 loan: Kuya Raj rides up on his motorbike, collects at the cashier, waves,
+        /// <summary>End of lunch with a 5-6 loan: Mang Kanor rides up on his motorbike, collects at the cashier, waves,
         /// and leaves. The day summary opens when he is gone.</summary>
         void WaitForCollector()
         {
@@ -55,7 +55,7 @@ namespace Carinderia
         public void OpenLender()
         {
             if (ActiveModal != Modal.None || CurrentPhase != Phase.Prep) return;
-            if (LoanScenes && !Data.lenderIntroSeen && Data.lenderOwed == 0) { StartLoanScene(false); return; }   // first time: Kuya Raj explains
+            if (LoanScenes && !Data.lenderIntroSeen && Data.lenderOwed == 0) { StartLoanScene(false); return; }   // first time: Mang Kanor explains
             ActiveModal = Modal.Lender;
             Sfx.Play("tap");
         }
@@ -91,7 +91,7 @@ namespace Carinderia
         /// <summary>At closing the collector takes the day's hulog. Short? Pay what you can, plus a late fee.</summary>
         void CollectLenderHulog()
         {
-            if (lenderCollectedToday) return;     // already collected by Kuya Raj at the counter
+            if (lenderCollectedToday) return;     // already collected by Mang Kanor at the counter
             lenderPaidToday = 0;
             lenderShortToday = false;
             if (Data.lenderOwed <= 0) return;
