@@ -9,6 +9,8 @@ namespace Carinderia
     /// </summary>
     public class DrinkStation : MonoBehaviour
     {
+        /// <summary>Counter close-up: labels on a full counter alternate between two rows (set by StallBuilder).</summary>
+        public int counterRow;
         public float labelHeight = 0.35f;
         GameObject sodaFull, gulamanFull;
         Transform soda, gulaman;
@@ -58,7 +60,7 @@ namespace Carinderia
             }
             string text = "Softdrinks " + (soda > 0 ? soda.ToString() : Lang.T("ubos", "out")) + "\n" +
                           "Gulaman " + (gul > 0 ? gul.ToString() : Lang.T("ubos", "out"));
-            Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
+            Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? transform.position + Vector3.down * (0.45f + 0.3f * counterRow)
                                                                       : transform.position + Vector3.up * labelHeight;
             gm.WorldLabel(anchor, text, 150f, sel);
         }

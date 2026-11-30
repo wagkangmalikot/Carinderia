@@ -5,6 +5,8 @@ namespace Carinderia
     /// <summary>Display tray of one ulam on the counter. Tap to select that dish for serving.</summary>
     public class DishTray : MonoBehaviour
     {
+        /// <summary>Counter close-up: labels on a full counter alternate between two rows (set by StallBuilder).</summary>
+        public int counterRow;
         public RecipeDef Recipe { get; private set; }
         public int Servings { get; private set; }
         public float AvgStars { get; private set; }
@@ -87,7 +89,7 @@ namespace Carinderia
                     Servings > 0 ? (selected ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
                 return;
             }
-            Vector3 anchor = rig != null && rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
+            Vector3 anchor = rig != null && rig.FacingCustomers ? transform.position + Vector3.down * (0.45f + 0.3f * counterRow)
                                                                 : transform.position + Vector3.up * labelHeight;
             GameManager.Instance.WorldLabel(anchor,
                 Recipe.name + "\n" + Servings + Lang.T(" serving", (Servings == 1 ? " serving" : " servings")) + stars,

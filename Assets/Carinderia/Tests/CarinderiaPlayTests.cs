@@ -106,7 +106,7 @@ namespace Carinderia.Tests
             Assert.AreEqual(1, gm.Data.day);
             Assert.AreEqual(1000, gm.Data.money);
             Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
-            Assert.AreEqual(6, gm.Trays.Count, "4 ulam + 2 merienda trays built");
+            Assert.AreEqual(8, gm.Trays.Count, "4 ulam + 2 premium + 2 merienda trays built");
             Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "2 unlocked at the start");
             Assert.AreEqual(5, gm.Burners.Count, "5 burners (3rd is an upgrade, 4th and 5th come with the kitchen extension)");
             Assert.IsTrue(gm.Burners[0].gameObject.activeInHierarchy);
@@ -946,18 +946,23 @@ namespace Carinderia.Tests
             gm.Test_GoToStall();
             MakeRestaurant();
             gm.HireStaff(StaffRole.Waiter);
+            gm.Data.money = 80000;
+            foreach (var r in GameDatabase.Recipes) gm.Test_UnlockRecipe(r.id);   // the whole menu, to see the full counter
             gm.ActiveModal = Modal.None;
             gm.Test_OpenStall();
             gm.Spawner.Spawning = false;
             foreach (var t in gm.Trays.Values) t.Clear();
             gm.Trays["sinigang"].Add(1, 3);
+            gm.Trays["lechonkawali"].Add(6, 3);
+            gm.Trays["karekare"].Add(6, 3);
+            gm.Trays["menudo"].Add(6, 3);
             for (int i = 0; i < 4; i++) gm.Spawner.Test_SpawnAtTable(Order(("adobo", 1)));
             gm.Spawner.Test_SpawnAtTable(Order(("sinigang", 1)));
             Time.timeScale = 4f;
             yield return new WaitForSecondsRealtime(4f);
             Time.timeScale = 1f;
             Directory.CreateDirectory("TestResults");
-            foreach (var v in new[] { CameraView.Overview, CameraView.Dining })
+            foreach (var v in new[] { CameraView.Overview, CameraView.Dining, CameraView.Counter })
             {
                 gm.Rig.SetView(v, true);
                 yield return new WaitForSecondsRealtime(1.2f);
@@ -1628,6 +1633,39 @@ namespace Carinderia.Tests
             Time.timeScale = 1f;
             Assert.IsTrue(c.OrderTaken);
             Assert.AreEqual(2, gm.Trays["adobo"].Servings);
+        }
+
+        [UnityTest]
+        public IEnumerator T61_PremiumDishes_RestaurantOnly()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("restaurant needs the Blender-model layout");
+            gm.Data.money = 80000;
+            Assert.IsFalse(gm.Test_UnlockRecipe("lechonkawali"), "premium dishes need the restaurant");
+            Assert.IsFalse(gm.IsUnlocked("karekare"));
+            MakeRestaurant();
+            gm.Data.money = 80000;
+            Assert.IsTrue(gm.Test_UnlockRecipe("lechonkawali"));
+            Assert.IsTrue(gm.Test_UnlockRecipe("karekare"));
+            Assert.IsTrue(gm.Trays["lechonkawali"].gameObject.activeInHierarchy, "lechon kawali tray on the counter");
+            Assert.IsTrue(gm.Trays["karekare"].gameObject.activeInHierarchy, "kare-kare tray on the counter");
+            Assert.AreEqual(100, GameDatabase.ItemPrice("lechonkawali"), "P85 -> P100 with the renovation");
+            Assert.AreEqual(115, GameDatabase.ItemPrice("karekare"), "P95 -> P115 with the renovation");
+            foreach (var id in new[] { "liempo", "lechon_sauce", "buntot", "mani", "gulay_karekare" })
+            {
+                Assert.IsTrue(gm.Test_MarketIngredientIds().Contains(id), id + " can be ordered");
+                Assert.IsNotNull(UiKit.IngredientPic(id), "picture for " + id);
+            }
+
+            // cook a pot and sell it
+            foreach (var kv in GameDatabase.GetRecipe("karekare").ingredients) gm.AddPantry(kv.Key, kv.Value);
+            Assert.AreEqual(1, gm.BatchesPossible(GameDatabase.GetRecipe("karekare")));
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Trays["karekare"].Add(6, 3);
+            var c = gm.Spawner.Test_Spawn(Order(("karekare", 1)));
+            Assert.AreEqual(115, c.Total);
+            yield return null;
         }
 
         [UnityTest]

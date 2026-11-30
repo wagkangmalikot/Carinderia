@@ -168,6 +168,48 @@ def ing_gulaman(p):
     p.cyl(0.007, 0.2, (0.03, 0.02, 0.22), C["red"], seg=8, rot=(0.25, 0.15, 0))  # straw
 
 
+def ing_liempo(p):
+    p.box((0.3, 0.2, 0.03), (0, 0, 0.015), C["wood"], rnd=0.008)                # chopping board
+    for k, col in enumerate(("pork_light", "cream_white", "pork_light", "cream_white", "pork_cooked")):
+        p.box((0.2, 0.12, 0.022), (0, 0, 0.042 + k * 0.022), C[col], rnd=0.004)  # layered pork belly
+    p.box((0.2, 0.12, 0.006), (0, 0, 0.152), C["butter"], rnd=0.002)           # skin
+
+
+def ing_lechon_sauce(p):
+    p.cyl(0.07, 0.15, (0, 0, 0.075), C["cocoa"], seg=24)                        # thick liver sauce in the jar
+    p.cyl(0.071, 0.03, (0, 0, 0.135), C["glass"], seg=24, caps=False)          # empty glass at the top
+    p.cyl(0.074, 0.035, (0, 0, 0.165), C["mustard"], seg=24)                    # lid
+    p.cyl(0.071, 0.05, (0, 0, 0.08), C["red"], seg=24, caps=False)             # label
+
+
+def ing_buntot(p):
+    p.cyl(0.17, 0.05, (0, 0, 0.025), C["steel"], seg=24, r_top=0.2)            # basin
+    for i, (x, y, z) in enumerate([(-0.06, -0.03, 0.07), (0.06, -0.02, 0.07), (0.0, 0.06, 0.07), (0.0, 0.0, 0.12)]):
+        rot = (0.3 * i, 0.4, 0.5 * i)
+        p.cyl(0.055, 0.045, (x, y, z), C["chili"], seg=16, rot=rot)            # oxtail slice
+        p.cyl(0.024, 0.047, (x, y, z), C["cream_white"], seg=12, rot=rot)      # bone
+
+
+def ing_mani(p):
+    p.cyl(0.07, 0.14, (0, 0, 0.07), C["mustard"], seg=24)                       # peanut butter in the jar
+    p.cyl(0.071, 0.025, (0, 0, 0.128), C["glass"], seg=24, caps=False)
+    p.cyl(0.074, 0.03, (0, 0, 0.152), C["red"], seg=24)                         # lid
+    for k in range(5):                                                         # a few peanuts in front
+        x, y = -0.11 + k * 0.05, -0.1 + (k % 2) * 0.03
+        p.sphere(0.02, (x, y, 0.02), C["khaki"], scale=(1.6, 1, 1), seg=10, rings=6, rot=(0, 0, k * 0.7))
+
+
+def ing_gulay_karekare(p):
+    for k in range(5):                                                         # sitaw bundle
+        p.cyl(0.009, 0.28, (-0.02, -0.07 + k * 0.012, 0.02 + (k % 2) * 0.012), C["leaf_light"], seg=8,
+              rot=(0, math.pi / 2, 0.08 * (k - 2)))
+    p.box((0.02, 0.08, 0.02), (-0.02, -0.046, 0.03), C["red"], rnd=0.005)     # tie
+    p.sphere(0.04, (0.06, 0.05, 0.04), C["eggplant"], scale=(2.4, 1, 1), seg=18, rings=12, rot=(0, 0, -0.3))   # talong
+    p.cyl(0.03, 0.12, (-0.08, 0.06, 0.06), C["cream_white"], seg=12, rot=(0, math.pi / 2, 0.3))               # pechay stem
+    for k in range(3):
+        p.sphere(0.045, (-0.13 + k * 0.025, 0.06 + (k - 1) * 0.03, 0.07), C["leaf_dark"], scale=(1.4, 0.9, 0.4), seg=12, rings=8)
+
+
 INGREDIENTS = {
     "baboy": ing_baboy, "toyo": ing_toyo, "suka": ing_suka, "bawang": ing_bawang, "sibuyas": ing_sibuyas,
     "kamatis": ing_kamatis, "mantika": ing_mantika, "sampalok": ing_sampalok, "gulay_sinigang": ing_gulay_sinigang,
@@ -175,6 +217,8 @@ INGREDIENTS = {
     "bagoong": ing_bagoong, "bigas": ing_bigas,
     "saba": ing_saba, "asukal": ing_asukal, "lumpia_wrapper": ing_lumpia_wrapper,
     "softdrinks": ing_softdrinks, "gulaman": ing_gulaman,
+    "liempo": ing_liempo, "lechon_sauce": ing_lechon_sauce, "buntot": ing_buntot, "mani": ing_mani,
+    "gulay_karekare": ing_gulay_karekare,
 }
 
 

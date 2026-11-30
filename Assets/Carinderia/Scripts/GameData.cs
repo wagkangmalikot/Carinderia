@@ -41,6 +41,7 @@ namespace Carinderia
         public string[] stepsEn; // English
         public string[] Steps => Lang.English && stepsEn != null ? stepsEn : steps;
         public bool merienda;    // afternoon snack (turon, banana cue): sold 3-5 PM, not with rice
+        public bool premium;     // restaurant dish (lechon kawali, kare-kare): can only be unlocked once you're a restaurant
     }
 
     public static class GameDatabase
@@ -87,6 +88,12 @@ namespace Carinderia
             new IngredientDef("saba",           "Saging na saba",      "Saba bananas",         35, false),
             new IngredientDef("asukal",         "Asukal na pula",      "Brown sugar",          20, false),
             new IngredientDef("lumpia_wrapper", "Lumpia wrapper",      "Spring roll wrappers", 25, false),
+            // Premium (restaurant) dishes
+            new IngredientDef("liempo",         "Liempo (1 kaldero)",  "Pork belly (1 pot)",  180, true),
+            new IngredientDef("lechon_sauce",   "Sarsa ng lechon",     "Liver sauce",          30, false),
+            new IngredientDef("buntot",         "Buntot ng baka (1 kaldero)", "Oxtail (1 pot)", 220, true),
+            new IngredientDef("mani",           "Peanut butter",       "Peanut butter",        45, false),
+            new IngredientDef("gulay_karekare", "Gulay pang-kare-kare", "Kare-kare vegetables", 50, true),
             new IngredientDef(SoftdrinksId,     "Softdrinks (12 bote)", "Softdrinks (12 bottles)", 150, false) { servingsPerPack = 12 },
             new IngredientDef(GulamanId,        "Sago't gulaman (10 baso)", "Sago't gulaman (10 cups)", 70, false) { servingsPerPack = 10 },
         };
@@ -124,6 +131,23 @@ namespace Carinderia
                 ingredients = new Dictionary<string, int> { { "gulay_pinakbet", 1 }, { "bagoong", 1 }, { "kamatis", 1 }, { "bawang", 1 }, { "mantika", 1 } },
                 steps = new[] { "Igisa ang bagoong", "Ilagay ang kalabasa", "I-toss ang gulay (huwag haluin)" },
                 stepsEn = new[] { "Saute the shrimp paste", "Add the squash", "Toss the vegetables (don't stir)" }
+            },
+            // Premium dishes (restaurant only): pricier plates that the sit-down crowd loves
+            new RecipeDef
+            {
+                id = "lechonkawali", name = "Lechon kawali", pricePerServing = 85, unlockCost = 1500, servingsPerBatch = 6, cookSeconds = 8f,
+                color = new Color(0.78f, 0.52f, 0.25f), premium = true,
+                ingredients = new Dictionary<string, int> { { "liempo", 1 }, { "bawang", 1 }, { "mantika", 1 }, { "lechon_sauce", 1 } },
+                steps = new[] { "Pakuluan ang liempo", "Iprito hanggang lumutong", "Hiwain at ihain kasama ang sarsa" },
+                stepsEn = new[] { "Boil the pork belly", "Deep-fry until crispy", "Chop and serve with the sauce" }
+            },
+            new RecipeDef
+            {
+                id = "karekare", name = "Kare-kare", pricePerServing = 95, unlockCost = 2000, servingsPerBatch = 6, cookSeconds = 9f,
+                color = new Color(0.86f, 0.5f, 0.2f), premium = true,
+                ingredients = new Dictionary<string, int> { { "buntot", 1 }, { "mani", 1 }, { "gulay_karekare", 1 }, { "sibuyas", 1 }, { "bagoong", 1 } },
+                steps = new[] { "Palambutin ang buntot ng baka", "Ihalo ang peanut butter", "Ilagay ang gulay, ihain kasama ang bagoong" },
+                stepsEn = new[] { "Simmer the oxtail until tender", "Stir in the peanut butter", "Add the vegetables, serve with bagoong" }
             },
             // Merienda (unlock one in Upgrades to open the 3-5 PM merienda rush)
             new RecipeDef

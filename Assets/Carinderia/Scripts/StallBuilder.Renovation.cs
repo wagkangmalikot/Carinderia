@@ -12,7 +12,11 @@ namespace Carinderia
     {
         public bool RenovationShown { get; private set; }
 
-        GameObject renovation, annexRenovation;
+        GameObject renovation, annexRenovation, renoBoard;
+        // Sign lettering uses the font's GUI shader, which draws on top of everything (no depth test): show it only in
+        // the whole-store view, where nothing stands in front of the signs.
+        readonly System.Collections.Generic.List<GameObject> signTexts = new System.Collections.Generic.List<GameObject>();
+        CameraView? viewShown;
         TextMesh renoSignText;
         public string SignName => renoSignText != null ? renoSignText.text : null;
 
@@ -44,10 +48,17 @@ namespace Carinderia
             ABox("Window sill", new Vector3(0.15f, 1.5f, 3.76f), new Vector3(1.44f, 0.05f, 0.12f), RenoWood, t);
 
             // Wooden signboard over the front, where the tarp hangs.
-            var board = ABox("Signboard", new Vector3(0f, 2.42f, -4.08f), new Vector3(4.8f, 0.72f, 0.08f), RenoBoard, t);
-            ABox("Signboard trim", new Vector3(0f, 2.42f, -4.125f), new Vector3(4.6f, 0.56f, 0.01f), new Color(0.46f, 0.29f, 0.18f), t);
+            renoBoard = new GameObject("Signboard");
+            renoBoard.transform.SetParent(t, false);
+            var board = ABox("Signboard", new Vector3(0f, 2.42f, -4.08f), new Vector3(4.8f, 0.72f, 0.08f), RenoBoard, renoBoard.transform);
+            ABox("Signboard trim", new Vector3(0f, 2.42f, -4.125f), new Vector3(4.6f, 0.56f, 0.01f), new Color(0.46f, 0.29f, 0.18f), renoBoard.transform);
             renoSignText = SignText(board.transform, 0.07f);
-            if (renoSignText != null) { renoSignText.color = RenoRail; renoSignText.transform.localPosition = new Vector3(0f, 0f, -0.9f); }
+            if (renoSignText != null)
+            {
+                renoSignText.color = RenoRail;
+                renoSignText.transform.localPosition = new Vector3(0f, 0f, -0.9f);
+                signTexts.Add(renoSignText.gameObject);
+            }
             SetSignName(SaveData.DefaultStoreName);
             renovation.SetActive(false);
 
@@ -94,6 +105,16 @@ namespace Carinderia
             float scale = 0.07f * Mathf.Min(1f, 15f / Mathf.Max(1, name.Length));
             Vector3 s = renoSignText.transform.parent.localScale;
             renoSignText.transform.localScale = new Vector3(scale / s.x, scale / s.y, scale / s.z);
+        }
+
+        /// <summary>Called every frame with the camera view: the signboard would block the counter close-up (the
+        /// camera looks out under it), and sign lettering only shows in the whole-store view.</summary>
+        public void UpdateForView(CameraView v)
+        {
+            if (viewShown == v) return;
+            viewShown = v;
+            foreach (var g in signTexts) if (g != null) g.SetActive(v == CameraView.Overview);
+            if (renoBoard != null) renoBoard.SetActive(v != CameraView.Counter && v != CameraView.Cashier);
         }
 
         void ApplyRenovation(SaveData d)

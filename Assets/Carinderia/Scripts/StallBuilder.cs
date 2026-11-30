@@ -96,7 +96,7 @@ namespace Carinderia
             Seats.Clear(); extraTableObjects.Clear(); extraSeats.Clear();
             annexShell.Clear(); annexKitchen.Clear(); annexDining.Clear(); annexSeats.Clear(); annexLand.Clear();
             HasAnnexSite = false;
-            renovation = null; annexRenovation = null; RenovationShown = false; renoSignText = null;
+            renovation = null; annexRenovation = null; RenovationShown = false; renoSignText = null; renoBoard = null; signTexts.Clear(); viewShown = null;
             tablecloths.Clear(); RestaurantShown = false;
             Tables.Clear();
             RiceCounter = null;
@@ -223,6 +223,7 @@ namespace Carinderia
                 var empty = ModelLibrary.Spawn("Tray", trayRoot.transform, Vector3.zero, 180f, Vector3.one * trayK);
                 GameObject full;
                 if (recipe.merienda) full = BuildSnackTray(trayRoot.transform, recipe);   // turon / banana cue, made in code
+                else if (recipe.premium) full = BuildPremiumTray(trayRoot.transform, recipe, trayK);   // lechon kawali / kare-kare
                 else
                 {
                     string foodModel = i < DishTrayModels.Length ? DishTrayModels[i] : "Tray_Adobo";
@@ -1095,6 +1096,10 @@ namespace Carinderia
         }
 
         /// <summary>Show only the trays of unlocked recipes, centered on the counter.</summary>
+        /// <summary>Tray labels are staggered so neighbours don't overlap: two rows, or three on a full counter.</summary>
+        static float LabelRowHeight(int i, int slots) =>
+            slots >= 9 ? (i % 3 == 0 ? 0.35f : i % 3 == 1 ? 0.85f : 1.35f) : (i % 2 == 0 ? 0.35f : 1.3f);
+
         void ArrangeTrays()
         {
             var gm = GameManager.Instance;
@@ -1107,7 +1112,8 @@ namespace Carinderia
             }
             // Ulam trays first, rice bowl at the end, all centred and squeezed to fit the counter.
             int slots = visible.Count + (RiceCounter != null ? 1 : 0) + (Drinks != null ? 1 : 0);
-            float spacing = slots > 1 ? Mathf.Min(traySpacing, (UsingModels ? counterMaxHalfWidth * 2f : 10f) / (slots - 1)) : traySpacing;
+            float half = UsingModels && slots >= 9 ? 2.35f : counterMaxHalfWidth;   // everything unlocked: use more of the counter
+            float spacing = slots > 1 ? Mathf.Min(traySpacing, (UsingModels ? half * 2f : 10f) / (slots - 1)) : traySpacing;
             // A full counter nudges towards the cashier end (the left of the counter view), so the last tray isn't
             // tucked under the side buttons there.
             float shift = UsingModels && slots >= 5 ? 0.3f : 0f;
@@ -1115,21 +1121,24 @@ namespace Carinderia
             {
                 var p = visible[i].transform.localPosition;
                 visible[i].transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
-                if (UsingModels || spacing < 2f) visible[i].labelHeight = i % 2 == 0 ? 0.35f : 1.3f;
+                if (UsingModels || spacing < 2f) visible[i].labelHeight = LabelRowHeight(i, slots);
+                visible[i].counterRow = slots >= 8 ? i % 2 : 0;
             }
             if (RiceCounter != null)
             {
                 int i = slots - 1 - (Drinks != null ? 1 : 0);   // rice, then the drinks at the very end
                 var p = RiceCounter.transform.localPosition;
                 RiceCounter.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
-                RiceCounter.labelHeight = (UsingModels || spacing < 2f) && i % 2 == 1 ? 1.3f : 0.35f;
+                RiceCounter.labelHeight = UsingModels || spacing < 2f ? LabelRowHeight(i, slots) : 0.35f;
+                RiceCounter.counterRow = slots >= 8 ? i % 2 : 0;
             }
             if (Drinks != null)
             {
                 int i = slots - 1;
                 var p = Drinks.transform.localPosition;
                 Drinks.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
-                Drinks.labelHeight = (UsingModels || spacing < 2f) && i % 2 == 1 ? 1.3f : 0.35f;
+                Drinks.labelHeight = UsingModels || spacing < 2f ? LabelRowHeight(i, slots) : 0.35f;
+                Drinks.counterRow = slots >= 8 ? i % 2 : 0;
             }
             // Crowded counter (many dishes unlocked): shrink everything a little so the trays don't overlap.
             float fit = UsingModels ? Mathf.Clamp(spacing / 1.1f, 0.75f, 1f) : 1f;
@@ -1154,6 +1163,57 @@ namespace Carinderia
         }
 
         /// <summary>Merienda on a tray: golden turon rolls, or banana cue sticks (caramelised saba on skewers).</summary>
+        /// <summary>Restaurant dishes on a steel tray, made in code: crispy lechon kawali chunks with a dip of liver
+        /// sauce, or kare-kare's peanut stew with oxtail rounds, pechay, sitaw and eggplant.</summary>
+        GameObject BuildPremiumTray(Transform parent, RecipeDef r, float trayK)
+        {
+            var g = new GameObject(r.name + " food");
+            g.transform.SetParent(parent, false);
+            ModelLibrary.Spawn("Tray", g.transform, Vector3.zero, 180f, Vector3.one * trayK);
+            GameObject P(PrimitiveType t, Vector3 pos, Vector3 scale, Color c, Vector3 euler = default)
+            {
+                var o = GameObject.CreatePrimitive(t);
+                Destroy(o.GetComponent<Collider>());
+                o.transform.SetParent(g.transform, false);
+                o.transform.localPosition = pos;
+                o.transform.localRotation = Quaternion.Euler(euler);
+                o.transform.localScale = scale;
+                o.GetComponent<Renderer>().material.color = c;
+                return o;
+            }
+            if (r.id == "lechonkawali")
+            {
+                var meat = new Color(0.9f, 0.74f, 0.55f);
+                var skin = new Color(0.74f, 0.42f, 0.15f);
+                for (int k = 0; k < 8; k++)
+                {
+                    float x = -0.3f + (k % 4) * 0.17f, z = k < 4 ? -0.08f : 0.1f;
+                    var e = new Vector3(0f, 25f * k, 0f);
+                    P(PrimitiveType.Cube, new Vector3(x, 0.08f, z), new Vector3(0.12f, 0.07f, 0.1f), meat, e).name = "Liempo";
+                    P(PrimitiveType.Cube, new Vector3(x, 0.125f, z), new Vector3(0.125f, 0.03f, 0.105f), skin, e).name = "Crackling";
+                }
+                P(PrimitiveType.Cylinder, new Vector3(0.32f, 0.07f, 0.17f), new Vector3(0.13f, 0.03f, 0.13f), new Color(0.95f, 0.95f, 0.92f)).name = "Sauce bowl";
+                P(PrimitiveType.Cylinder, new Vector3(0.32f, 0.1f, 0.17f), new Vector3(0.11f, 0.005f, 0.11f), new Color(0.42f, 0.25f, 0.13f)).name = "Liver sauce";
+            }
+            else
+            {
+                P(PrimitiveType.Cube, new Vector3(0f, 0.065f, 0f), new Vector3(0.7f, 0.03f, 0.44f), new Color(0.86f, 0.5f, 0.2f)).name = "Peanut sauce (ink)";
+                for (int k = 0; k < 4; k++)
+                {
+                    var at = new Vector3(-0.24f + k * 0.15f, 0.09f, (k % 2 == 0) ? -0.07f : 0.06f);
+                    P(PrimitiveType.Cylinder, at, new Vector3(0.12f, 0.03f, 0.12f), new Color(0.45f, 0.22f, 0.12f)).name = "Oxtail";
+                    P(PrimitiveType.Cylinder, at + Vector3.up * 0.005f, new Vector3(0.05f, 0.03f, 0.05f), new Color(0.96f, 0.93f, 0.84f)).name = "Bone (ink)";
+                }
+                for (int k = 0; k < 3; k++)
+                    P(PrimitiveType.Sphere, new Vector3(0.24f, 0.09f, -0.12f + k * 0.11f), new Vector3(0.14f, 0.03f, 0.09f), new Color(0.24f, 0.52f, 0.24f), new Vector3(0f, 30f * k, 0f)).name = "Pechay";
+                for (int k = 0; k < 4; k++)
+                    P(PrimitiveType.Capsule, new Vector3(-0.1f + k * 0.07f, 0.09f, 0.17f), new Vector3(0.025f, 0.09f, 0.025f), new Color(0.45f, 0.72f, 0.3f), new Vector3(0f, 10f * k, 90f)).name = "Sitaw";
+                for (int k = 0; k < 2; k++)
+                    P(PrimitiveType.Cylinder, new Vector3(-0.31f + k * 0.1f, 0.088f, 0.16f), new Vector3(0.08f, 0.012f, 0.08f), new Color(0.45f, 0.24f, 0.45f)).name = "Talong";
+            }
+            return g;
+        }
+
         GameObject BuildSnackTray(Transform parent, RecipeDef r)
         {
             var g = new GameObject(r.name + " food");

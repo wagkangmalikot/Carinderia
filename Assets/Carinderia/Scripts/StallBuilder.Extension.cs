@@ -74,6 +74,7 @@ namespace Carinderia
             // Tarp on the back wall, above the spice shelf: readable from the street over the annex.
             var sign = ABox("Annex sign", new Vector3(cx, 2.35f, AnnexBackZ - 0.2f), new Vector3(2.6f, 0.5f, 0.05f), AnnexTarp, shell);
             annexSignText = SignText(sign.transform, 0.04f);
+            if (annexSignText != null) signTexts.Add(annexSignText.gameObject);
 
             // ---- kitchen extension: second stove (burners 4 and 5), LPG tank, a spice shelf ----
             var kitchen = AnnexGroup("Annex kitchen", annexKitchen);

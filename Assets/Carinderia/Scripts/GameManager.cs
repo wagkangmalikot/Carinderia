@@ -162,6 +162,7 @@ namespace Carinderia
 
         void Update()
         {
+            if (Builder != null && Rig != null) Builder.UpdateForView(Rig.View);   // signboard / sign lettering per view
             if (InMainMenu) { UpdateMainMenu(); return; }
             if (TapInput.BackPressed()) SetQuitPrompt(!quitPrompt);
             if (quitPrompt) return;
@@ -595,6 +596,7 @@ namespace Carinderia
         bool TryUnlockRecipe(RecipeDef r)
         {
             if (IsUnlocked(r.id)) return false;
+            if (r.premium && !Data.restaurant) return false;   // premium dishes are for the restaurant
             return TryBuyUpgrade(r.unlockCost, () =>
             {
                 Data.unlockedRecipes.Add(r.id);
@@ -1495,7 +1497,10 @@ namespace Carinderia
                 var captured = rec;
                 string label = rec.merienda
                     ? Lang.T("Merienda: ", "Merienda: ") + rec.name + Lang.T(" (bukas ang benta 3-5 PM)", " (opens a 3-5 PM rush)")
+                    : rec.premium
+                    ? Lang.T("Premium: ", "Premium: ") + rec.name + "  (" + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat plato)", " a plate)")
                     : Lang.T("Bagong recipe: ", "New recipe: ") + rec.name;
+                bool premiumLocked = rec.premium && !Data.restaurant;
                 y = UpgradeRow(x, y, lw, label, rec.unlockCost, IsUnlocked(rec.id),
                     () =>
                     {
@@ -1503,7 +1508,7 @@ namespace Carinderia
                         Toast(captured.merienda
                             ? Lang.T("Bagong merienda: " + captured.name + "! May benta na rin mula 3 hanggang 5 PM.", "New merienda: " + captured.name + "! You'll also sell from 3 to 5 PM now.")
                             : Lang.T("Bagong recipe: " + captured.name + "!", "New recipe unlocked: " + captured.name + "!"));
-                    });
+                    }, locked: premiumLocked, lockedText: Lang.T("Restaurant muna", "Restaurant first"));
             }
 
             // Staff: each one does a single job; wage is paid every closing.
