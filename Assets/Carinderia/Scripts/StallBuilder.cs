@@ -1096,6 +1096,24 @@ namespace Carinderia
         }
 
         /// <summary>Show only the trays of unlocked recipes, centered on the counter.</summary>
+        // Which trays are out changes during the day (merienda starts, a tray runs out or gets food): re-lay the counter.
+        int trayShownMask = -1;
+        float nextTrayCheck;
+        int TrayMask()
+        {
+            var gm = GameManager.Instance;
+            int m = 0;
+            for (int i = 0; i < trayOrder.Count && i < 31; i++) if (gm != null && gm.TrayOnCounter(trayOrder[i])) m |= 1 << i;
+            return m;
+        }
+
+        void LateUpdate()
+        {
+            if (trayOrder.Count == 0 || Time.time < nextTrayCheck) return;
+            nextTrayCheck = Time.time + 0.25f;
+            if (TrayMask() != trayShownMask) ArrangeTrays();
+        }
+
         /// <summary>Tray labels are staggered so neighbours don't overlap: two rows, or three on a full counter.</summary>
         static float LabelRowHeight(int i, int slots) =>
             slots >= 9 ? (i % 3 == 0 ? 0.35f : i % 3 == 1 ? 0.85f : 1.35f) : (i % 2 == 0 ? 0.35f : 1.3f);
@@ -1106,13 +1124,14 @@ namespace Carinderia
             var visible = new System.Collections.Generic.List<DishTray>();
             foreach (var t in trayOrder)
             {
-                bool on = gm != null && gm.IsUnlocked(t.Recipe.id);
+                bool on = gm != null && gm.TrayOnCounter(t);
                 t.gameObject.SetActive(on);
                 if (on) visible.Add(t);
             }
+            trayShownMask = TrayMask();
             // Ulam trays first, rice bowl at the end, all centred and squeezed to fit the counter.
             int slots = visible.Count + (RiceCounter != null ? 1 : 0) + (Drinks != null ? 1 : 0);
-            float half = UsingModels && slots >= 9 ? 2.35f : counterMaxHalfWidth;   // everything unlocked: use more of the counter
+            float half = UsingModels && slots >= 7 ? 2.4f : counterMaxHalfWidth;   // a full counter uses more of its width
             float spacing = slots > 1 ? Mathf.Min(traySpacing, (UsingModels ? half * 2f : 10f) / (slots - 1)) : traySpacing;
             // A full counter nudges towards the cashier end (the left of the counter view), so the last tray isn't
             // tucked under the side buttons there.
@@ -1141,10 +1160,10 @@ namespace Carinderia
                 Drinks.counterSpan = spacing;
             }
             // Crowded counter (many dishes unlocked): shrink everything a little so the trays don't overlap.
-            float fit = UsingModels ? Mathf.Clamp(spacing / 1.1f, 0.75f, 1f) : 1f;
-            foreach (var t in visible) t.transform.localScale = Vector3.one * fit;
-            if (RiceCounter != null) RiceCounter.transform.localScale = Vector3.one * fit;
-            if (Drinks != null) Drinks.transform.localScale = Vector3.one * fit;
+            float fit = UsingModels ? Mathf.Clamp(spacing / 1.15f, 0.5f, 1f) : 1f;   // always a gap between neighbours
+            foreach (var t in visible) Juice.SetRestingScale(t, Vector3.one * fit);
+            if (RiceCounter != null) Juice.SetRestingScale(RiceCounter, Vector3.one * fit);
+            if (Drinks != null) Juice.SetRestingScale(Drinks, Vector3.one * fit);
         }
 
         // ---------------------------------------------------------------------

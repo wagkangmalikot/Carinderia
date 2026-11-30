@@ -32,8 +32,19 @@ namespace Carinderia
         {
             var j = c.GetComponent<Juice>();
             if (j == null) j = c.gameObject.AddComponent<Juice>();
-            if (!j.hasBase) { j.baseScale = c.transform.localScale; j.hasBase = true; }
+            // Re-read the resting size whenever it's not mid-animation: something else may have resized it since
+            // (the counter shrinks trays when it gets full).
+            if (!j.hasBase || j.t < 0f) { j.baseScale = c.transform.localScale; j.hasBase = true; }
             return j;
+        }
+
+        /// <summary>The object's resting size changed (e.g. the counter re-laid its trays): a pop in progress ends there.</summary>
+        public static void SetRestingScale(Component c, Vector3 scale)
+        {
+            if (c == null) return;
+            c.transform.localScale = scale;
+            var j = c.GetComponent<Juice>();
+            if (j != null) j.baseScale = scale;
         }
 
         void Update()

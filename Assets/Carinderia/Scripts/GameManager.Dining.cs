@@ -23,7 +23,7 @@ namespace Carinderia
             var drinks = GameDatabase.DrinkIds.Where(d => GetPantry(d) > 0).ToList();
             if (drinks.Count > 0 && Random.value < 0.3f) return drinks[Random.Range(0, drinks.Count)];
             bool rice = RicePot != null && RicePot.TotalCups > 0;
-            var dishes = Trays.Where(kv => kv.Value != null && kv.Value.Servings > 0).Select(kv => kv.Key).ToList();
+            var dishes = Trays.Where(kv => kv.Value != null && kv.Value.Servings > 0 && kv.Value.gameObject.activeInHierarchy).Select(kv => kv.Key).ToList();
             if (rice && (dishes.Count == 0 || Random.value < 0.65f)) return GameDatabase.RiceId;
             return dishes.Count > 0 ? dishes[Random.Range(0, dishes.Count)] : null;
         }

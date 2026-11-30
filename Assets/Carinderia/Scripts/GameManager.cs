@@ -581,6 +581,17 @@ namespace Carinderia
 
         public List<RecipeDef> UnlockedRecipes => GameDatabase.Recipes.Where(r => IsUnlocked(r.id)).ToList();
 
+        /// <summary>Is this tray out on the counter? Only what's for sale now: ulam at lunch, snacks at merienda.
+        /// A tray with food on it, or a pot of it on the stove, always stays out (so cooked food never disappears).</summary>
+        public bool TrayOnCounter(DishTray t)
+        {
+            if (t == null || t.Recipe == null || !IsUnlocked(t.Recipe.id)) return false;
+            if (t.Servings > 0 || t.Recipe.merienda == IsMerienda) return true;
+            foreach (var b in Burners)
+                if (b != null && b.Recipe == t.Recipe && (b.State == BurnerState.Cooking || b.State == BurnerState.Done)) return true;
+            return false;
+        }
+
         /// <summary>Ingredients worth showing at the market: used by an unlocked recipe, plus rice.</summary>
         List<IngredientDef> MarketIngredients()
         {

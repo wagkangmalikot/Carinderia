@@ -992,7 +992,7 @@ namespace Carinderia.Tests
             Time.timeScale = 10f;
             yield return WaitFor(() => gm.RicePot.Cups > 0, 20f, "rice to cook");
             Time.timeScale = 1f;
-            foreach (var t in gm.Trays.Values) t.Add(8, 3);
+            foreach (var t in gm.Trays.Values) if (!t.Recipe.merienda) t.Add(8, 3);   // lunch dishes (snacks come out at 3 PM)
             gm.Test_OpenStall();
             gm.Rig.SetView(CameraView.Counter, true);
             gm.Toast("TEST SAVE - full counter. Tap a tray, then a customer. Stop Play to end.");
@@ -1694,6 +1694,32 @@ namespace Carinderia.Tests
             var c = gm.Spawner.Test_Spawn(Order(("karekare", 1)));
             Assert.AreEqual(115, c.Total);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T62_Counter_OnlyWhatsForSaleNow()
+        {
+            gm.Test_GoToStall();
+            gm.Data.money = 5000;
+            Assert.IsTrue(gm.Test_UnlockRecipe("bananacue"));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsFalse(gm.Trays["bananacue"].gameObject.activeInHierarchy, "empty merienda tray stays off the counter at lunch");
+            gm.Trays["bananacue"].Add(4, 3);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsTrue(gm.Trays["bananacue"].gameObject.activeInHierarchy, "comes out once there's food on it");
+
+            // a full counter: trays never overlap
+            gm.Data.money = 20000;
+            foreach (var r in GameDatabase.Recipes) if (!r.premium) gm.Test_UnlockRecipe(r.id);
+            foreach (var t in gm.Trays.Values) t.Add(4, 3);
+            yield return new WaitForSecondsRealtime(0.8f);   // re-lay + the food-landing pop
+            var shown = gm.Trays.Values.Where(t => t.gameObject.activeInHierarchy).OrderBy(t => t.transform.position.x).ToList();
+            Assert.AreEqual(6, shown.Count, "4 ulam + 2 snacks with food");
+            for (int i = 1; i < shown.Count; i++)
+            {
+                float gap = shown[i].transform.position.x - shown[i - 1].transform.position.x;
+                Assert.GreaterOrEqual(gap, 1.1f * shown[i].transform.localScale.x, "neighbouring trays don't overlap");
+            }
         }
 
         [UnityTest]
