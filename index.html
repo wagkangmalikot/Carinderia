@@ -47,9 +47,9 @@
     var canvas = document.querySelector("#unity-canvas");
     var buildUrl = "Build";
     var config = {
-      dataUrl: buildUrl + "/075c71eb2cf409d87bed0be4d3854b05.data.unityweb",
-      frameworkUrl: buildUrl + "/ba2218195b0203fb4dfb134144636d10.framework.js.unityweb",
-      codeUrl: buildUrl + "/68e755f0926a437871f28a634e29a8f6.wasm.unityweb",
+      dataUrl: buildUrl + "/e505282b3e75c87adcd9b92bd1c99b64.data.unityweb",
+      frameworkUrl: buildUrl + "/673ed710cb4d4f699a638e8741921e20.framework.js.unityweb",
+      codeUrl: buildUrl + "/50797507f71d630cd68dd19f65d2691f.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "wagkangmalikot",
       productName: "Kain Na!",
@@ -88,7 +88,7 @@
     }
 
     var script = document.createElement("script");
-    script.src = buildUrl + "/3551a725d0514f5224ab4ca01791895e.loader.js";
+    script.src = buildUrl + "/1cdae2e89e98630dfaec47a904553c0e.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (p) {
         document.querySelector("#fill").style.width = (100 * p) + "%";
