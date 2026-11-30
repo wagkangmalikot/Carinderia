@@ -31,6 +31,7 @@ namespace Carinderia.Tests
             GameManager.SoldOutSwaps = false;          // tests give set orders without stocking trays (T47 checks it)
             GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
             GameManager.LoanScenes = false;            // Kuya Raj's scenes would pause money tests; T64 plays them
+            GameManager.GuideBlocksInput = false;      // tests drive the game directly; T66 checks the guided input
             PlayerPrefs.DeleteKey("ui_size");          // Auto text size (Normal in the editor); T65 changes it
             GameManager.SaveFileName = "carinderia_test_save.json";
             DeleteTestSave();
@@ -1951,7 +1952,80 @@ namespace Carinderia.Tests
             yield return new WaitForSecondsRealtime(0.5f);
             ScreenCapture.CaptureScreenshot("TestResults/kids_9_bigger.png");
             yield return new WaitForSecondsRealtime(0.5f);
+            GameManager.UiSizeSetting = GameManager.UiSize.Big;
+            gm.StoryChoose(2); gm.StoryNext();
+            yield return null;
+
+            // End of the guided day: summary, then an upgrade to buy
+            gm.StartTutorial();
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Test_CloseDay();
+            gm.Test_JumpTutorial("The day is over");
+            yield return new WaitForSecondsRealtime(1f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_10_closing.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.Test_FinishClosing();
+            gm.Data.money = 3000;
+            gm.Test_JumpTutorial("Grow your stall");
+            yield return new WaitForSecondsRealtime(1f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_11_upgrade.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.EndTutorial();
             PlayerPrefs.DeleteKey("ui_size");
+        }
+
+        [UnityTest]
+        public IEnumerator T66_Guide_OnlyTheTargetTaps_ThroughUpgradeAndLoan()
+        {
+            GameManager.GuideBlocksInput = true;
+            GameManager.LoanScenes = true;
+            yield return null; yield return null;          // one drawn frame records the card and targets
+            Assert.AreEqual(0, gm.TutorialIndex);
+            Assert.IsTrue(gm.TutorialAllows(gm.Test_TutorialCardCenter), "the guide card works");
+            Assert.IsFalse(gm.TutorialAllows(gm.Test_OrderButtonCenter), "picture card: nothing else can be tapped");
+
+            gm.Test_GoToStall();
+            gm.Test_JumpTutorial("Tap KITCHEN");
+            yield return null; yield return null;
+            Assert.IsTrue(gm.TutorialAllows(gm.Test_ViewButtonCenter(0)), "the Kitchen button can be tapped");
+            Assert.IsFalse(gm.TutorialAllows(gm.Test_ViewButtonCenter(1)), "Dining can't");
+            Assert.IsFalse(gm.TutorialAllows(gm.Test_OrderButtonCenter), "Order can't");
+
+            // End of the day: summary -> buy an upgrade -> next day -> loan
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            gm.Test_JumpTutorial("Your turn!");
+            Assert.IsTrue(gm.TutorialStepFree, "free play while lunch runs");
+            Assert.IsTrue(gm.TutorialAllows(gm.Test_OrderButtonCenter), "free play: everything works");
+            gm.Test_CloseDay();
+            yield return null; yield return null;
+            Assert.IsTrue(gm.TutorialStepIs("The day is over"), "day summary step");
+            gm.Test_FinishClosing();
+            yield return null; yield return null;
+            Assert.IsTrue(gm.TutorialStepIs("Grow your stall"), "upgrade step");
+            gm.Data.money = 5000;
+            yield return null; yield return null;
+            Assert.IsTrue(gm.HireStaff(StaffRole.Cleaner), "buy something");
+            yield return null;
+            Assert.IsTrue(gm.TutorialStepIs("Nice! Now tap NEXT DAY"), "next day step");
+            gm.Test_StartDay();
+            yield return null;
+            Assert.IsTrue(gm.TutorialStepIs("Sometimes you run"), "day 2: the loan chapter");
+            Assert.IsFalse(gm.LoanSceneActive, "the guide shows Loan; no broke scene on top");
+            gm.OpenLender();
+            yield return null;
+            Assert.IsTrue(gm.LoanSceneActive);
+            Assert.IsTrue(gm.TutorialStepIs("Listen to Kuya Raj"));
+            yield return AdvanceStoryToChoices();
+            gm.StoryChoose(2);
+            gm.StoryNext();
+            yield return null;
+            Assert.IsTrue(gm.TutorialStepIs("You know the whole game"), "last card");
+            gm.NextTutorialStep();
+            Assert.IsFalse(gm.TutorialActive);
+            Assert.IsTrue(gm.Data.tutorialDone);
         }
 
         [UnityTest]

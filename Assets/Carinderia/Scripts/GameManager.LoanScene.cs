@@ -54,7 +54,7 @@ namespace Carinderia
             rajArrived = false;
             Data.lenderIntroSeen = true;
             if (ActiveModal != Modal.None) ActiveModal = Modal.None;
-            Rig.SetView(CameraView.Overview);
+            Rig.SetView(CameraView.Counter);   // he walks up to the cashier, above the talk box
 
             loanRun = Builder.StartCollectorRun(null, () => loanRun = null);
             loanRun.onArrive = () => rajArrived = true;
@@ -138,7 +138,7 @@ namespace Carinderia
             if (Data.lenderCollectSeen || run == null) return;
             Data.lenderCollectSeen = true;
             int due = Mathf.Min(Data.lenderDaily, Data.lenderOwed);
-            run.onArrive = () => StartStory(new[]
+            run.onArrive = () => { Rig.SetView(CameraView.Counter); StartStory(new[]
             {
                 Raj("Boss! Sarado na kayo, kaya oras na ng hulog: " + GameDatabase.Peso(due) + ".",
                     "Boss! You're closing, so it's time for today's payment: " + GameDatabase.Peso(due) + "."),
@@ -146,7 +146,7 @@ namespace Carinderia
                                       : "Kulang ang pera mo... may multa ha. Magtabi ka next time!",
                     Data.money >= due ? "I'll take this every closing until it's all paid. Still owed: " + GameDatabase.Peso(Data.lenderOwed) + "."
                                       : "You don't have enough... that's a late fee. Save some money next time!"),
-            }, null, () => collectorGiveUpAt = Time.time + 20f);
+            }, null, () => collectorGiveUpAt = Time.time + 20f); };
             run.hold = () => ActiveModal == Modal.Story;
         }
     }

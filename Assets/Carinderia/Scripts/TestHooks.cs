@@ -20,6 +20,14 @@ namespace Carinderia
         public void Test_FinishClosing() => FinishClosing();
         public void Test_StartDay() => StartDay();
         public void Test_ContinueFromMenu() => ContinueFromMenu();
+        public UnityEngine.Vector2 Test_ViewButtonCenter(int i) => ViewButtonRect(i).center;
+        public UnityEngine.Vector2 Test_OrderButtonCenter => OrderButtonRect.center;
+        public UnityEngine.Vector2 Test_TutorialCardCenter => tutorialCardRect.center;
+        public void Test_JumpTutorial(string englishStart)
+        {
+            int i = System.Array.FindIndex(tutorial, t => t.en.StartsWith(englishStart));
+            if (i >= 0) TutorialIndex = i;
+        }
         public bool Test_TutorialOnRiceReminder => TutorialActive && tutorial[TutorialIndex].en.StartsWith("No rice");
         public void Test_EndLunch() => ServiceTimeLeft = 0.01f;
         public bool Test_BuyDecor(string id) { StartNewDecor(DecorLibrary.Get(id)); return BuySelectedNew(); }

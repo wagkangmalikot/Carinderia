@@ -23,6 +23,9 @@ namespace Carinderia
             public Func<Vector2?> target;    // GUI point to tap (arrow + spotlight)
             public float holeSize = 120f;    // spotlight size around a world target
             public CameraView[] views;       // the target is only on screen in these views (null = any)
+            public Func<Rect> rect;          // exact screen rect to tap (buttons); Rect.zero = not on screen
+            public bool free;                // free play: nothing blocked, customers lose patience as normal
+            public bool autoSkip;            // target can't be found for a while (e.g. nothing affordable): move on
         }
 
         TutorialStep[] tutorial;
@@ -33,8 +36,20 @@ namespace Carinderia
         bool miniGameSeen;
         float skipArmedUntil = -1f;
 
+        // ---- Guided input: during a step only the highlighted thing (and the guide card) takes taps.
+        /// <summary>Tests turn this off (they drive the game directly on day 1 with the guide on).</summary>
+        public static bool GuideBlocksInput = true;
+        readonly System.Collections.Generic.List<Rect> tutAllow = new System.Collections.Generic.List<Rect>();
+        bool tutHasTarget;
+        float tutMissingSince = -1f, tutNudgeAt = -10f;
+        Matrix4x4 guiBaseMatrix = Matrix4x4.identity;
+        // Buttons the guide points at, noted where they're drawn (virtual GUI coords)
+        Rect tutOpenRect, tutLoanRect, tutContinueRect, tutNextDayRect, tutBuyRect, upgradeArea;
+        bool tutBoughtUpgrade;
+
         /// <summary>How fast customers lose patience. Frozen while the first-day guide is teaching.</summary>
         public static float PatienceRate => FreezePatienceInGuide && Instance != null && Instance.TutorialActive
+                                            && !Instance.tutorial[Instance.TutorialIndex].free
                                             && Instance.Data != null && Instance.Data.day == 1 ? 0f : 1f;
         public static bool FreezePatienceInGuide = true;   // tests turn it off (they play day 1 with the guide on)
 
@@ -44,7 +59,70 @@ namespace Carinderia
             TutorialIndex = 0;
             miniGameSeen = false;
             skipArmedUntil = -1f;
+            tutBoughtUpgrade = false;
+            tutMissingSince = -1f;
             SkipFinishedTutorialSteps();
+        }
+
+        /// <summary>Came back on day 2 without finishing: pick the guide up at the loan chapter.</summary>
+        public void StartTutorialAtLoan()
+        {
+            StartTutorial();
+            int i = Array.FindIndex(tutorial, t => t.en.StartsWith("Sometimes you run"));
+            if (i >= 0) { TutorialIndex = i; SkipFinishedTutorialSteps(); }
+            if (TutorialIndex >= tutorial.Length) EndTutorial();
+        }
+
+        public bool TutorialStepIs(string englishStart) => TutorialActive && tutorial[TutorialIndex].en.StartsWith(englishStart);
+        public bool TutorialStepFree => TutorialActive && tutorial[TutorialIndex].free;
+
+        bool TutorialBlocking
+        {
+            get
+            {
+                if (!GuideBlocksInput || !TutorialActive || quitPrompt) return false;
+                var s = tutorial[TutorialIndex];
+                if (s.free) return false;
+                if (ActiveModal == Modal.Order) return tutHasTarget;
+                if (ActiveModal != Modal.None) return false;      // mini-game, payment, picker, story, loan screen: their own buttons
+                bool needsTarget = s.target != null || s.rect != null;
+                if (needsTarget && !tutHasTarget) return false;   // can't find the target: never lock the player out
+                return true;                                      // info / waiting steps: only the guide card
+            }
+        }
+
+        /// <summary>May this GUI point be tapped right now?</summary>
+        public bool TutorialAllows(Vector2 gui)
+        {
+            if (!TutorialBlocking) return true;
+            if (tutorialCardRect.Contains(gui) || PauseRect.Contains(gui)) return true;
+            foreach (var r in tutAllow) if (r.Contains(gui)) return true;
+            return false;
+        }
+
+        /// <summary>Start of OnGUI: swallow presses outside the highlighted target before any button sees them.</summary>
+        void TutorialInputGate()
+        {
+            var e = Event.current;
+            if (e.type != EventType.MouseDown && e.type != EventType.MouseUp && e.type != EventType.MouseDrag && e.type != EventType.ScrollWheel) return;
+            if (TutorialAllows(e.mousePosition)) return;
+            if (e.type == EventType.MouseDown) TutorialBlockedTap();
+            e.Use();
+        }
+
+        /// <summary>A tap somewhere else: the arrow jumps to say "over here!".</summary>
+        void TutorialBlockedTap()
+        {
+            if (Time.unscaledTime - tutNudgeAt > 0.4f) Sfx.Play("wrong", 0.5f);
+            tutNudgeAt = Time.unscaledTime;
+        }
+
+        /// <summary>Upgrade list: remember the first Buy button the player can afford (rows are in a scroll view).</summary>
+        void NoteTutorialBuyButton(Rect local)
+        {
+            if (tutBuyRect.width > 0f) return;
+            var r = new Rect(upgradeArea.x + local.x, upgradeArea.y + local.y - upgradeScroll.y, local.width, local.height);
+            if (r.yMin >= upgradeArea.yMin - 2f && r.yMax <= upgradeArea.yMax + 2f) tutBuyRect = r;
         }
 
         public void EndTutorial()
@@ -153,19 +231,19 @@ namespace Carinderia
                                    en = "First, buy some food. Tap ORDER.",
                                    skip = () => CanCookSomething || CurrentPhase != Phase.Prep,
                                    done = () => InTransitCount > 0 || Builder.DeliveryBoxes.Count > 0 || CanCookSomething,
-                                   target = () => OrderButtonRect.center, holeSize = 0f },
+                                   rect = () => ActiveModal == Modal.None ? OrderButtonRect : Rect.zero },
                 new TutorialStep { icon = "truck",
                                    fil = "Walang bigas! Tap ulit ang UMORDER at magdagdag ng bigas.",
                                    en = "No rice! Tap ORDER again and add rice.",
                                    skip = () => !inPrep() || HasRiceComing,
                                    done = () => HasRiceComing,
-                                   target = () => ActiveModal == Modal.None ? OrderButtonRect.center : (Vector2?)null, holeSize = 0f },
+                                   rect = () => ActiveModal == Modal.None ? OrderButtonRect : Rect.zero },
                 new TutorialStep { icon = "pot",
                                    fil = "Tap ang KUSINA para makita ang mga kalan.",
                                    en = "Tap KITCHEN to see your stoves.",
                                    skip = () => !inPrep(),
                                    done = () => Rig.View == CameraView.Kitchen,
-                                   target = () => ViewButtonPoint(0), holeSize = 0f },
+                                   rect = () => ViewButtonRect(0) },
                 new TutorialStep { icon = "truck",
                                    fil = "Dadalhin ng rider ang pagkain. Hintay lang sandali!",
                                    en = "A rider is bringing your food. Wait a moment!",
@@ -207,13 +285,13 @@ namespace Carinderia
                                    en = "All ready! Tap OPEN THE STALL!",
                                    skip = () => CurrentPhase != Phase.Prep,
                                    done = () => CurrentPhase == Phase.Service,
-                                   target = () => new Vector2(VWNow - M - 170f, VirtualHeight - M - 66f * K), holeSize = 0f },
+                                   rect = () => tutOpenRect },
                 new TutorialStep { icon = "basket",
                                    fil = "May customers na! Tap ang KAHERA.",
                                    en = "Customers are coming! Tap COUNTER.",
                                    skip = () => CurrentPhase != Phase.Service,
                                    done = () => Rig.View == CameraView.Counter || Rig.View == CameraView.Cashier,
-                                   target = () => ViewButtonPoint(2), holeSize = 0f },
+                                   rect = () => ViewButtonRect(2) },
                 new TutorialStep { icon = "basket",
                                    fil = "Ang bilog sa itaas niya ang gusto niya. Hintayin siyang lumapit.",
                                    en = "The bubble above them shows what they want. Wait for them to come close.",
@@ -242,12 +320,54 @@ namespace Carinderia
                                    en = "Give the change: tap the coins, then GIVE.",
                                    skip = () => CurrentPhase != Phase.Service,
                                    done = () => served > 0 },
+                new TutorialStep { icon = "star", free = true,
+                                   fil = "Galing! Ituloy ang pag-serve. Kapag may kalat sa kainan, ituturo ko.",
+                                   en = "Great! Keep serving customers. When there's a mess in the dining area, I'll show you.",
+                                   done = () => Builder.DiningTasks > 0 || CurrentPhase != Phase.Service },
                 new TutorialStep { icon = "table",
-                                   fil = "Mag-iiwan ng kalat ang kumain dito. Tap ang KAINAN at linisin. Malinis = may tip!",
-                                   en = "Diners leave a mess. Tap DINING and clean it up. Clean tables = tips!" },
+                                   fil = "May kalat! Tap ang button sa ibabaw ng mesa para maglinis. Malinis = may tip!",
+                                   en = "A mess! Tap the button over the table to clean it. Clean tables = tips!",
+                                   skip = () => Builder.DiningTasks == 0 || CurrentPhase != Phase.Service,
+                                   done = () => Builder.DiningTasks == 0 || CurrentPhase != Phase.Service,
+                                   views = new[] { CameraView.Dining },
+                                   rect = () => Rig.View != CameraView.Dining ? Rect.zero
+                                              : worldButtons.Count > 0 ? worldButtons[0] : worldButtonsLast.Count > 0 ? worldButtonsLast[0] : Rect.zero },
+                new TutorialStep { icon = "clock", free = true,
+                                   fil = "Ikaw na! Magluto at mag-serve hanggang magsara ng 3:00.",
+                                   en = "Your turn! Cook and serve until the stall closes at 3:00.",
+                                   skip = () => CurrentPhase != Phase.Service,
+                                   done = () => CurrentPhase == Phase.Closing || CurrentPhase == Phase.Upgrades },
+                new TutorialStep { icon = "coin",
+                                   fil = "Tapos ang araw! Ito ang kinita mo. Tap ang TULOY.",
+                                   en = "The day is over! This is what you earned. Tap CONTINUE.",
+                                   skip = () => CurrentPhase != Phase.Closing,
+                                   done = () => CurrentPhase != Phase.Closing,
+                                   rect = () => CurrentPhase == Phase.Closing ? tutContinueRect : Rect.zero },
+                new TutorialStep { icon = "upgrade", autoSkip = true,
+                                   fil = "Palakihin ang tindahan! Tap ang BILI sa isang upgrade.",
+                                   en = "Grow your stall! Tap BUY on an upgrade.",
+                                   skip = () => CurrentPhase != Phase.Upgrades,
+                                   done = () => tutBoughtUpgrade || CurrentPhase != Phase.Upgrades,
+                                   rect = () => CurrentPhase == Phase.Upgrades && ActiveModal == Modal.None ? tutBuyRect : Rect.zero },
+                new TutorialStep { icon = "store",
+                                   fil = "Ayos! Tap ang SUSUNOD NA ARAW.",
+                                   en = "Nice! Now tap NEXT DAY.",
+                                   skip = () => CurrentPhase != Phase.Upgrades,
+                                   done = () => CurrentPhase == Phase.Prep,
+                                   rect = () => CurrentPhase == Phase.Upgrades ? tutNextDayRect : Rect.zero },
+                new TutorialStep { icon = "coin",
+                                   fil = "Minsan mauubusan ka ng pera. Si Kuya Raj ay nagpapautang. Tap ang UTANG para makilala siya.",
+                                   en = "Sometimes you run out of money. Kuya Raj can lend you some. Tap LOAN to meet him.",
+                                   skip = () => CurrentPhase != Phase.Prep,
+                                   done = () => LoanSceneActive || ActiveModal == Modal.Story || ActiveModal == Modal.Lender,
+                                   rect = () => CurrentPhase == Phase.Prep && ActiveModal == Modal.None ? tutLoanRect : Rect.zero },
+                new TutorialStep { icon = "coin",
+                                   fil = "Pakinggan si Kuya Raj, tapos pumili.",
+                                   en = "Listen to Kuya Raj, then choose.",
+                                   done = () => !LoanSceneActive && ActiveModal == Modal.None },
                 new TutorialStep { icon = "star",
-                                   fil = "Galing mo! Ulit-ulitin lang: order, luto, serve, bayad. Kapag naubusan ng pera, may UTANG.",
-                                   en = "Great job! Just repeat: order, cook, serve, get paid. If you run out of money, there's LOAN." },
+                                   fil = "Kaya mo na! Order, luto, serve, bayad, linis, upgrade at utang. Enjoy!",
+                                   en = "You know the whole game now: order, cook, serve, get paid, clean, upgrade and loans. Have fun!" },
             };
         }
 
@@ -255,17 +375,23 @@ namespace Carinderia
 
         void DrawTutorial(float w)
         {
+            bool repaint = Event.current.type == EventType.Repaint;
+            if (repaint) { tutAllow.Clear(); tutHasTarget = false; }
             if (!TutorialActive || quitPrompt) return;
-            if (ActiveModal == Modal.Order) { DrawOrderGuide(w); return; }
+            if (ActiveModal == Modal.Order) { DrawOrderGuide(w, repaint); return; }
             if (ActiveModal != Modal.None && ActiveModal != Modal.MiniGame && ActiveModal != Modal.Payment) return;
             var s = tutorial[TutorialIndex];
-            bool inModal = ActiveModal != Modal.None;
+            bool inModal = ActiveModal != Modal.None || CurrentPhase == Phase.Closing || CurrentPhase == Phase.Upgrades;
             string text = Lang.T(s.fil, s.en);
+            bool targetHigh = false;   // a world target up where the card sits: move the card to the bottom
+            bool wantsTarget = s.target != null || s.rect != null;
+            bool found = false;
 
             // Pointer: spotlight + arrow on the thing to tap. Wrong part of the stall? Point at its view button.
-            if (!inModal && s.target != null)
+            if (ActiveModal == Modal.None && wantsTarget)
             {
-                bool wrongView = s.views != null && Rig != null && Array.IndexOf(s.views, Rig.View) < 0;
+                bool wrongView = s.views != null && Rig != null && Array.IndexOf(s.views, Rig.View) < 0
+                                 && (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service);
                 if (wrongView)
                 {
                     int vi = ViewButtonIndex(s.views[0]);
@@ -273,8 +399,22 @@ namespace Carinderia
                     {
                         Rect vb = ViewButtonRect(vi);
                         Spotlight(w, vb.center, vb.width + 18f, vb.height + 18f);
-                        Pointer(new Vector2(vb.x - 40f, vb.center.y), true);
+                        Pointer(new Vector2(vb.x - 6f, vb.center.y), true);
                         text = Lang.T("Tap muna ang ", "First tap ") + ViewName(s.views[0]) + ".";
+                        if (repaint) tutAllow.Add(vb);
+                        found = true;
+                    }
+                }
+                else if (s.rect != null)
+                {
+                    Rect r = s.rect();
+                    if (r.width > 0f)
+                    {
+                        Spotlight(w, r.center, r.width + 16f, r.height + 16f);
+                        bool side = r.center.x > w * 0.78f && r.yMin < 190f;
+                        Pointer(side ? new Vector2(r.xMin - 6f, r.center.y) : new Vector2(r.center.x, r.yMin - 6f), side);
+                        if (repaint) tutAllow.Add(r);
+                        found = true;
                     }
                 }
                 else
@@ -282,17 +422,33 @@ namespace Carinderia
                     var p = s.target();
                     if (p.HasValue)
                     {
-                        if (s.holeSize > 0f) Spotlight(w, p.Value, s.holeSize, s.holeSize);
-                        Pointer(p.Value, false);
+                        float hs = Mathf.Max(120f, s.holeSize);
+                        Spotlight(w, p.Value, hs, hs);
+                        targetHigh = p.Value.y < M + TopH + 48f + 200f;
+                        bool side = p.Value.x > w * 0.78f || p.Value.y < 190f;   // no room above: point from the left
+                        Pointer(side ? new Vector2(p.Value.x - hs / 2f, p.Value.y) : new Vector2(p.Value.x, p.Value.y - hs / 2f + 20f), side);
+                        // The thing to tap sits under the point (labels and bubbles float above it): allow a tall area
+                        if (repaint) tutAllow.Add(new Rect(p.Value.x - 90f, p.Value.y - 90f, 180f, 270f));
+                        found = true;
                     }
                 }
             }
+            if (repaint)
+            {
+                tutHasTarget = found;
+                if (wantsTarget && !found && ActiveModal == Modal.None)
+                {
+                    if (tutMissingSince < 0f) tutMissingSince = Time.unscaledTime;
+                    else if (s.autoSkip && Time.unscaledTime - tutMissingSince > 2.5f) { tutMissingSince = -1f; NextTutorialStep(); return; }
+                }
+                else tutMissingSince = -1f;
+            }
 
-            DrawCoachCard(w, s, text, inModal);
+            DrawCoachCard(w, s, text, inModal, dockLow: targetHigh);
         }
 
         /// <summary>Order screen helper: rice first, then a quick-add, then place the order.</summary>
-        void DrawOrderGuide(float w)
+        void DrawOrderGuide(float w, bool repaint)
         {
             var s = tutorial[TutorialIndex];
             bool orderStep = s.en.StartsWith("First, buy") || s.en.StartsWith("No rice");
@@ -318,31 +474,40 @@ namespace Carinderia
             {
                 Spotlight(w, target.center, target.width + 16f, target.height + 16f);
                 Pointer(new Vector2(target.center.x, target.y), false);
+                if (repaint) { tutAllow.Add(target); tutHasTarget = true; }
             }
             DrawCoachCard(w, s, text, true, orderScreen: true);
         }
 
-        /// <summary>Dims everything except a rounded hole around the target, with a pulsing yellow ring.</summary>
+        /// <summary>Dims everything except a hole around the target, with a pulsing yellow frame.</summary>
         static void Spotlight(float w, Vector2 c, float hw, float hh)
         {
             float pulse = 1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.05f;
             hw *= pulse; hh *= pulse;
             var hole = new Rect(c.x - hw / 2f, c.y - hh / 2f, hw, hh);
-            var dim = UiKit.Slice(new Color(0.12f, 0.07f, 0.03f, 0.45f), 2f, 2);
-            float big = 4000f;
-            GUI.Box(new Rect(-big, -big, 2f * big, hole.y + big), GUIContent.none, dim);                     // above
-            GUI.Box(new Rect(-big, hole.yMax, 2f * big, big), GUIContent.none, dim);                         // below
-            GUI.Box(new Rect(-big, hole.y, hole.x + big, hole.height), GUIContent.none, dim);                 // left
-            GUI.Box(new Rect(hole.xMax, hole.y, big, hole.height), GUIContent.none, dim);                     // right
-            GUI.Box(new Rect(hole.x - 4f, hole.y - 4f, hole.width + 8f, hole.height + 8f), GUIContent.none,
-                    UiKit.Slice(new Color(1f, 1f, 1f, 0f), 22f, 24, UiKit.Yellow, 6f));
+            float L = -50f, T = -50f, R = w + 50f, B = VirtualHeight + 50f;
+            var tex = Texture2D.whiteTexture;
+            var old = GUI.color;
+            GUI.color = new Color(0.12f, 0.07f, 0.03f, 0.45f);
+            GUI.DrawTexture(Rect.MinMaxRect(L, T, R, Mathf.Max(T, hole.yMin)), tex);                          // above
+            GUI.DrawTexture(Rect.MinMaxRect(L, Mathf.Min(B, hole.yMax), R, B), tex);                          // below
+            GUI.DrawTexture(Rect.MinMaxRect(L, hole.yMin, Mathf.Max(L, hole.xMin), hole.yMax), tex);          // left
+            GUI.DrawTexture(Rect.MinMaxRect(Mathf.Min(R, hole.xMax), hole.yMin, R, hole.yMax), tex);          // right
+            GUI.color = UiKit.Yellow;
+            const float t = 6f;
+            GUI.DrawTexture(new Rect(hole.xMin - t, hole.yMin - t, hole.width + 2f * t, t), tex);
+            GUI.DrawTexture(new Rect(hole.xMin - t, hole.yMax, hole.width + 2f * t, t), tex);
+            GUI.DrawTexture(new Rect(hole.xMin - t, hole.yMin, t, hole.height), tex);
+            GUI.DrawTexture(new Rect(hole.xMax, hole.yMin, t, hole.height), tex);
+            GUI.color = old;
         }
 
         /// <summary>A big bouncing arrow pointing at p (down from above, or right from the left side).</summary>
         static void Pointer(Vector2 p, bool fromLeft)
         {
-            float bounce = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 16f;
-            const float size = 76f;
+            float nudge = Mathf.Clamp01(1f - (Time.unscaledTime - Instance.tutNudgeAt) / 0.8f);
+            float bounce = Mathf.Abs(Mathf.Sin(Time.unscaledTime * (5f + nudge * 10f))) * (16f + nudge * 22f);
+            float size = 76f * (1f + nudge * 0.35f);
             var old = GUI.matrix;
             Rect r;
             if (fromLeft)
@@ -363,15 +528,16 @@ namespace Carinderia
             }
         }
 
-        void DrawCoachCard(float w, TutorialStep s, string text, bool inModal, bool orderScreen = false)
+        void DrawCoachCard(float w, TutorialStep s, string text, bool inModal, bool orderScreen = false, bool dockLow = false)
         {
             // Under the goal pill normally; a slim strip at the very top over modals. Zoomed in on the counter the
             // customers and their bubbles fill the top half, so the card docks at the bottom over the counter front.
-            bool dockBottom = !inModal && CurrentPhase == Phase.Service && Rig != null
-                              && (Rig.View == CameraView.Counter || Rig.View == CameraView.Cashier);
+            bool dockBottom = !inModal && (dockLow || (CurrentPhase == Phase.Service && Rig != null
+                              && (Rig.View == CameraView.Counter || Rig.View == CameraView.Cashier)));
             float cw = Mathf.Min(s.intro ? 900f : 840f, w - 2f * (74f * K + 3f * M));
             if (inModal) cw = orderScreen ? Mathf.Min(720f, w - 300f) : Mathf.Min(840f, w - 40f);
             float dockL = M + 130f * K, dockR = w - M - 290f * K;
+            if (dockLow && CurrentPhase == Phase.Prep) { dockL = M; dockR = w - M - 74f * K - M; }   // the bottom bar is dimmed anyway
             if (dockBottom) cw = Mathf.Min(840f, dockR - dockL);
             var body = UiKit.Label(inModal ? 22 : 25, UiKit.Brown, TextAnchor.MiddleLeft, true);
             body.wordWrap = true;

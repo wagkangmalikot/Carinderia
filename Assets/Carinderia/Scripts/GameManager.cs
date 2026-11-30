@@ -263,6 +263,7 @@ namespace Carinderia
             bool brokeScene = LoanScenes && Data.money < CheapestBatchCost() && Data.lenderOwed == 0 && Data.day > 1 && !TutorialActive;
             if (!brokeScene) CheckSukiLoan();
             if (!Data.tutorialDone && !TutorialActive && Data.day == 1) StartTutorial();   // new players only (Settings > Replay guide for others)
+            else if (!Data.tutorialDone && !TutorialActive && Data.day == 2) StartTutorialAtLoan();   // came back after day 1: finish the guide
             DeliverMorningOrder();
             bool canCook = UnlockedRecipes.Any(r => BatchesPossible(r) > 0);
             if (Builder.DeliveryBoxes.Count > 0)
@@ -393,6 +394,7 @@ namespace Carinderia
 
             Vector2 gui = ScreenToGui(pos);
             if (TapIsOnHud(gui)) return;
+            if (!TutorialAllows(gui)) { TutorialBlockedTap(); return; }
 
             Ray ray = Cam.ScreenPointToRay(pos);
             Vector3 point;
@@ -989,7 +991,9 @@ namespace Carinderia
             ApplyUiSize();    // follows the Text size setting (and the phone turning / the browser resizing)
             Rect sa = SafeRect;
             GUI.matrix = Matrix4x4.TRS(new Vector3(sa.x, Screen.height - sa.yMax, 0f), Quaternion.identity, new Vector3(S, S, 1f));
+            guiBaseMatrix = GUI.matrix;
             float w = VW;
+            TutorialInputGate();   // during the guide only the highlighted thing can be tapped
 
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode)
             {
@@ -1174,6 +1178,7 @@ namespace Carinderia
             if (UiKit.IconButton(new Rect(M + 2 * (bw + gap), by, bw, bh), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
                                  InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 21))
                 OpenOrderScreen();
+            tutLoanRect = new Rect(M + 3 * (bw + gap), by, bw, bh);
             if (UiKit.IconButton(new Rect(M + 3 * (bw + gap), by, bw, bh), Lang.T("Utang", "Loan"), UiKit.Gold, "coin",
                                  Data.lenderOwed > 0 ? "!" : null, UiKit.Red, fontSize: 21))
                 OpenLender();
@@ -1183,6 +1188,7 @@ namespace Carinderia
             var st = UiKit.Button(UiKit.Red, 36);
             float ow = UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true).CalcSize(new GUIContent(open)).x + 130f;
             Rect orr = new Rect(w - M - ow, by, ow, bh);
+            tutOpenRect = orr;
             if (GUI.Button(orr, GUIContent.none, st)) OpenStall();
             UiKit.DrawIcon(new Rect(orr.x + 30f, orr.y + (bh - 7f - 52f) / 2f, 52f, 52f), "store", Color.white);
             GUI.Label(new Rect(orr.x + 94f, orr.y, orr.width - 100f, bh - 7f), open, UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
@@ -1405,6 +1411,7 @@ namespace Carinderia
             else if (!string.IsNullOrEmpty(leftoverMessage))
                 GUI.Label(new Rect(x + 4f, by, lw - contW - 20f, 64f), leftoverMessage, UiKit.Label(21, UiKit.DarkGreen, TextAnchor.MiddleLeft, true));
 
+            tutContinueRect = new Rect(r.xMax - pad - contW, by, contW, 64f);
             if (GUI.Button(new Rect(r.xMax - pad - contW, by, contW, 64f), Lang.T("Tuloy >", "Continue >"), UiKit.ButtonH(64, UiKit.Green, 30)))
                 FinishClosing();
         }
@@ -1436,6 +1443,7 @@ namespace Carinderia
         {
             if (Data.money < cost) { Sfx.Play("wrong"); return false; }
             Data.money -= cost;
+            if (TutorialActive) tutBoughtUpgrade = true;
             bool kitchenBefore = Data.kitchenExt, diningBefore = Data.diningExt, renovatedBefore = Data.renovated;
             apply();
             Sfx.Play("unlock");
@@ -1457,6 +1465,7 @@ namespace Carinderia
             GUI.enabled = ActiveModal == Modal.None;   // nothing under the order screen is clickable
             UiKit.PanelWithHeader(r, "Upgrades", Lang.T("Bilhin bago ang susunod na araw", "Buy before the next day"), UiKit.Blue, "upgrade", false);
             float x = r.x + 28, y = r.y + 112, lw = pw - 56;
+            if (Event.current.type == EventType.Repaint) tutBuyRect = Rect.zero;
             DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 100f - y));
 
             float by = r.yMax - 92f;
@@ -1464,6 +1473,7 @@ namespace Carinderia
             int tomorrow = Data.morningDelivery.Sum(e => e.value);
             string orderLabel = Lang.T("Umorder para bukas", "Order for tomorrow") + (tomorrow > 0 ? " (" + tomorrow + ")" : "");
             if (GUI.Button(new Rect(x + 214, by, 270, 72), orderLabel, UiKit.Button(UiKit.Orange, 21))) OpenOrderScreen();
+            tutNextDayRect = new Rect(r.xMax - 388, by, 360, 72);
             if (GUI.Button(new Rect(r.xMax - 388, by, 360, 72), Lang.T("Susunod na araw (", "Next day (") + Data.day + ") >", UiKit.Button(UiKit.Green, 26)))
                 StartDay();
             GUI.enabled = true;
@@ -1494,6 +1504,7 @@ namespace Carinderia
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
             float contentH = (14 + recipes + 3) * 72f + 44f + 72f + 76f;
             float lw = area.width - 24f;
+            upgradeArea = area;
             UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
             float x = 0f, y = 0f;
@@ -1614,6 +1625,7 @@ namespace Carinderia
             {
                 bool prev = GUI.enabled;   // keep a parent "disabled" (e.g. under the order screen)
                 GUI.enabled = prev && Data.money >= cost;
+                if (Data.money >= cost && Event.current.type == EventType.Repaint) NoteTutorialBuyButton(new Rect(x + lw - 240, y + 2, 232, 60));
                 if (GUI.Button(new Rect(x + lw - 240, y + 2, 232, 60), Lang.T("Bili ", "Buy ") + GameDatabase.Peso(cost), UiKit.ButtonH(60, UiKit.Green, 22)))
                     TryBuyUpgrade(cost, apply);
                 GUI.enabled = prev;
