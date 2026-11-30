@@ -60,9 +60,11 @@ namespace Carinderia
         /// <summary>Hair shine swatch ("hair_hi"): a lighter version of whatever the hair colour is.</summary>
         public const int HairHighlightSw = 76;
         public static Color Highlight(Color hair) => Color.Lerp(hair, new Color(1f, 0.97f, 0.93f), hair.grayscale < 0.2f ? 0.28f : 0.4f);
-        static int SkinSw(StaffRole r) => r == StaffRole.Cleaner ? 33 : r == StaffRole.Stocker ? 34 : 32;
-        static int HairSw(StaffRole r) => r == StaffRole.Cleaner ? 67 : r == StaffRole.Stocker ? 35 : 64;
-        static int IrisSw(StaffRole r) => r == StaffRole.Cleaner ? 69 : r == StaffRole.Stocker ? 68 : 70;
+        /// <summary>The waiter has no model of their own yet: they wear the cleaner's body in their own colours.</summary>
+        public static string ModelFor(StaffRole r) => r == StaffRole.Waiter ? "Staff_Cleaner" : "Staff_" + r;
+        static int SkinSw(StaffRole r) => r == StaffRole.Cleaner || r == StaffRole.Waiter ? 33 : r == StaffRole.Stocker ? 34 : 32;
+        static int HairSw(StaffRole r) => r == StaffRole.Cleaner || r == StaffRole.Waiter ? 67 : r == StaffRole.Stocker ? 35 : 64;
+        static int IrisSw(StaffRole r) => r == StaffRole.Cleaner || r == StaffRole.Waiter ? 69 : r == StaffRole.Stocker ? 68 : 70;
 
         static Color C(float r, float g, float b) => new Color(r, g, b, 1f);
 
@@ -73,6 +75,7 @@ namespace Carinderia
             {
                 case StaffRole.Cleaner: return new StaffLookData { role = role.ToString(), shirt = 0, cap = 6, apron = 12, skin = 2, hair = 2, iris = 1, eyes = "happy" };
                 case StaffRole.Stocker: return new StaffLookData { role = role.ToString(), shirt = 1, cap = 4, apron = 12, skin = 4, hair = 0, iris = 0, eyes = "bead" };
+                case StaffRole.Waiter:  return new StaffLookData { role = role.ToString(), shirt = 2, cap = 3, apron = 3, skin = 3, hair = 1, iris = 0, eyes = "sparkle" };
                 default:                return new StaffLookData { role = role.ToString(), shirt = 3, cap = 2, apron = 12, skin = 1, hair = 3, iris = 2, eyes = "sparkle" };
             }
         }

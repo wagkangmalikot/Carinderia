@@ -82,6 +82,7 @@ namespace Carinderia
         /// <summary>A diner stands up: dine-in tip if the place was clean, and extra reputation for a happy meal.</summary>
         public void OnDinerFinished(Customer c, Seat seat)
         {
+            if (c.TableService) PayTableBill(c);   // restaurant: they pay at the table
             if (c.SatAtCleanPlace)
             {
                 int tip = DinerTipBase + DinerTipPerCozy * Data.Cozy + (Data.hasFan ? DinerTipFan : 0);

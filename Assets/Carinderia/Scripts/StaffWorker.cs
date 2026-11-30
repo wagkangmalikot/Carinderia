@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum StaffRole { Cleaner, Stocker, Cook }
+    public enum StaffRole { Cleaner, Stocker, Cook, Waiter }
 
     /// <summary>
     /// A hired helper who does exactly one kind of job, during prep and the lunch rush:
@@ -37,7 +37,7 @@ namespace Carinderia
             home = homePos;
             visual = visualRoot;
             if (visual != null && visual.childCount > 0)
-                anim = CharacterAnimator.Attach(visual.GetChild(0).gameObject, "Staff_" + role);
+                anim = CharacterAnimator.Attach(visual.GetChild(0).gameObject, StaffLook.ModelFor(role));
             transform.position = home;
             state = State.Idle;
         }
@@ -87,6 +87,7 @@ namespace Carinderia
             {
                 case StaffRole.Cleaner: return FindCleaningJob(gm);
                 case StaffRole.Stocker: return FindBox(gm);
+                case StaffRole.Waiter: return FindTableJob(gm);
                 default: return FindRiceJob(gm);
             }
         }
@@ -123,6 +124,30 @@ namespace Carinderia
                 best = d; found = true;
                 var it = item;
                 Set(StandNear(it.transform.position, 0.45f), () => gm.SweepLitter(it), () => it != null);
+            }
+            return found;
+        }
+
+        /// <summary>Restaurant: take orders at tables, then bring the food once everything is on the trays.</summary>
+        bool FindTableJob(GameManager gm)
+        {
+            if (gm.Spawner == null || gm.CurrentPhase != Phase.Service) return false;
+            float best = float.MaxValue;
+            bool found = false;
+            foreach (var c in gm.Spawner.Active)
+            {
+                if (c == null || c.State != CustomerState.AtTable || c.TableSeat == null) continue;
+                bool take = !c.OrderTaken;
+                if (!take && !gm.CanServeTable(c)) continue;
+                Vector3 spot = Vector3.Lerp(c.TableSeat.position, c.TableSeat.tableCenter, 0.5f);
+                float d = (spot - transform.position).sqrMagnitude;
+                if (d >= best) continue;
+                best = d; found = true;
+                var cust = c;
+                if (take) Set(StandNear(c.TableSeat.position, 0.6f), () => cust.TakeOrder(),
+                              () => cust != null && cust.State == CustomerState.AtTable && !cust.OrderTaken);
+                else Set(StandNear(c.TableSeat.position, 0.6f), () => gm.TryServeTable(cust, true),
+                         () => cust != null && cust.State == CustomerState.AtTable && gm.CanServeTable(cust));
             }
             return found;
         }
@@ -217,6 +242,7 @@ namespace Carinderia
             if (gm.CompactLabels) return;   // zoomed out: you can see them working
             string text = Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
                         : Role == StaffRole.Stocker ? Lang.T("Nagtatabi...", "Unpacking...")
+                        : Role == StaffRole.Waiter ? Lang.T("Nagsisilbi...", "Serving...")
                         : Lang.T("Nagsasaing...", "Cooking rice...");
             gm.WorldLabel(transform.position + Vector3.up * 1.75f, text, 130f);
         }

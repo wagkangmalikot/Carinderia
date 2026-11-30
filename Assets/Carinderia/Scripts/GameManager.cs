@@ -529,6 +529,8 @@ namespace Carinderia
                 return;
             }
             if (c.State == CustomerState.Eating) { ServeExtraTo(c); return; }
+            if (c.State == CustomerState.AtTable) { TapTableDiner(c); return; }
+            if (c.TableService) return;   // still walking to their table
             ServeSelectedTo(c);
         }
 
@@ -962,6 +964,7 @@ namespace Carinderia
                 foreach (var t in Trays.Values) if (t.gameObject.activeInHierarchy) t.DrawLabel(SelectedItem == t.Recipe.id);
                 Spawner.DrawLabels();
                 Builder.DrawSeatLabels();
+                DrawTableServiceLabels();
                 Builder.DrawDeliveryLabels();
                 Builder.DrawStaffLabels();
             }
@@ -1446,7 +1449,7 @@ namespace Carinderia
         void DrawUpgradeRows(Rect area)
         {
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (12 + recipes + 3) * 72f + 44f + 72f + 76f;
+            float contentH = (14 + recipes + 3) * 72f + 44f + 72f + 76f;
             float lw = area.width - 24f;
             UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
@@ -1455,7 +1458,7 @@ namespace Carinderia
             {
                 float hw = (lw - 12f) / 2f;
                 if (GUI.Button(new Rect(x, y, hw, 64f), Lang.T("Disenyo ng tindahan", "Decorate the store"), UiKit.ButtonH(64, UiKit.Pink, 22))) EnterDecorMode();
-                bool anyStaff = Data.staffCleaner || Data.staffStocker || Data.staffCook;
+                bool anyStaff = Data.staffCleaner || Data.staffStocker || Data.staffCook || Data.staffWaiter;
                 GUI.enabled = anyStaff;
                 if (GUI.Button(new Rect(x + hw + 12f, y, hw, 64f), anyStaff ? Lang.T("Itsura ng staff", "Customize staff") : Lang.T("Itsura ng staff (mag-hire muna)", "Customize staff (hire first)"),
                                UiKit.ButtonH(64, UiKit.Teal, 22))) OpenStaffLook();
@@ -1476,6 +1479,10 @@ namespace Carinderia
                            RenovationCost, Data.renovated, BuyRenovation,
                            locked: !Data.renovated && !CanRenovate, lockedText: RenovationLockText);
             if (Data.renovated) y = StoreNameRow(x, y, lw);
+            y = UpgradeRow(x, y, lw, Lang.T("Restaurant: uupo ang customer at oorder sa mesa, may tip sa serbisyo, may weyter na ma-hire",
+                                            "Restaurant: diners sit and order at the table, service tips, hire a waiter"),
+                           RestaurantCost, Data.restaurant, BuyRestaurant,
+                           locked: !Data.restaurant && !CanBecomeRestaurant, lockedText: RestaurantLockText);
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
             y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
             // Cozy decorations: each +10% tips and a little reputation every day.
@@ -1508,6 +1515,9 @@ namespace Carinderia
                            GameDatabase.StockerHire, Data.staffStocker, () => Data.staffStocker = true, Lang.T("Naka-hire", "Hired"));
             y = UpgradeRow(x, y, lw, Lang.T("Tagasaing: laging may kanin  (", "Rice cook: keeps rice going  (") + GameDatabase.Peso(GameDatabase.CookWage) + Lang.T("/araw)", "/day)"),
                            GameDatabase.CookHire, Data.staffCook, () => Data.staffCook = true, Lang.T("Naka-hire", "Hired"));
+            y = UpgradeRow(x, y, lw, Lang.T("Weyter: kumukuha ng order at naghahain sa mesa  (", "Waiter: takes orders and serves tables  (") + GameDatabase.Peso(GameDatabase.WaiterWage) + Lang.T("/araw)", "/day)"),
+                           GameDatabase.WaiterHire, Data.staffWaiter, () => Data.staffWaiter = true, Lang.T("Naka-hire", "Hired"),
+                           locked: !Data.restaurant, lockedText: Lang.T("Restaurant muna", "Restaurant first"));
 
             bool hard = GUI.Toggle(new Rect(x, y + 6, lw, 60), Data.hideChange,
                 (Data.hideChange ? "ON  -  " : "OFF  -  ") + Lang.T("Hard mode: itago ang halaga ng sukli", "Hard mode: hide the change amount"),
@@ -1519,7 +1529,8 @@ namespace Carinderia
         public int DailyWages =>
             (Data.staffCleaner ? GameDatabase.CleanerWage : 0) +
             (Data.staffStocker ? GameDatabase.StockerWage : 0) +
-            (Data.staffCook ? GameDatabase.CookWage : 0);
+            (Data.staffCook ? GameDatabase.CookWage : 0) +
+            (Data.staffWaiter ? GameDatabase.WaiterWage : 0);
 
         void PayWages()
         {
@@ -1533,6 +1544,7 @@ namespace Carinderia
             {
                 case StaffRole.Cleaner: return !Data.staffCleaner && TryBuyUpgrade(GameDatabase.CleanerHire, () => Data.staffCleaner = true);
                 case StaffRole.Stocker: return !Data.staffStocker && TryBuyUpgrade(GameDatabase.StockerHire, () => Data.staffStocker = true);
+                case StaffRole.Waiter: return Data.restaurant && !Data.staffWaiter && TryBuyUpgrade(GameDatabase.WaiterHire, () => Data.staffWaiter = true);
                 default: return !Data.staffCook && TryBuyUpgrade(GameDatabase.CookHire, () => Data.staffCook = true);
             }
         }

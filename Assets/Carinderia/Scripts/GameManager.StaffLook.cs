@@ -16,13 +16,16 @@ namespace Carinderia
         RenderTexture previewTex;
         StaffRole previewRoleBuilt = (StaffRole)(-1);
 
-        bool Hired(StaffRole r) => r == StaffRole.Cleaner ? Data.staffCleaner : r == StaffRole.Stocker ? Data.staffStocker : Data.staffCook;
+        static readonly StaffRole[] AllRoles = { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook, StaffRole.Waiter };
+        bool Hired(StaffRole r) => r == StaffRole.Cleaner ? Data.staffCleaner : r == StaffRole.Stocker ? Data.staffStocker
+                                 : r == StaffRole.Waiter ? Data.staffWaiter : Data.staffCook;
         static string RoleName(StaffRole r) => r == StaffRole.Cleaner ? Lang.T("Tagalinis", "Cleaner")
-                                             : r == StaffRole.Stocker ? Lang.T("Taga-bodega", "Stocker") : Lang.T("Tagasaing", "Rice cook");
+                                             : r == StaffRole.Stocker ? Lang.T("Taga-bodega", "Stocker")
+                                             : r == StaffRole.Waiter ? Lang.T("Weyter", "Waiter") : Lang.T("Tagasaing", "Rice cook");
 
         public void OpenStaffLook()
         {
-            var hired = new[] { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook }.Where(Hired).ToList();
+            var hired = AllRoles.Where(Hired).ToList();
             if (hired.Count == 0 || CurrentPhase != Phase.Prep) return;
             if (!hired.Contains(lookRole)) lookRole = hired[0];
             ActiveModal = Modal.StaffLook;
@@ -70,8 +73,8 @@ namespace Carinderia
             var holder = new GameObject("Model holder");
             holder.transform.SetParent(previewRoot.transform, false);
             previewModel = holder;
-            var m = ModelLibrary.Spawn("Staff_" + lookRole, holder.transform, Vector3.zero, 180f, Vector3.one);
-            if (m != null) CharacterAnimator.Attach(m, "Staff_" + lookRole);
+            var m = ModelLibrary.Spawn(StaffLook.ModelFor(lookRole), holder.transform, Vector3.zero, 180f, Vector3.one);
+            if (m != null) CharacterAnimator.Attach(m, StaffLook.ModelFor(lookRole));
             previewRoleBuilt = lookRole;
             ApplyLookEverywhere();
         }
@@ -97,7 +100,7 @@ namespace Carinderia
             float px = r.x + 24f, py = r.y + 100f, pwid = 300f, ph = pwid * 1.25f;
             if (previewTex != null) GUI.DrawTexture(new Rect(px, py, pwid, ph), previewTex, ScaleMode.ScaleToFit);
             float ty = py + ph + 12f;
-            foreach (var role in new[] { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook })
+            foreach (var role in AllRoles)
             {
                 if (!Hired(role)) continue;
                 bool on = role == lookRole;

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum CustomerState { Walking, Waiting, Paying, GoingToSeat, Eating, Leaving, Queued, ToPay }
+    public enum CustomerState { Walking, Waiting, Paying, GoingToSeat, Eating, Leaving, Queued, ToPay, AtTable }
 
     public partial class Customer : MonoBehaviour
     {
@@ -97,6 +97,60 @@ namespace Carinderia
         /// <summary>Was the dining area clean when they sat down? (bigger dine-in tip)</summary>
         public bool SatAtCleanPlace { get; private set; }
         public void SetDineIn(bool v) => WantsDineIn = v;
+
+        // ---- Restaurant table service: sit first, order at the table, food is brought, pay at the table ----
+        /// <summary>Walked straight to a table (restaurant) instead of lining up at the counter.</summary>
+        public bool TableService { get; private set; }
+        /// <summary>At the table: someone took their order (it shows in the bubble).</summary>
+        public bool OrderTaken { get; private set; }
+        /// <summary>Still waiting for their food at a table (or walking to it): counts against the trays like a line.</summary>
+        public bool WaitingAtTable => TableService && (State == CustomerState.GoingToSeat || State == CustomerState.AtTable);
+        public Seat TableSeat => seat;
+        public const float TablePatienceAfterOrder = 0.7f;   // patience drains slower once the order is taken
+
+        public void GoToTable(Seat s, List<Vector3> route)
+        {
+            TableService = true;
+            WantsDineIn = true;
+            seat = s;
+            State = CustomerState.GoingToSeat;
+            path.Clear();
+            foreach (var p in route) path.Enqueue(p);
+            target = path.Dequeue();
+        }
+
+        public void TakeOrder()
+        {
+            if (State != CustomerState.AtTable || OrderTaken) return;
+            OrderTaken = true;
+            Patience = Mathf.Max(Patience, MaxPatience * 0.8f);
+            Sfx.Play("tap");
+        }
+
+        /// <summary>The food arrived: plate on the table, start eating.</summary>
+        public void ServeAtTable()
+        {
+            if (State != CustomerState.AtTable) return;
+            if (MaxPatience > 0f && Patience / MaxPatience < 0.3f) Happiness = Mathf.Max(0f, Happiness - 0.3f);   // "finally!"
+            BeginMeal();
+        }
+
+        /// <summary>Waited too long at the table (or everything they wanted ran out): get up and go.</summary>
+        public void LeaveTable(bool happy)
+        {
+            var gm = GameManager.Instance;
+            if (seatedVisual != null) seatedVisual.SetActive(false);
+            if (visual != null) visual.gameObject.SetActive(true);
+            var route = gm.Builder.PathFromSeat(seat, exitPoint);
+            seat.occupant = null;
+            seat = null;
+            State = CustomerState.Leaving;
+            path.Clear();
+            foreach (var p in route) path.Enqueue(p);
+            target = path.Dequeue();
+            if (!happy) sadUntil = Time.time + 1.3f;
+            SetTint(happy ? baseColor : Color.Lerp(baseColor, Color.red, isModel ? 0.3f : 0.5f));
+        }
 
         public void Init(Dictionary<string, int> order, Vector3 slotPos, Vector3 exit, float patience, int slot,
                          bool model = false, string modelId = null, bool queued = false)
@@ -243,11 +297,23 @@ namespace Carinderia
                 seatedVisual.SetActive(true);
                 if (visual != null) visual.gameObject.SetActive(false);
             }
+            SatAtCleanPlace = gm.Builder.LitterCount == 0 && (seat.table == null || (seat.table.DirtyPlates == 0 && !seat.table.stained));
+            if (TableService)   // restaurant: wait for someone to take the order
+            {
+                Patience = MaxPatience;
+                State = CustomerState.AtTable;
+                return;
+            }
+            BeginMeal();
+        }
+
+        void BeginMeal()
+        {
+            var gm = GameManager.Instance;
             gm.Builder.ServePlate(seat);
             if (carried != null) carried.SetActive(false);   // the tray's plate is now on the table
             eatTotal = eatTime = Random.Range(9f, 14f);
             wipeAt = eatTotal - Random.Range(3f, 5f);
-            SatAtCleanPlace = gm.Builder.LitterCount == 0 && (seat.table == null || (seat.table.DirtyPlates == 0 && !seat.table.stained));
             extraAsked = false; ExtraWant = null;
             extraAskAt = Random.value < 0.35f ? eatTotal * Random.Range(0.4f, 0.6f) : -1f;   // eatTime value when they ask
             State = CustomerState.Eating;
@@ -308,6 +374,11 @@ namespace Carinderia
                     if (MoveToTarget() && !NextWaypoint()) SitDown();
                     break;
 
+                case CustomerState.AtTable:
+                    Patience -= Time.deltaTime * (OrderTaken ? TablePatienceAfterOrder : 1f);
+                    if (Patience <= 0f) GameManager.Instance.OnTableDinerLost(this);
+                    break;
+
                 case CustomerState.Eating:
                     if (ExtraWant != null)          // waiting for their extra: the meal pauses
                     {
@@ -351,6 +422,7 @@ namespace Carinderia
 
         string AnimFor(bool walking)
         {
+            if (State == CustomerState.AtTable) return "Sit";
             if (State == CustomerState.Eating)
             {
                 if (eatTime > eatTotal - 1.2f) return "Sit";
@@ -374,6 +446,18 @@ namespace Carinderia
                 return idleClip;
             }
             return "Idle";
+        }
+
+        /// <summary>Seated restaurant diner: just a patience bar over the head. The Take order / Serve button is one per
+        /// table (GameManager.DrawTableServiceLabels), so a full table doesn't pile up buttons.</summary>
+        void DrawTableLabel(GameManager gm)
+        {
+            if (gm.Rig != null && gm.Rig.View != CameraView.Dining && gm.Rig.View != CameraView.Overview) return;
+            if (!gm.WorldToGui(transform.position + Vector3.up * 1.3f, out Vector2 p)) return;
+            float fill = MaxPatience > 0f ? Patience / MaxPatience : 0f;
+            Color bar = fill > 0.5f ? UiKit.Green : fill > 0.25f ? UiKit.Yellow : UiKit.Red;
+            float w = gm.CompactLabels ? 44f : 64f;
+            gm.Bar(new Rect(p.x - w / 2f, p.y, w, gm.CompactLabels ? 6f : 8f), fill, bar);
         }
 
         /// <summary>Paying: reach over the counter to hand over the money.</summary>
@@ -443,6 +527,7 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
+            if (State == CustomerState.AtTable) { DrawTableLabel(gm); return; }
             if (State == CustomerState.Eating)
             {
                 if (!gm.WorldToGui(transform.position + Vector3.up * 1.55f, out Vector2 e)) return;

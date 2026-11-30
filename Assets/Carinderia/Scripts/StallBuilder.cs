@@ -97,6 +97,7 @@ namespace Carinderia
             annexShell.Clear(); annexKitchen.Clear(); annexDining.Clear(); annexSeats.Clear(); annexLand.Clear();
             HasAnnexSite = false;
             renovation = null; annexRenovation = null; RenovationShown = false; renoSignText = null;
+            tablecloths.Clear(); RestaurantShown = false;
             Tables.Clear();
             RiceCounter = null;
             Drinks = null;
@@ -446,6 +447,20 @@ namespace Carinderia
                 if (d < bestD) { bestD = d; best = s; }
             }
             if (best != null) best.occupant = c;
+            return best;
+        }
+
+        /// <summary>A free, clean seat nearest to a point (not reserved yet), or null.</summary>
+        public Seat FreeSeatNear(Vector3 p)
+        {
+            Seat best = null;
+            float bestD = float.MaxValue;
+            foreach (var s in Seats)
+            {
+                if (!s.Free) continue;
+                float d = (s.position - p).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = s; }
+            }
             return best;
         }
 
@@ -1003,6 +1018,7 @@ namespace Carinderia
             foreach (var go in thirdBurnerObjects) if (go != null) go.SetActive(d.burners >= 3);
             ApplyExtension(d);
             ApplyRenovation(d);
+            ApplyRestaurant(d);
             if (fan != null) fan.SetActive(d.hasFan);
             if (decorPlants != null) decorPlants.SetActive(d.decorPlants);
             if (decorTv != null) decorTv.SetActive(d.decorTv);
@@ -1020,6 +1036,7 @@ namespace Carinderia
             SetStaff(StaffRole.Cleaner, d.staffCleaner);
             SetStaff(StaffRole.Stocker, d.staffStocker);
             SetStaff(StaffRole.Cook, d.staffCook);
+            SetStaff(StaffRole.Waiter, d.staffWaiter);
         }
 
         void SetStaff(StaffRole role, bool hired)
@@ -1032,7 +1049,7 @@ namespace Carinderia
             go.transform.SetParent(root, false);
             var visual = new GameObject("Visual").transform;
             visual.SetParent(go.transform, false);
-            if (!(UsingModels && ModelLibrary.Spawn("Staff_" + role, visual, Vector3.zero, 0f, Vector3.one) != null))
+            if (!(UsingModels && ModelLibrary.Spawn(StaffLook.ModelFor(role), visual, Vector3.zero, 0f, Vector3.one) != null))
             {
                 var body = Box("Staff body", Vector3.zero, Vector3.one, role == StaffRole.Cleaner ? new Color(0.2f, 0.62f, 0.62f)
                                : role == StaffRole.Stocker ? new Color(0.3f, 0.62f, 0.28f) : Color.white, visual);
@@ -1061,6 +1078,8 @@ namespace Carinderia
             {
                 case StaffRole.Cleaner:   // beside the dining tables, out of the walking lane
                     return UsingModels ? new Vector3(3.1f, floorY, -0.6f) : new Vector3(5.2f, 0f, -0.8f);
+                case StaffRole.Waiter:    // by the dining entrance, ready to go to the tables
+                    return UsingModels ? new Vector3(-2.9f, floorY, -1.5f) : new Vector3(-4.5f, 0f, -0.8f);
                 case StaffRole.Stocker:   // just inside the bodega door
                     return new Vector3((StorageMinX + StorageMaxX) / 2f + 0.75f, UsingModels ? floorY : 0f, StorageMinZ + 0.55f);
                 default:                  // in front of the rice pot

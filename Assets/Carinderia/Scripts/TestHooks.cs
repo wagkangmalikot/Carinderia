@@ -69,6 +69,8 @@ namespace Carinderia
     public partial class CustomerSpawner
     {
         public Customer Test_Spawn(Dictionary<string, int> order) => TrySpawn(order);
+        /// <summary>A restaurant diner who walks straight to a free table (null if every seat is taken).</summary>
+        public Customer Test_SpawnAtTable(Dictionary<string, int> order) => TrySpawn(order, true);
         public Dictionary<string, int> Test_GenerateOrder() => GenerateOrder(GameManager.Instance);
     }
 }

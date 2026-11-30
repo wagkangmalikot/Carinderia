@@ -36,7 +36,7 @@ namespace Carinderia
             int n = StockOf(id);
             if (Spawner != null)
                 foreach (var c in Spawner.Active)
-                    if (c != null && c != except && (c.State == CustomerState.Walking || c.State == CustomerState.Queued || c.State == CustomerState.Waiting))
+                    if (c != null && c != except && (c.State == CustomerState.Walking || c.State == CustomerState.Queued || c.State == CustomerState.Waiting || c.WaitingAtTable))
                         n -= c.NeededOf(id);
             return n;
         }
@@ -49,7 +49,7 @@ namespace Carinderia
 
             foreach (var c in Spawner.Active.ToList())
             {
-                if (c == null || (c.State != CustomerState.Waiting && c.State != CustomerState.Queued)) continue;
+                if (c == null || (c.State != CustomerState.Waiting && c.State != CustomerState.Queued && c.State != CustomerState.AtTable)) continue;
                 bool changed = false;
                 foreach (string id in c.NeededItems.ToList())
                 {
@@ -80,6 +80,13 @@ namespace Carinderia
                 if (!changed) continue;
 
                 if (c.NeededItems.Any()) continue;          // still waiting for something we have
+                if (c.State == CustomerState.AtTable)       // restaurant diner: nothing left they want
+                {
+                    Sfx.Play("leave");
+                    c.LeaveTable(false);   // no reputation loss: nothing to sell them
+                    Toast(Lang.T("Umalis ang nasa mesa - ubos na ang gusto niya", "A diner left - what they wanted is sold out"));
+                    continue;
+                }
                 if (c.State == CustomerState.Queued)        // still in line, and nothing left they want
                 {
                     c.Leave(false);

@@ -60,6 +60,7 @@ namespace Carinderia
             float interval = Mathf.Lerp(11f, 5f, data.reputation / 5f);
             if (data.hasSignage) interval *= 0.85f;
             if (data.diningExt) interval *= 0.9f;   // bigger store: a few more people come in
+            if (data.restaurant) interval *= 0.9f;  // a restaurant draws a bigger crowd
             interval /= gm.EventCrowd;          // payday / fiesta: more people
             if (gm.IsMerienda) interval *= 1.25f;   // merienda is a smaller rush
             nextSpawn = Time.time + interval * Random.Range(0.8f, 1.2f);
@@ -105,13 +106,15 @@ namespace Carinderia
             return new Vector3(layout.CustomerSlotX + 0.85f * i, layout.CustomerY, layout.CustomerSlotZ - 0.4f);
         }
 
-        Customer TrySpawn(Dictionary<string, int> forcedOrder = null)
+        Customer TrySpawn(Dictionary<string, int> forcedOrder = null, bool forceTable = false)
         {
+            var gm = GameManager.Instance;
             int free = FreeSlot();
             bool queued = free < 0;
-            if (queued && queue.Count >= MaxQueue) return null; // line is too long; they walk by
+            // Restaurant: some dine-in customers go straight to a free table (decided below), so a full line
+            // only turns away the ones who'd queue at the counter.
+            if (queued && queue.Count >= MaxQueue && !gm.Data.restaurant) return null; // line is too long; they walk by
 
-            var gm = GameManager.Instance;
             var layout = gm.Builder;
             bool fromLeft = Random.value < 0.5f;
             Vector3 spawn = new Vector3(fromLeft ? -11f : 11f, layout.CustomerY, layout.StreetZ);
@@ -123,7 +126,10 @@ namespace Carinderia
             var regular = forcedOrder == null && !gm.IsMerienda ? gm.PickRegular() : null;
             if (regular != null && gm.FreeServings(regular.favorite) <= 0) regular = null;   // their usual is sold out today
             float dineChance = gm.IsMerienda ? 0.3f : gm.TodayEvent == DayEvent.Fiesta ? 0.75f : 0.6f;
-            bool dineIn = Random.value < dineChance;   // decided first: dine-in customers order bigger
+            bool dineIn = forceTable || Random.value < dineChance;   // decided first: dine-in customers order bigger
+            Seat table = null;
+            if (forceTable || gm.WantsTableService(dineIn, regular != null)) table = layout.FreeSeatNear(spawn);
+            if (table == null && queued && queue.Count >= MaxQueue) return null;   // no table, and the line is too long
             var order = forcedOrder ?? (regular == null ? GenerateOrder(gm, dineIn) : null);
             if (forcedOrder == null && regular == null && order == null) return null;      // nothing left to sell: they walk by
             if (regular != null)
@@ -155,6 +161,14 @@ namespace Carinderia
             float patience = BasePatience * (gm.Data.hasFan ? 1.3f : 1f);
             var c = go.AddComponent<Customer>();
             Sfx.Play("bell", 0.8f);
+            if (table != null)   // restaurant: straight to the table
+            {
+                c.Init(order, spawn, exit, patience * 1.2f, -1, isModel, isModel ? pick : null);
+                table.occupant = c;
+                c.GoToTable(table, layout.PathToSeat(spawn, table));
+                active.Add(c);
+                return c;
+            }
             if (queued)
             {
                 c.Init(order, QueuePosition(queue.Count, layout), exit, patience, -1, isModel, isModel ? pick : null, true);

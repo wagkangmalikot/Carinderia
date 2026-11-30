@@ -938,6 +938,34 @@ namespace Carinderia.Tests
             yield return new WaitForSecondsRealtime(0.5f);
         }
 
+        /// <summary>Not part of the normal run (menu "Kain Na/Preview Restaurant"): the restaurant with a waiter and
+        /// diners at their tables, screenshots to TestResults/resto_*.png.</summary>
+        [UnityTest, Explicit]
+        public IEnumerator Z_Preview_Restaurant()
+        {
+            gm.Test_GoToStall();
+            MakeRestaurant();
+            gm.HireStaff(StaffRole.Waiter);
+            gm.ActiveModal = Modal.None;
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            foreach (var t in gm.Trays.Values) t.Clear();
+            gm.Trays["sinigang"].Add(1, 3);
+            for (int i = 0; i < 4; i++) gm.Spawner.Test_SpawnAtTable(Order(("adobo", 1)));
+            gm.Spawner.Test_SpawnAtTable(Order(("sinigang", 1)));
+            Time.timeScale = 4f;
+            yield return new WaitForSecondsRealtime(4f);
+            Time.timeScale = 1f;
+            Directory.CreateDirectory("TestResults");
+            foreach (var v in new[] { CameraView.Overview, CameraView.Dining })
+            {
+                gm.Rig.SetView(v, true);
+                yield return new WaitForSecondsRealtime(1.2f);
+                ScreenCapture.CaptureScreenshot("TestResults/resto_" + v.ToString().ToLower() + ".png");
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+        }
+
         [UnityTest, Explicit]
         public IEnumerator Z_Preview_Extension()
         {
@@ -1517,6 +1545,89 @@ namespace Carinderia.Tests
             Assert.AreEqual("", gm.Data.storeName, "blank goes back to the default");
             Assert.AreEqual(SaveData.DefaultStoreName, gm.Builder.SignName);
             yield return null;
+        }
+
+        /// <summary>Buys everything the restaurant needs on the test save, then the restaurant itself.</summary>
+        void MakeRestaurant()
+        {
+            gm.Data.money = 60000;
+            gm.Data.reputation = 4.8f;
+            Assert.IsFalse(gm.Test_BuyRestaurant(), "locked until renovated with the dining extension");
+            gm.Test_BuyExtraTable();
+            gm.Test_BuyDiningExt();
+            gm.Test_BuyRenovation();
+            gm.Data.reputation = 4.2f;
+            Assert.IsFalse(gm.Test_BuyRestaurant(), "locked below 4.5 stars");
+            gm.Data.reputation = 4.8f;
+            Assert.IsTrue(gm.Test_BuyRestaurant(), "restaurant can be bought");
+        }
+
+        [UnityTest]
+        public IEnumerator T59_Restaurant_TakeOrderServePayAtTable()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("restaurant needs the Blender-model layout");
+            MakeRestaurant();
+            Assert.IsTrue(gm.Builder.RestaurantShown);
+            Assert.AreEqual(5, gm.Builder.TableclothCount, "tablecloths on all 5 tables in use");
+
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            foreach (var t in gm.Trays.Values) t.Clear();
+            gm.Trays["adobo"].Add(3, 3);
+            var c = gm.Spawner.Test_SpawnAtTable(Order(("adobo", 1)));
+            Assert.IsNotNull(c, "a free table");
+            Assert.IsTrue(c.TableService);
+            Assert.AreEqual(2, gm.FreeServings("adobo"), "their adobo is set aside while they wait");
+            Time.timeScale = 5f;
+            yield return WaitFor(() => c.State == CustomerState.AtTable, 20f, "diner to sit at the table");
+            Time.timeScale = 1f;
+            Assert.IsFalse(c.OrderTaken);
+            gm.TapTableDiner(c);
+            Assert.IsTrue(c.OrderTaken, "first tap takes the order");
+
+            gm.Trays["adobo"].Clear();
+            Assert.IsFalse(gm.CanServeTable(c));
+            gm.TapTableDiner(c);
+            Assert.AreEqual(CustomerState.AtTable, c.State, "can't serve what isn't on the tray");
+
+            gm.Trays["adobo"].Add(3, 3);
+            int money = gm.Data.money;
+            gm.TapTable(c.TableSeat.table);
+            Assert.AreEqual(CustomerState.Eating, c.State, "the table's Serve button brings the food");
+            Assert.AreEqual(2, gm.Trays["adobo"].Servings, "taken from the tray");
+            var seat = c.TableSeat;
+
+            Time.timeScale = 5f;
+            yield return WaitFor(() => c == null || c.State == CustomerState.Leaving, 30f, "diner to finish eating");
+            Time.timeScale = 1f;
+            Assert.GreaterOrEqual(gm.Data.money, money + 60, "paid the P60 adobo at the table (plus tip)");
+            Assert.IsTrue(seat.dirty, "leaves a plate to clear");
+        }
+
+        [UnityTest]
+        public IEnumerator T60_Restaurant_WaiterServesTables()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("restaurant needs the Blender-model layout");
+            gm.Data.money = 60000;
+            Assert.IsFalse(gm.HireStaff(StaffRole.Waiter), "waiter only once you're a restaurant");
+            MakeRestaurant();
+            Assert.IsTrue(gm.HireStaff(StaffRole.Waiter));
+            Assert.IsNotNull(gm.Builder.GetStaff(StaffRole.Waiter), "waiter appears");
+            Assert.Greater(gm.DailyWages, 0);
+
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            foreach (var t in gm.Trays.Values) t.Clear();
+            gm.Trays["adobo"].Add(3, 3);
+            var c = gm.Spawner.Test_SpawnAtTable(Order(("adobo", 1)));
+            Assert.IsNotNull(c);
+            Time.timeScale = 5f;
+            yield return WaitFor(() => c.State == CustomerState.Eating, 40f, "waiter to take the order and bring the food");
+            Time.timeScale = 1f;
+            Assert.IsTrue(c.OrderTaken);
+            Assert.AreEqual(2, gm.Trays["adobo"].Servings);
         }
 
         [UnityTest]
