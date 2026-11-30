@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Carinderia
+{
+    /// <summary>
+    /// Staff looks. The staff models (Tools/Blender/build_staff_faces.py) paint their uniform with palette swatches
+    /// nothing else on them uses, so each person gets their own copy of the palette texture with those swatches
+    /// repainted: shirt, cap, apron, skin, hair and eye colour. The eyes are separate meshes ("Eyes_happy",
+    /// "Eyes_dot"...) and only the chosen style is shown.
+    /// </summary>
+    public static class StaffLook
+    {
+        public static readonly Color[] Uniform =
+        {
+            C(0.45f, 0.82f, 0.80f), C(0.55f, 0.82f, 0.48f), C(0.99f, 0.99f, 0.97f), C(0.94f, 0.45f, 0.40f),
+            C(0.47f, 0.77f, 0.66f), C(0.45f, 0.68f, 0.93f), C(0.99f, 0.68f, 0.76f), C(0.78f, 0.70f, 0.94f),
+            C(0.96f, 0.78f, 0.36f), C(0.98f, 0.56f, 0.48f), C(0.33f, 0.40f, 0.62f), C(0.25f, 0.24f, 0.26f),
+            C(1.00f, 0.97f, 0.90f), C(0.62f, 0.42f, 0.26f),
+        };
+        public static readonly Color[] Skin =
+        {
+            C(0.98f, 0.86f, 0.74f), C(0.96f, 0.80f, 0.66f), C(0.82f, 0.62f, 0.45f), C(0.72f, 0.52f, 0.36f),
+            C(0.63f, 0.44f, 0.30f), C(0.48f, 0.32f, 0.22f),
+        };
+        public static readonly Color[] Hair =
+        {
+            C(0.10f, 0.08f, 0.07f), C(0.30f, 0.18f, 0.10f), C(0.50f, 0.30f, 0.17f), C(0.82f, 0.48f, 0.24f),
+            C(0.96f, 0.92f, 0.86f), C(0.98f, 0.68f, 0.76f), C(0.40f, 0.45f, 0.85f), C(0.55f, 0.55f, 0.58f),
+        };
+        public static readonly Color[] Iris =
+        {
+            C(0.46f, 0.28f, 0.17f), C(0.32f, 0.56f, 0.86f), C(0.24f, 0.62f, 0.62f), C(0.35f, 0.62f, 0.3f),
+            C(0.55f, 0.35f, 0.75f), C(0.15f, 0.12f, 0.1f),
+        };
+        public static readonly string[] Eyes = { "sparkle", "happy", "round", "bead", "dot", "sleepy", "lashes" };
+
+        public static string EyeName(string e)
+        {
+            switch (e)
+            {
+                case "sparkle": return Lang.T("Makislap", "Sparkly");
+                case "happy": return Lang.T("Masaya", "Happy");
+                case "round": return Lang.T("Bilog", "Round");
+                case "bead": return Lang.T("Maliit", "Small");
+                case "dot": return Lang.T("Tuldok", "Dots");
+                case "sleepy": return Lang.T("Antok", "Sleepy");
+                default: return Lang.T("Pilik", "Lashes");
+            }
+        }
+
+        // Palette swatch indices (build_assets.PALETTE order; 8 columns x 10 rows)
+        const int ShirtSw = 47, CapSw = 53, ApronSw = 52;
+        static int SkinSw(StaffRole r) => r == StaffRole.Cleaner ? 33 : r == StaffRole.Stocker ? 34 : 32;
+        static int HairSw(StaffRole r) => r == StaffRole.Cleaner ? 67 : r == StaffRole.Stocker ? 35 : 64;
+        static int IrisSw(StaffRole r) => r == StaffRole.Cleaner ? 69 : r == StaffRole.Stocker ? 68 : 70;
+
+        static Color C(float r, float g, float b) => new Color(r, g, b, 1f);
+
+        /// <summary>How each role looked before any customising (the original staff).</summary>
+        public static StaffLookData Default(StaffRole role)
+        {
+            switch (role)
+            {
+                case StaffRole.Cleaner: return new StaffLookData { role = role.ToString(), shirt = 0, cap = 0, apron = 12, skin = 2, hair = 4, iris = 1, eyes = "happy" };
+                case StaffRole.Stocker: return new StaffLookData { role = role.ToString(), shirt = 1, cap = 4, apron = 12, skin = 4, hair = 0, iris = 0, eyes = "bead" };
+                default:                return new StaffLookData { role = role.ToString(), shirt = 2, cap = 3, apron = 12, skin = 1, hair = 3, iris = 2, eyes = "sparkle" };
+            }
+        }
+
+        public static StaffLookData Get(SaveData data, StaffRole role)
+        {
+            var d = data.staffLooks.Find(l => l.role == role.ToString());
+            if (d == null) { d = Default(role); data.staffLooks.Add(d); }
+            return d;
+        }
+
+        static readonly Dictionary<GameObject, Material> materials = new Dictionary<GameObject, Material>();
+
+        /// <summary>Recolours this staff model (its own material + palette copy) and shows the chosen eyes.</summary>
+        public static void Apply(GameObject model, StaffRole role, StaffLookData d)
+        {
+            if (model == null || d == null) return;
+            var baseMat = ModelLibrary.Palette;
+            var src = baseMat != null ? baseMat.mainTexture as Texture2D : null;
+            if (src != null && src.isReadable)
+            {
+                if (!materials.TryGetValue(model, out Material mat) || mat == null)
+                {
+                    var tex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false) { filterMode = src.filterMode, wrapMode = TextureWrapMode.Clamp };
+                    mat = new Material(baseMat) { mainTexture = tex };
+                    materials[model] = mat;
+                }
+                var t = (Texture2D)mat.mainTexture;
+                var px = src.GetPixels32();
+                Paint(px, t.width, t.height, ShirtSw, Pick(Uniform, d.shirt));
+                Paint(px, t.width, t.height, CapSw, Pick(Uniform, d.cap));
+                Paint(px, t.width, t.height, ApronSw, Pick(Uniform, d.apron));
+                Paint(px, t.width, t.height, SkinSw(role), Pick(Skin, d.skin));
+                Paint(px, t.width, t.height, HairSw(role), Pick(Hair, d.hair));
+                Paint(px, t.width, t.height, IrisSw(role), Pick(Iris, d.iris));
+                t.SetPixels32(px);
+                t.Apply(false);
+                foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r.gameObject.name.EndsWith(" (ink)")) continue;
+                    var mats = r.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++) if (mats[i] == baseMat) mats[i] = mat;
+                    r.sharedMaterials = mats;
+                }
+            }
+            string want = "Eyes_" + (string.IsNullOrEmpty(d.eyes) ? Default(role).eyes : d.eyes);
+            bool found = false;
+            foreach (Transform c in model.GetComponentsInChildren<Transform>(true))
+                if (BaseName(c.name) == want) found = true;
+            if (!found) return;   // an older model without swappable eyes
+            foreach (Transform c in model.GetComponentsInChildren<Transform>(true))
+                if (c.name.StartsWith("Eyes_")) c.gameObject.SetActive(BaseName(c.name) == want);
+        }
+
+        /// <summary>"Eyes_dot.002" -> "Eyes_dot" (Blender adds a number when names repeat in one file).</summary>
+        public static string BaseName(string n)
+        {
+            int dot = n.IndexOf('.');
+            return dot < 0 ? n : n.Substring(0, dot);
+        }
+
+        static Color Pick(Color[] list, int i) => list[((i % list.Length) + list.Length) % list.Length];
+
+        /// <summary>Repaints one swatch block (works whatever size Unity imported the palette at).</summary>
+        static void Paint(Color32[] px, int w, int h, int swatch, Color c)
+        {
+            int col = swatch % 8, row = swatch / 8;
+            int x0 = Mathf.FloorToInt(col / 8f * w), x1 = Mathf.CeilToInt((col + 1) / 8f * w);
+            // texture rows start at the bottom; swatch row 0 is the top of the image
+            int y1 = Mathf.CeilToInt((1f - row / 10f) * h), y0 = Mathf.FloorToInt((1f - (row + 1) / 10f) * h);
+            Color32 c32 = c;
+            for (int y = Mathf.Max(0, y0); y < Mathf.Min(h, y1); y++)
+                for (int x = Mathf.Max(0, x0); x < Mathf.Min(w, x1); x++)
+                    px[y * w + x] = c32;
+        }
+    }
+}

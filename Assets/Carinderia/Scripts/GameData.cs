@@ -169,6 +169,21 @@ namespace Carinderia
     }
 
     [Serializable]
+    public class PlacedDecor
+    {
+        public string id;
+        public int zone, ix, iz, rot, color;
+    }
+
+    [Serializable]
+    public class StaffLookData
+    {
+        public string role;
+        public int shirt, cap, apron, skin, hair, iris;
+        public string eyes;
+    }
+
+    [Serializable]
     public class IntEntry
     {
         public string id;
@@ -204,7 +219,11 @@ namespace Carinderia
         public bool extraTable;                                       // 3rd dining table (3 more seats)
         public bool decorPlants, decorTv, decorLights;                // cozy decorations: each = +1 Cozy
         /// <summary>Cozy points from decorations: +10% tips and +0.01 reputation per closing, each.</summary>
-        public int Cozy => (decorPlants ? 1 : 0) + (decorTv ? 1 : 0) + (decorLights ? 1 : 0);
+        public int Cozy => (decorPlants ? 1 : 0) + (decorTv ? 1 : 0) + (decorLights ? 1 : 0) + Mathf.Min(4, decor.Count / 2);
+        /// <summary>Decorations the player bought and placed (Decorate mode). Every 2 pieces = +1 Cozy (up to +4).</summary>
+        public List<PlacedDecor> decor = new List<PlacedDecor>();
+        /// <summary>How each staff member looks (Customize staff).</summary>
+        public List<StaffLookData> staffLooks = new List<StaffLookData>();
         public List<IntEntry> regularVisits = new List<IntEntry>();   // times each regular has been served
     }
 }

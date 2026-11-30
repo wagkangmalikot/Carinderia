@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -143,6 +143,7 @@ namespace Carinderia
             LoadGame();
             Builder.Build(this);
             Builder.ApplyUpgrades(Data);
+            RebuildDecor();
             float aspect = Mathf.Max(1f, Cam.aspect);
             Rig.Init(Cam, Builder.KitchenFocus, Builder.DiningFocus, Builder.CounterFocus,
                      Mathf.Max(Builder.KitchenHalfWidth / aspect, 1.9f),
@@ -173,9 +174,11 @@ namespace Carinderia
 
             UpdateTutorial();
             CheckSoldOutOrders();
+            if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
             {
-                HandleWorldTap();
+                if (DecorMode) UpdateDecor();
+                else HandleWorldTap();
                 UpdateDeliveries();
             }
 
@@ -802,6 +805,7 @@ namespace Carinderia
             catch (System.Exception e) { Debug.LogWarning(e.Message); }
             LoadGame();
             Builder.ApplyUpgrades(Data);
+            RebuildDecor();
             StartDay();
         }
 
@@ -944,7 +948,7 @@ namespace Carinderia
             GUI.matrix = Matrix4x4.TRS(new Vector3(sa.x, Screen.height - sa.yMax, 0f), Quaternion.identity, new Vector3(S, S, 1f));
             float w = VW;
 
-            if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
+            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode)
             {
                 foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
                 RicePot.DrawLabel();
@@ -958,6 +962,8 @@ namespace Carinderia
             }
 
             if (InMainMenu) { DrawMainMenu(w); return; }
+            if (DecorMode) { DrawDecorUI(w); return; }
+            if (ActiveModal == Modal.StaffLook) { DrawStaffLookModal(w); return; }
             if (ActiveModal == Modal.None || ActiveModal == Modal.Payment) DrawFloaters();
             bool hudOn = ActiveModal == Modal.None && !quitPrompt;
             GUI.enabled = hudOn;
@@ -1414,11 +1420,22 @@ namespace Carinderia
         void DrawUpgradeRows(Rect area)
         {
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (8 + recipes + 3) * 72f + 44f + 72f;
+            float contentH = (8 + recipes + 3) * 72f + 44f + 72f + 76f;
             float lw = area.width - 24f;
             UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
             float x = 0f, y = 0f;
+            if (CurrentPhase == Phase.Prep && CanDecorate)   // make it yours: decorations and staff looks
+            {
+                float hw = (lw - 12f) / 2f;
+                if (GUI.Button(new Rect(x, y, hw, 64f), Lang.T("Disenyo ng tindahan", "Decorate the store"), UiKit.Button(UiKit.Pink, 22))) EnterDecorMode();
+                bool anyStaff = Data.staffCleaner || Data.staffStocker || Data.staffCook;
+                GUI.enabled = anyStaff;
+                if (GUI.Button(new Rect(x + hw + 12f, y, hw, 64f), anyStaff ? Lang.T("Itsura ng staff", "Customize staff") : Lang.T("Itsura ng staff (mag-hire muna)", "Customize staff (hire first)"),
+                               UiKit.Button(UiKit.Teal, 22))) OpenStaffLook();
+                GUI.enabled = true;
+                y += 76f;
+            }
             y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
             y = UpgradeRow(x, y, lw, Lang.T("Ikalawang pwesto sa counter (2 customer sabay)", "2nd serving spot (serve 2 at once)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
             y = UpgradeRow(x, y, lw, Lang.T("Dagdag na mesa (3 pang upuan para sa kakain dito)", "Extra dining table (3 more seats for dine-in)"), 900, Data.extraTable, () => Data.extraTable = true);

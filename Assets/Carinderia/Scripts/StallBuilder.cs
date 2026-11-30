@@ -67,6 +67,7 @@ namespace Carinderia
         float laneZ = -1.75f;   // walking lane inside the stall, between counter and tables
         float gapX = 3.25f;     // gap between the counter end and the stall post
         float floorY = 0.12f;
+        public float FloorY => floorY;
 
         Transform root;
         GameObject fan, sign;
@@ -1030,9 +1031,19 @@ namespace Carinderia
                 body.transform.localScale = new Vector3(0.4f, 1.7f, 0.3f);
                 Destroy(body.GetComponent<Collider>());
             }
+            if (visual.childCount > 0 && GameManager.Instance != null)   // their look (colours, eyes) from the save
+                StaffLook.Apply(visual.GetChild(0).gameObject, role, StaffLook.Get(GameManager.Instance.Data, role));
             var worker = go.AddComponent<StaffWorker>();
             worker.Init(role, StaffHome(role), visual);
             staff[role] = worker;
+        }
+
+        public void ApplyStaffLook(StaffRole role, StaffLookData d)
+        {
+            var w = GetStaff(role);
+            if (w == null) return;
+            var visual = w.transform.Find("Visual");
+            if (visual != null && visual.childCount > 0) StaffLook.Apply(visual.GetChild(0).gameObject, role, d);
         }
 
         Vector3 StaffHome(StaffRole role)

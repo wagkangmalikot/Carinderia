@@ -22,6 +22,8 @@ namespace Carinderia
         public void Test_ContinueFromMenu() => ContinueFromMenu();
         public bool Test_TutorialOnRiceReminder => TutorialActive && tutorial[TutorialIndex].en.StartsWith("Wait, no rice");
         public void Test_EndLunch() => ServiceTimeLeft = 0.01f;
+        public bool Test_BuyDecor(string id) { StartNewDecor(DecorLibrary.Get(id)); return BuySelectedNew(); }
+        public UnityEngine.GameObject Test_DecorObject(int i) => decorObjects[i];
         public void Test_SkipToMerienda() => ServiceTimeLeft = MeriendaToday ? MeriendaSeconds - 1f : 0.01f;
         public void Test_StartDayAt(int day) { Data.day = day; StartDay(); }
         public void Test_ForceGoalDone() { GoalKindToday = GoalKind.Customers; GoalTarget = 0; }

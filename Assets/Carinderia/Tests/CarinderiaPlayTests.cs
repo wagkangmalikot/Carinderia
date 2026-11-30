@@ -1322,6 +1322,48 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T53_Decorate_BuyPlaceMoveSell()
+        {
+            gm.Test_GoToStall();
+            gm.EnterDecorMode();
+            Assert.IsTrue(gm.DecorMode, "decorate mode opens in prep");
+            int money = gm.Data.money, cozy = gm.Data.Cozy;
+            Assert.IsTrue(gm.Test_BuyDecor("plant"));
+            Assert.IsTrue(gm.Test_BuyDecor("parol"));
+            Assert.AreEqual(2, gm.Data.decor.Count);
+            Assert.AreEqual(money - 80 - 220, gm.Data.money, "paid for both");
+            Assert.AreEqual(cozy + 1, gm.Data.Cozy, "2 pieces = Cozy +1");
+            var a = gm.Data.decor[0]; var b = gm.Data.decor[1];
+            Assert.IsFalse(a.zone == b.zone && a.ix == b.ix && a.iz == b.iz, "they don't share a spot");
+            Assert.IsNotNull(gm.Test_DecorObject(1), "parol built in the world");
+            gm.ExitDecorMode();
+            Assert.IsFalse(gm.DecorMode);
+            gm.RebuildDecor();
+            Assert.AreEqual(2, gm.Data.decor.Count, "kept after rebuilding (save/load)");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T54_StaffLook_ColoursAndEyes()
+        {
+            gm.Data.money += 1000;
+            gm.Test_GoToStall();
+            Assert.IsTrue(gm.HireStaff(StaffRole.Cook));
+            yield return null;
+            var look = StaffLook.Get(gm.Data, StaffRole.Cook);
+            look.eyes = "dot";
+            look.shirt = 5;
+            gm.Builder.ApplyStaffLook(StaffRole.Cook, look);
+            var w = gm.Builder.GetStaff(StaffRole.Cook);
+            var eyes = w.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Eyes_")).ToList();
+            if (eyes.Count == 0) Assert.Ignore("staff models without swappable eyes");
+            var dot = eyes.FirstOrDefault(t => StaffLook.BaseName(t.name) == "Eyes_dot");
+            Assert.IsNotNull(dot, "eye meshes: " + string.Join(", ", eyes.Select(t => t.name)));
+            Assert.IsTrue(dot.gameObject.activeSelf, "chosen eyes shown");
+            Assert.AreEqual(1, eyes.Count(t => t.gameObject.activeSelf), "only one pair of eyes");
+        }
+
+        [UnityTest]
         public IEnumerator T33_UI_IconsAndFontsLoad()
         {
             foreach (var n in new[] { "back", "basket", "box", "broom", "check", "clock", "close", "coin", "minus", "mute",

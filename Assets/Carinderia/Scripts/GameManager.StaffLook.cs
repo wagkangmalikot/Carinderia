@@ -1,0 +1,163 @@
+using System.Linq;
+using UnityEngine;
+
+namespace Carinderia
+{
+    /// <summary>
+    /// "Customize staff" (Prep, from Upgrades): pick a hired staff member and change their shirt, cap and apron
+    /// colours, skin, hair, eye colour and eye style. A turning 3D preview shows the result; the real staff in the
+    /// stall change too. Free: it's just for looks.
+    /// </summary>
+    public partial class GameManager
+    {
+        StaffRole lookRole;
+        GameObject previewRoot, previewModel;
+        Camera previewCam;
+        RenderTexture previewTex;
+        StaffRole previewRoleBuilt = (StaffRole)(-1);
+
+        bool Hired(StaffRole r) => r == StaffRole.Cleaner ? Data.staffCleaner : r == StaffRole.Stocker ? Data.staffStocker : Data.staffCook;
+        static string RoleName(StaffRole r) => r == StaffRole.Cleaner ? Lang.T("Tagalinis", "Cleaner")
+                                             : r == StaffRole.Stocker ? Lang.T("Taga-bodega", "Stocker") : Lang.T("Tagasaing", "Rice cook");
+
+        public void OpenStaffLook()
+        {
+            var hired = new[] { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook }.Where(Hired).ToList();
+            if (hired.Count == 0 || CurrentPhase != Phase.Prep) return;
+            if (!hired.Contains(lookRole)) lookRole = hired[0];
+            ActiveModal = Modal.StaffLook;
+            ShowPreview(true);
+            Sfx.Play("tap");
+        }
+
+        void CloseStaffLook()
+        {
+            ShowPreview(false);
+            ActiveModal = Modal.None;
+            SaveGame();
+        }
+
+        // ---------------------------------------------------------------- 3D preview (off to the side of the world)
+        void ShowPreview(bool on)
+        {
+            if (!on) { if (previewRoot != null) previewRoot.SetActive(false); return; }
+            if (previewRoot == null)
+            {
+                previewRoot = new GameObject("Staff preview");
+                previewRoot.transform.position = new Vector3(0f, -60f, 0f);
+                var camGo = new GameObject("Preview camera");
+                camGo.transform.SetParent(previewRoot.transform, false);
+                camGo.transform.localPosition = new Vector3(0f, 1.0f, -4f);
+                camGo.transform.localRotation = Quaternion.Euler(4f, 0f, 0f);
+                previewCam = camGo.AddComponent<Camera>();
+                previewCam.orthographic = true;
+                previewCam.orthographicSize = 0.95f;
+                previewCam.clearFlags = CameraClearFlags.SolidColor;
+                previewCam.backgroundColor = new Color(1f, 0.96f, 0.88f);
+                previewCam.nearClipPlane = 0.1f;
+                previewCam.farClipPlane = 12f;
+                previewTex = new RenderTexture(512, 640, 16) { antiAliasing = 2 };
+                previewCam.targetTexture = previewTex;
+            }
+            previewRoot.SetActive(true);
+            BuildPreviewModel();
+        }
+
+        void BuildPreviewModel()
+        {
+            if (previewRoleBuilt == lookRole && previewModel != null) { ApplyLookEverywhere(); return; }
+            if (previewModel != null) Destroy(previewModel);
+            var holder = new GameObject("Model holder");
+            holder.transform.SetParent(previewRoot.transform, false);
+            previewModel = holder;
+            var m = ModelLibrary.Spawn("Staff_" + lookRole, holder.transform, Vector3.zero, 180f, Vector3.one);
+            if (m != null) CharacterAnimator.Attach(m, "Staff_" + lookRole);
+            previewRoleBuilt = lookRole;
+            ApplyLookEverywhere();
+        }
+
+        void ApplyLookEverywhere()
+        {
+            var d = StaffLook.Get(Data, lookRole);
+            if (previewModel != null && previewModel.transform.childCount > 0)
+                StaffLook.Apply(previewModel.transform.GetChild(0).gameObject, lookRole, d);
+            Builder.ApplyStaffLook(lookRole, d);
+        }
+
+        // ---------------------------------------------------------------- UI
+        void DrawStaffLookModal(float w)
+        {
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
+            float pw = Mathf.Min(1100f, w - 30f);
+            var r = new Rect(w / 2f - pw / 2f, 16f, pw, VirtualHeight - 32f);
+            if (UiKit.PanelWithHeader(r, Lang.T("Itsura ng staff", "Customize staff"), Lang.T("Libre - para sa porma lang", "Free - just for looks"), UiKit.Teal, "staff"))
+            { CloseStaffLook(); return; }
+
+            // left: preview + staff tabs
+            float px = r.x + 24f, py = r.y + 100f, pwid = 300f, ph = pwid * 1.25f;
+            if (previewTex != null) GUI.DrawTexture(new Rect(px, py, pwid, ph), previewTex, ScaleMode.ScaleToFit);
+            float ty = py + ph + 12f;
+            foreach (var role in new[] { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook })
+            {
+                if (!Hired(role)) continue;
+                bool on = role == lookRole;
+                if (GUI.Button(new Rect(px, ty, pwid, 46f), RoleName(role), UiKit.Button(on ? UiKit.Teal : UiKit.Gray, 20)) && !on)
+                { lookRole = role; BuildPreviewModel(); Sfx.Play("tap"); }
+                ty += 52f;
+            }
+
+            // right: options
+            var d = StaffLook.Get(Data, lookRole);
+            float ox = px + pwid + 30f, ow = r.xMax - 24f - ox, oy = r.y + 100f;
+            bool changed = false;
+            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Damit", "Shirt"), StaffLook.Uniform, ref d.shirt);
+            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Sombrero", "Cap"), StaffLook.Uniform, ref d.cap);
+            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Apron", "Apron"), StaffLook.Uniform, ref d.apron);
+            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Balat", "Skin"), StaffLook.Skin, ref d.skin);
+            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Buhok", "Hair"), StaffLook.Hair, ref d.hair);
+            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Kulay ng mata", "Eye colour"), StaffLook.Iris, ref d.iris);
+
+            GUI.Label(new Rect(ox, oy, ow, 30f), Lang.T("Mata", "Eyes"), UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            oy += 34f;
+            float ew = (ow - 6f * 8f) / 7f;
+            for (int i = 0; i < StaffLook.Eyes.Length; i++)
+            {
+                string e = StaffLook.Eyes[i];
+                bool on = (d.eyes ?? StaffLook.Default(lookRole).eyes) == e;
+                if (GUI.Button(new Rect(ox + i * (ew + 8f), oy, ew, 48f), StaffLook.EyeName(e), UiKit.Button(on ? UiKit.Purple : UiKit.Gray, 16)) && !on)
+                { d.eyes = e; changed = true; }
+            }
+            oy += 60f;
+
+            float bw = 200f;
+            if (GUI.Button(new Rect(ox, r.yMax - 84f, bw, 62f), Lang.T("Ibalik", "Reset"), UiKit.Button(UiKit.Gray, 22)))
+            {
+                var def = StaffLook.Default(lookRole);
+                d.shirt = def.shirt; d.cap = def.cap; d.apron = def.apron; d.skin = def.skin; d.hair = def.hair; d.iris = def.iris; d.eyes = def.eyes;
+                changed = true;
+            }
+            if (GUI.Button(new Rect(r.xMax - 24f - bw, r.yMax - 84f, bw, 62f), Lang.T("Tapos", "Done"), UiKit.Button(UiKit.Green, 24)))
+            { CloseStaffLook(); return; }
+            if (changed) { ApplyLookEverywhere(); Sfx.Play("tap"); }
+        }
+
+        bool SwatchRow(ref float y, float x, float width, string label, Color[] colors, ref int value)
+        {
+            GUI.Label(new Rect(x, y, 150f, 46f), label, UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            float sx = x + 150f, size = 34f, gap = 6f;
+            int perRow = Mathf.Max(1, Mathf.FloorToInt((width - 150f + gap) / (size + gap)));
+            bool changed = false;
+            for (int i = 0; i < colors.Length; i++)
+            {
+                var cr = new Rect(sx + (i % perRow) * (size + gap), y + 3f + (i / perRow) * (size + gap), size, size);
+                bool on = value == i;
+                if (on) GUI.Box(new Rect(cr.x - 4f, cr.y - 4f, cr.width + 8f, cr.height + 8f), GUIContent.none, UiKit.Slice(UiKit.Brown, 21f, 21));
+                GUI.Box(cr, GUIContent.none, UiKit.Slice(colors[i], 17f, 17));
+                if (GUI.Button(cr, GUIContent.none, GUIStyle.none) && !on) { value = i; changed = true; }
+            }
+            int rows = (colors.Length + perRow - 1) / perRow;
+            y += Mathf.Max(46f, rows * (size + gap)) + 4f;
+            return changed;
+        }
+    }
+}

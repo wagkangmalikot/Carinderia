@@ -809,7 +809,8 @@ def chibi_head(p, skin, hair, hz, style, iris, headphones=False, hat=False, eyes
     fy = -HR * 0.9
     for sx in (-1, 1):
         ex, ez = sx * EYE_SPACING.get(eyes, 0.082), HZ - 0.02
-        _eye(h, eyes, sx, ex, ez, fy, iris, skin)
+        if eyes:   # None: eyes are built as separate swappable meshes (staff faces, build_staff_faces.py)
+            _eye(h, eyes, sx, ex, ez, fy, iris, skin)
         h.box((0.05, 0.014, 0.011), (ex + sx * 0.004, fy - 0.006, ez + 0.1), hair, rot=(0, sx * 0.16, 0), rnd=0.005)  # brow
         h.sphere(0.034, (sx * 0.135, -HR * 0.72, HZ - 0.075), C["blush"], scale=(1, 0.25, 0.6), seg=10, rings=8)
         h.sphere(0.034, (sx * HR * 0.95, 0.01, HZ - 0.01), skin, scale=(0.4, 0.72, 1.0), seg=12, rings=8)
