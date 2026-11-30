@@ -1069,24 +1069,27 @@ namespace Carinderia
             // Ulam trays first, rice bowl at the end, all centred and squeezed to fit the counter.
             int slots = visible.Count + (RiceCounter != null ? 1 : 0) + (Drinks != null ? 1 : 0);
             float spacing = slots > 1 ? Mathf.Min(traySpacing, (UsingModels ? counterMaxHalfWidth * 2f : 10f) / (slots - 1)) : traySpacing;
+            // A full counter nudges towards the cashier end (the left of the counter view), so the last tray isn't
+            // tucked under the side buttons there.
+            float shift = UsingModels && slots >= 5 ? 0.3f : 0f;
             for (int i = 0; i < visible.Count; i++)
             {
                 var p = visible[i].transform.localPosition;
-                visible[i].transform.localPosition = new Vector3((i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                visible[i].transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 if (UsingModels || spacing < 2f) visible[i].labelHeight = i % 2 == 0 ? 0.35f : 1.3f;
             }
             if (RiceCounter != null)
             {
-                int i = slots - 1;
+                int i = slots - 1 - (Drinks != null ? 1 : 0);   // rice, then the drinks at the very end
                 var p = RiceCounter.transform.localPosition;
-                RiceCounter.transform.localPosition = new Vector3((i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                RiceCounter.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 RiceCounter.labelHeight = (UsingModels || spacing < 2f) && i % 2 == 1 ? 1.3f : 0.35f;
             }
             if (Drinks != null)
             {
                 int i = slots - 1;
                 var p = Drinks.transform.localPosition;
-                Drinks.transform.localPosition = new Vector3((i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                Drinks.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 Drinks.labelHeight = (UsingModels || spacing < 2f) && i % 2 == 1 ? 1.3f : 0.35f;
             }
             // Crowded counter (many dishes unlocked): shrink everything a little so the trays don't overlap.

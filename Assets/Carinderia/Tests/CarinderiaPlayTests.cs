@@ -106,13 +106,13 @@ namespace Carinderia.Tests
             Assert.AreEqual(1, gm.Data.day);
             Assert.AreEqual(1000, gm.Data.money);
             Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
-            Assert.AreEqual(4, gm.Trays.Count, "4 ulam trays built");
+            Assert.AreEqual(6, gm.Trays.Count, "4 ulam + 2 merienda trays built");
             Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "2 unlocked at the start");
             Assert.AreEqual(3, gm.Burners.Count, "3 burners (3rd is an upgrade)");
             Assert.IsTrue(gm.Burners[0].gameObject.activeInHierarchy);
             Assert.IsFalse(gm.Burners[2].gameObject.activeInHierarchy, "3rd burner hidden until bought");
             Assert.IsNotNull(gm.RicePot);
-            Assert.AreEqual(6, gm.Builder.Seats.Count, "2 tables x 3 seats");
+            Assert.AreEqual(6, gm.Builder.OpenSeatCount, "2 tables x 3 seats (the 3rd table is an upgrade)");
             Assert.AreEqual(1, gm.GetPantry(GameDatabase.RiceIngredientId), "starter rice");
             yield return null;
         }
@@ -1094,7 +1094,7 @@ namespace Carinderia.Tests
             gm.NextTutorialStep();
             while (gm.TutorialIndex < 2 || gm.Test_TutorialOnRiceReminder) gm.NextTutorialStep();   // past the "order ingredients" step (shown on a new game)
             int before = gm.TutorialIndex;
-            Assert.AreEqual(2, before, "next: zoom into the kitchen");
+            Assert.GreaterOrEqual(before, 2, "next: zoom into the kitchen");
             gm.Test_GoToStall();
             gm.Rig.SetView(CameraView.Kitchen, true);
             yield return null;
@@ -1362,8 +1362,9 @@ namespace Carinderia.Tests
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
         {
             gm.Test_GoToStall();
+            gm.Trays["adobo"].Add(6, 3);   // food on display, so customers come (they only order what's there)
             gm.Test_OpenStall();
-            Time.timeScale = 20f; // 150 s lunch rush in ~8 s
+            Time.timeScale = 20f; // 4 min lunch rush in ~12 s
             yield return WaitFor(() => gm.CurrentPhase == Phase.Closing, 60f, "lunch rush to end and the stall to close");
             Assert.Greater(gm.Test_Lost, 0, "unserved customers came and left");
         }

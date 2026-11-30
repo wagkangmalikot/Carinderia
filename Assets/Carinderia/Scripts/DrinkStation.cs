@@ -43,28 +43,24 @@ namespace Carinderia
             if (gulamanFull != null && gulamanFull.activeSelf != g) gulamanFull.SetActive(g);
         }
 
+        /// <summary>One label for both drinks, centred on the station (two side-by-side labels overlap the rice's).</summary>
         public void DrawLabel()
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
-            Draw(gm, soda, GameDatabase.SoftdrinksId, 0f, Lang.T(" bote", " bottles"));
-            Draw(gm, gulaman, GameDatabase.GulamanId, 0.55f, Lang.T(" baso", " cups"));
-        }
-
-        void Draw(GameManager gm, Transform spot, string id, float raise, string unit)
-        {
-            if (spot == null) return;
-            int n = gm.GetPantry(id);
-            bool sel = gm.SelectedItem == id;
+            int soda = gm.GetPantry(GameDatabase.SoftdrinksId), gul = gm.GetPantry(GameDatabase.GulamanId);
+            bool sel = gm.SelectedItem == GameDatabase.SoftdrinksId || gm.SelectedItem == GameDatabase.GulamanId;
             if (gm.CompactLabels)
             {
-                gm.WorldChip(spot.position + Vector3.up * (0.35f + raise * 0.5f), null, n.ToString(), n > 0 ? (sel ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
+                gm.WorldChip(transform.position + Vector3.up * 0.45f, null, soda + " · " + gul,
+                             soda + gul > 0 ? (sel ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
                 return;
             }
-            string text = GameDatabase.DisplayName(id) + "\n" + (n > 0 ? n + unit : Lang.T("ubos", "empty"));
-            Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? spot.position + Vector3.down * (0.45f - raise * 0.4f)
-                                                                      : spot.position + Vector3.up * (labelHeight + raise);
-            gm.WorldLabel(anchor, text, 118f, sel);
+            string text = "Softdrinks " + (soda > 0 ? soda.ToString() : Lang.T("ubos", "out")) + "\n" +
+                          "Gulaman " + (gul > 0 ? gul.ToString() : Lang.T("ubos", "out"));
+            Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? transform.position + Vector3.down * 0.45f
+                                                                      : transform.position + Vector3.up * labelHeight;
+            gm.WorldLabel(anchor, text, 150f, sel);
         }
     }
 }
