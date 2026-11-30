@@ -347,19 +347,19 @@ namespace Carinderia
             switch (State)
             {
                 case CustomerState.Walking:
-                    if (toQueue) Patience -= Time.deltaTime * QueuePatienceRate;
+                    if (toQueue) Patience -= Time.deltaTime * QueuePatienceRate * GameManager.PatienceRate;
                     if (MoveToTarget()) State = toQueue ? CustomerState.Queued : CustomerState.Waiting;
                     break;
 
                 case CustomerState.Queued:
                     FaceTowards(Vector3.forward);
-                    Patience -= Time.deltaTime * QueuePatienceRate;
+                    Patience -= Time.deltaTime * QueuePatienceRate * GameManager.PatienceRate;
                     if (Patience <= 0f) GameManager.Instance.OnCustomerLost(this);
                     break;
 
                 case CustomerState.Waiting:
                     FaceTowards(Vector3.forward); // look at the ulam
-                    Patience -= Time.deltaTime;
+                    Patience -= Time.deltaTime * GameManager.PatienceRate;   // frozen while the first-day guide teaches
                     if (Patience <= 0f) GameManager.Instance.OnCustomerLost(this);
                     break;
 
@@ -375,7 +375,7 @@ namespace Carinderia
                     break;
 
                 case CustomerState.AtTable:
-                    Patience -= Time.deltaTime * (OrderTaken ? TablePatienceAfterOrder : 1f);
+                    Patience -= Time.deltaTime * (OrderTaken ? TablePatienceAfterOrder : 1f) * GameManager.PatienceRate;
                     if (Patience <= 0f) GameManager.Instance.OnTableDinerLost(this);
                     break;
 

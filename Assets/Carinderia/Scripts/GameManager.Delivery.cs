@@ -27,6 +27,8 @@ namespace Carinderia
         readonly Dictionary<string, int> orderCart = new Dictionary<string, int>();
         readonly List<Delivery> inTransit = new List<Delivery>();
         Vector2 orderScroll, quickScroll;
+        // Where the guide points on the Order screen (virtual GUI coords, refreshed every frame the screen is drawn).
+        Rect tutOrderRice, tutOrderQuick, tutOrderPlace;
 
         bool DayDelivery => CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
         public int OrderFeeNow => DayDelivery ? DeliveryFee : 0;
@@ -240,6 +242,11 @@ namespace Carinderia
                 int pending = PendingOf(ing.id);
                 bool isRice = ing.id == GameDatabase.RiceIngredientId;
                 bool riceMissing = isRice && GetPantry(ing.id) + pending + CartOf(ing.id) == 0;
+                if (isRice)
+                {
+                    float sy = view.y + y + 6f - orderScroll.y;
+                    tutOrderRice = sy >= view.y - 4f && sy + 58f <= view.yMax + 4f ? new Rect(view.x + listW - 80f, sy, 62f, 58f) : Rect.zero;
+                }
                 if (riceMissing)   // no rice anywhere: make the row stand out
                     GUI.Box(new Rect(0, y, listW, rowH - 12f), GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.66f), 18f, 20, UiKit.Orange, 4f));
                 else UiKit.RowCard(new Rect(0, y, listW, rowH - 12f));
@@ -272,6 +279,7 @@ namespace Carinderia
                 UiKit.DrawIcon(new Rect(listW - 66, y + 15, 34, 34), "plus", Color.white);
             }
             GUI.EndScrollView();
+            if (!items.Exists(i => i.id == GameDatabase.RiceIngredientId)) tutOrderRice = Rect.zero;
 
             // Right: quick add, total, place order
             float rx = r.xMax - rightW - 26f, ry = top;
@@ -296,6 +304,8 @@ namespace Carinderia
             }
             else quickScroll = Vector2.zero;
             float qx = qScroll ? 0f : rx, qy = qScroll ? 0f : ry;
+            tutOrderQuick = recipes.Count == 0 ? Rect.zero
+                          : qScroll ? new Rect(qView.x, qView.y - quickScroll.y, qW, qH) : new Rect(rx, ry, qW, qH);
             for (int qi = 0; qi < recipes.Count; qi++)
             {
                 var rec = recipes[qi];
@@ -323,6 +333,7 @@ namespace Carinderia
             GUI.Label(new Rect(tot.xMax - 236, ly, 220, 36), GameDatabase.Peso(CartTotal + OrderFeeNow) + "  /  " + GameDatabase.Peso(Data.money),
                       UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleRight));
 
+            tutOrderPlace = new Rect(rx, by, rightW, 84);
             GUI.enabled = CartCount > 0;
             if (GUI.Button(new Rect(rx, by, rightW, 84), Lang.T("I-order (", "Place order (") + CartCount + ")", UiKit.Button(UiKit.Green, 30)))
                 PlaceOrder();

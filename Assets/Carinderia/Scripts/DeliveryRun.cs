@@ -22,6 +22,11 @@ namespace Carinderia
         public float dropPause = 0.35f;     // how long they stand at the drop spot
         public string dropClip;             // e.g. "Place" while handing over / collecting
         public bool Dropped { get; private set; }
+        /// <summary>Called once when they reach the drop spot (before the pause).</summary>
+        public Action onArrive;
+        /// <summary>While this returns true they keep standing at the drop spot (e.g. talking in a story scene).</summary>
+        public Func<bool> hold;
+        public bool Arrived { get; private set; }
 
         Transform bike, seatedRider, walker, walkerVisual, carried;
         CharacterAnimator anim;
@@ -78,6 +83,8 @@ namespace Carinderia
                     if (FollowPath(walkIn, dt))
                     {
                         step = Step.Drop; wait = dropPause;
+                        Arrived = true;
+                        onArrive?.Invoke();
                         if (dropClip != null) walker.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);   // face the counter
                         if (anim != null && dropClip != null) anim.Play(dropClip);
                     }
@@ -85,6 +92,7 @@ namespace Carinderia
 
                 case Step.Drop:
                     if ((wait -= dt) > 0f) break;
+                    if (hold != null && hold()) break;
                     if (carried != null) carried.gameObject.SetActive(false);
                     if (anim != null && dropClip == "Place") anim.Play("Cheer", 0.15f);   // a little wave goodbye
                     Dropped = true;
