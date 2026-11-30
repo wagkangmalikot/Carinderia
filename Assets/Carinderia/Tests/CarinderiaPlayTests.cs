@@ -971,6 +971,34 @@ namespace Carinderia.Tests
             }
         }
 
+        /// <summary>Not part of the normal run (menu "Kain Na/Play Test: Full Counter"): a hands-on session on the TEST
+        /// save. Every dish unlocked and stocked, rice cooked, drinks in, the guide skipped, starting in the counter
+        /// view with customers coming. Play for up to 10 minutes; stop Play mode to end. Your real save is untouched.</summary>
+        [UnityTest, Explicit]
+        public IEnumerator Z_Play_FullCounter()
+        {
+            GameManager.PayImmediately = false;   // the real flow: food stand, then the cashier
+            GameManager.SoldOutSwaps = true;
+            gm.Test_GoToStall();
+            MakeRestaurant();                     // premium dishes need the restaurant
+            gm.Data.money = 80000;
+            foreach (var r in GameDatabase.Recipes) gm.Test_UnlockRecipe(r.id);
+            gm.EndTutorial();
+            gm.ActiveModal = Modal.None;
+            gm.ReceiveIngredient(GameDatabase.SoftdrinksId, 2);
+            gm.ReceiveIngredient(GameDatabase.GulamanId, 2);
+            gm.AddPantry(GameDatabase.RiceIngredientId, 3);
+            gm.RicePot.GetComponent<Tappable>().Tap();   // cook a kilo of rice
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.RicePot.Cups > 0, 20f, "rice to cook");
+            Time.timeScale = 1f;
+            foreach (var t in gm.Trays.Values) t.Add(8, 3);
+            gm.Test_OpenStall();
+            gm.Rig.SetView(CameraView.Counter, true);
+            gm.Toast("TEST SAVE - full counter. Tap a tray, then a customer. Stop Play to end.");
+            yield return new WaitForSecondsRealtime(600f);
+        }
+
         [UnityTest, Explicit]
         public IEnumerator Z_Preview_Extension()
         {

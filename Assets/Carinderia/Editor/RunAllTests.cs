@@ -38,6 +38,16 @@ namespace Carinderia.EditorTools
             }));
         }
 
+        [MenuItem("Kain Na/Play Test: Full Counter")]
+        public static void PlayFullCounter()
+        {
+            ScriptableObject.CreateInstance<TestRunnerApi>().Execute(new ExecutionSettings(new Filter
+            {
+                testMode = TestMode.PlayMode,
+                testNames = new[] { "Carinderia.Tests.CarinderiaPlayTests.Z_Play_FullCounter" },
+            }));
+        }
+
         [MenuItem("Kain Na/Preview Restaurant")]
         public static void PreviewRestaurant()
         {
