@@ -921,6 +921,7 @@ namespace Carinderia.Tests
             gm.Test_BuyKitchenExt();
             gm.Test_BuyDiningExt();
             gm.Test_BuyRenovation();
+            gm.SetStoreName("Kainan ni Aling Nena");
             gm.ActiveModal = Modal.None;
             Directory.CreateDirectory("TestResults");
             foreach (var v in new[] { CameraView.Overview, CameraView.Kitchen, CameraView.Dining })
@@ -930,6 +931,11 @@ namespace Carinderia.Tests
                 ScreenCapture.CaptureScreenshot("TestResults/reno_" + v.ToString().ToLower() + ".png");
                 yield return new WaitForSecondsRealtime(0.5f);
             }
+            gm.Rig.SetView(CameraView.Overview, true);
+            gm.Test_OpenStoreName();
+            yield return new WaitForSecondsRealtime(1f);
+            ScreenCapture.CaptureScreenshot("TestResults/reno_rename.png");
+            yield return new WaitForSecondsRealtime(0.5f);
         }
 
         [UnityTest, Explicit]
@@ -1479,6 +1485,37 @@ namespace Carinderia.Tests
             var c = gm.Spawner.Test_Spawn(Order(("adobo", 2), (GameDatabase.RiceId, 2)));
             Assert.AreEqual(2 * 60 + 2 * GameDatabase.ItemPrice(GameDatabase.RiceId), c.Total);
             Assert.AreEqual(14, GameDatabase.ItemPrice(GameDatabase.RiceId), "rice P12 -> P14");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T58_Signboard_PlayerNamesTheStore()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("signboard needs the Blender-model layout");
+            Assert.AreEqual(SaveData.DefaultStoreName, gm.Data.StoreName, "default name");
+            gm.Data.money = 30000;
+            gm.Data.reputation = 4.5f;
+            gm.Test_BuyThirdBurner();
+            gm.Test_BuyKitchenExt();
+            Assert.IsTrue(gm.Test_BuyRenovation());
+            Assert.AreEqual(SaveData.DefaultStoreName, gm.Builder.SignName, "board shows the default name");
+
+            gm.SetStoreName("  kainan   ni aling  nena! ");
+            Assert.AreEqual("KAINAN NI ALING NENA", gm.Data.storeName, "upper case, single spaces, 20 letters max");
+            Assert.AreEqual("KAINAN NI ALING NENA", gm.Builder.SignName, "board repainted");
+            gm.SetStoreName("Lutong <Bahay> #1");
+            Assert.AreEqual("LUTONG BAHAY 1", gm.Data.StoreName, "odd symbols dropped");
+            gm.SetStoreName("Niño's");
+            Assert.AreEqual("NIÑO'S", gm.Data.StoreName, "Filipino letters and apostrophes kept");
+
+            gm.Builder.SetSignName("SOMETHING ELSE");
+            gm.Builder.ApplyUpgrades(gm.Data);     // what loading the game does
+            Assert.AreEqual("NIÑO'S", gm.Builder.SignName, "the saved name is painted back on");
+
+            gm.SetStoreName("   ");
+            Assert.AreEqual("", gm.Data.storeName, "blank goes back to the default");
+            Assert.AreEqual(SaveData.DefaultStoreName, gm.Builder.SignName);
             yield return null;
         }
 

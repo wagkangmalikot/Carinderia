@@ -13,6 +13,8 @@ namespace Carinderia
         public bool RenovationShown { get; private set; }
 
         GameObject renovation, annexRenovation;
+        TextMesh renoSignText;
+        public string SignName => renoSignText != null ? renoSignText.text : null;
 
         static readonly Color RenoFloor = new Color(0.94f, 0.91f, 0.85f);
         static readonly Color RenoTile = new Color(0.83f, 0.77f, 0.67f);
@@ -44,8 +46,9 @@ namespace Carinderia
             // Wooden signboard over the front, where the tarp hangs.
             var board = ABox("Signboard", new Vector3(0f, 2.42f, -4.08f), new Vector3(4.8f, 0.72f, 0.08f), RenoBoard, t);
             ABox("Signboard trim", new Vector3(0f, 2.42f, -4.125f), new Vector3(4.6f, 0.56f, 0.01f), new Color(0.46f, 0.29f, 0.18f), t);
-            var text = SignText(board.transform, 0.07f);
-            if (text != null) { text.text = "KAIN NA! KAINAN"; text.color = RenoRail; text.transform.localPosition = new Vector3(0f, 0f, -0.9f); }
+            renoSignText = SignText(board.transform, 0.07f);
+            if (renoSignText != null) { renoSignText.color = RenoRail; renoSignText.transform.localPosition = new Vector3(0f, 0f, -0.9f); }
+            SetSignName(SaveData.DefaultStoreName);
             renovation.SetActive(false);
 
             // ---- annex (shown when it's built) ----
@@ -83,8 +86,19 @@ namespace Carinderia
             ABox("Panel rail", new Vector3(at.x, 1.04f, at.z), rail, RenoRail, parent);
         }
 
+        /// <summary>The store name on the signboard. Long names get smaller letters so they still fit the board.</summary>
+        public void SetSignName(string name)
+        {
+            if (renoSignText == null || name == null) return;
+            renoSignText.text = name;
+            float scale = 0.07f * Mathf.Min(1f, 15f / Mathf.Max(1, name.Length));
+            Vector3 s = renoSignText.transform.parent.localScale;
+            renoSignText.transform.localScale = new Vector3(scale / s.x, scale / s.y, scale / s.z);
+        }
+
         void ApplyRenovation(SaveData d)
         {
+            SetSignName(d.StoreName);
             RenovationShown = d.renovated && renovation != null;
             if (renovation != null) renovation.SetActive(d.renovated);
             if (annexRenovation != null) annexRenovation.SetActive(d.renovated && d.AnyExtension);

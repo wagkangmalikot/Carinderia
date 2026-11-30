@@ -232,6 +232,9 @@ namespace Carinderia
         public bool kitchenExt;                                       // store extension: kitchen annex (burners 4 and 5)
         public bool diningExt;                                        // store extension: dining annex (2 tables, 6 seats)
         public bool renovated;                                        // stage 2: renovation (+20% prices, Cozy +2)
+        public string storeName = "";                                 // on the renovation signboard ("" = default)
+        public const string DefaultStoreName = "KAIN NA! KAINAN";
+        public string StoreName => string.IsNullOrEmpty(storeName) ? DefaultStoreName : storeName;
         public bool AnyExtension => kitchenExt || diningExt;
         public bool decorPlants, decorTv, decorLights;                // cozy decorations: each = +1 Cozy
         /// <summary>Cozy points from decorations: +10% tips and +0.01 reputation per closing, each.</summary>

@@ -23,7 +23,8 @@ namespace Carinderia
             if (Data.renovated || !Data.AnyExtension || Data.reputation < RenovationRepNeeded) return;
             Data.renovated = true;
             GameDatabase.PriceMultiplier = RenovationPriceMultiplier;
-            Toast(Lang.T("Bagong-bago ang Kain Na! Kainan! +20% sa presyo, Cozy +2.", "Kain Na! Kainan looks brand new! Prices +20%, Cozy +2."));
+            Toast(Lang.T("Bagong-bago ang tindahan! +20% sa presyo, Cozy +2. Pangalanan ito: \"Palitan ang pangalan\" sa Upgrades.",
+                         "The store looks brand new! Prices +20%, Cozy +2. Name it with \"Rename store\" in Upgrades."));
         }
 
         string RenovationLockText => !Data.AnyExtension ? Lang.T("Extension muna", "Build an extension first")

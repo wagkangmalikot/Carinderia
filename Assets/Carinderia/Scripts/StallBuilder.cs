@@ -96,7 +96,7 @@ namespace Carinderia
             Seats.Clear(); extraTableObjects.Clear(); extraSeats.Clear();
             annexShell.Clear(); annexKitchen.Clear(); annexDining.Clear(); annexSeats.Clear(); annexLand.Clear();
             HasAnnexSite = false;
-            renovation = null; annexRenovation = null; RenovationShown = false;
+            renovation = null; annexRenovation = null; RenovationShown = false; renoSignText = null;
             Tables.Clear();
             RiceCounter = null;
             Drinks = null;

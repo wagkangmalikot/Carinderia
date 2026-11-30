@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -983,8 +983,8 @@ namespace Carinderia
             {
                 case Phase.Prep: DrawPrepBar(w); break;
                 case Phase.Service: DrawServiceBar(w); break;
-                case Phase.Closing: GUI.enabled = true; DrawClosing(w); break;
-                case Phase.Upgrades: GUI.enabled = true; DrawUpgrades(w); break;
+                case Phase.Closing: GUI.enabled = ActiveModal != Modal.StoreName; DrawClosing(w); break;
+                case Phase.Upgrades: GUI.enabled = ActiveModal != Modal.StoreName; DrawUpgrades(w); break;
             }
             GUI.enabled = true;
 
@@ -994,6 +994,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
             else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);
             else if (ActiveModal == Modal.Lender) DrawLenderModal(w);
+            else if (ActiveModal == Modal.StoreName) DrawStoreNameModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)
@@ -1445,7 +1446,7 @@ namespace Carinderia
         void DrawUpgradeRows(Rect area)
         {
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (11 + recipes + 3) * 72f + 44f + 72f + 76f;
+            float contentH = (12 + recipes + 3) * 72f + 44f + 72f + 76f;
             float lw = area.width - 24f;
             UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
@@ -1474,6 +1475,7 @@ namespace Carinderia
                                             "Renovation: new floor, wood panels, windows and signboard (+20% prices, Cozy +2)"),
                            RenovationCost, Data.renovated, BuyRenovation,
                            locked: !Data.renovated && !CanRenovate, lockedText: RenovationLockText);
+            if (Data.renovated) y = StoreNameRow(x, y, lw);
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
             y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
             // Cozy decorations: each +10% tips and a little reputation every day.
