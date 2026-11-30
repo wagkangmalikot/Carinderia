@@ -1122,7 +1122,7 @@ namespace Carinderia
                 var p = visible[i].transform.localPosition;
                 visible[i].transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 if (UsingModels || spacing < 2f) visible[i].labelHeight = LabelRowHeight(i, slots);
-                visible[i].counterRow = slots >= 8 ? i % 2 : 0;
+                visible[i].counterSpan = spacing;
             }
             if (RiceCounter != null)
             {
@@ -1130,7 +1130,7 @@ namespace Carinderia
                 var p = RiceCounter.transform.localPosition;
                 RiceCounter.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 RiceCounter.labelHeight = UsingModels || spacing < 2f ? LabelRowHeight(i, slots) : 0.35f;
-                RiceCounter.counterRow = slots >= 8 ? i % 2 : 0;
+                RiceCounter.counterSpan = spacing;
             }
             if (Drinks != null)
             {
@@ -1138,7 +1138,7 @@ namespace Carinderia
                 var p = Drinks.transform.localPosition;
                 Drinks.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 Drinks.labelHeight = UsingModels || spacing < 2f ? LabelRowHeight(i, slots) : 0.35f;
-                Drinks.counterRow = slots >= 8 ? i % 2 : 0;
+                Drinks.counterSpan = spacing;
             }
             // Crowded counter (many dishes unlocked): shrink everything a little so the trays don't overlap.
             float fit = UsingModels ? Mathf.Clamp(spacing / 1.1f, 0.75f, 1f) : 1f;

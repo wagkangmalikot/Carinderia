@@ -874,6 +874,21 @@ namespace Carinderia
             return Rig.AreaOf(world) == here;
         }
 
+        /// <summary>Counter close-up name tag: short name over a big count, sized to the gap to the next item on the
+        /// counter (span, in metres) so a full counter shows one tidy row. Red when empty, yellow when selected.</summary>
+        public void CounterTag(Vector3 world, string name, string count, float span, bool selected, bool empty)
+        {
+            if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return;
+            float w = 120f;
+            if (WorldToGui(world + Vector3.right * span, out Vector2 q)) w = Mathf.Clamp(Mathf.Abs(q.x - p.x) - 6f, 60f, 120f);
+            const float h = 54f;
+            var r = KeepClearOfHud(new Rect(p.x - w / 2f, p.y, w, h));
+            Color fill = selected ? UiKit.Yellow : empty ? new Color(1f, 0.86f, 0.82f) : UiKit.Card;
+            GUI.Box(r, GUIContent.none, UiKit.Slice(fill, 14f, 14, empty ? UiKit.Red : UiKit.CardEdge, 2f));
+            GUI.Label(new Rect(r.x + 2f, r.y + 3f, r.width - 4f, 22f), name, UiKit.Label(w < 80f ? 14 : 16, UiKit.Brown, TextAnchor.MiddleCenter, true));
+            GUI.Label(new Rect(r.x + 2f, r.y + 23f, r.width - 4f, 28f), count, UiKit.Label(22, empty ? UiKit.Red : UiKit.DarkGreen, TextAnchor.MiddleCenter, true));
+        }
+
         public void WorldLabel(Vector3 world, string text, float width = 150f, bool highlight = false)
         {
             if (!LabelInView(world)) return;

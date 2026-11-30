@@ -5,8 +5,9 @@ namespace Carinderia
     /// <summary>Display tray of one ulam on the counter. Tap to select that dish for serving.</summary>
     public class DishTray : MonoBehaviour
     {
-        /// <summary>Counter close-up: labels on a full counter alternate between two rows (set by StallBuilder).</summary>
-        public int counterRow;
+        /// <summary>Distance to the next item on the counter (set by StallBuilder): the counter close-up's name tag is
+        /// sized to fit that gap, so tags sit in one row without overlapping.</summary>
+        public float counterSpan = 1.1f;
         public RecipeDef Recipe { get; private set; }
         public int Servings { get; private set; }
         public float AvgStars { get; private set; }
@@ -89,11 +90,16 @@ namespace Carinderia
                     Servings > 0 ? (selected ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
                 return;
             }
-            Vector3 anchor = rig != null && rig.FacingCustomers ? transform.position + Vector3.down * (0.45f + 0.3f * counterRow)
-                                                                : transform.position + Vector3.up * labelHeight;
+            if (rig != null && rig.FacingCustomers)   // counter close-up: a compact tag on the counter front, one row
+            {
+                GameManager.Instance.CounterTag(transform.position + Vector3.down * 0.45f, Recipe.ShortName, Servings.ToString(),
+                                                counterSpan, selected, Servings <= 0);
+                return;
+            }
+            Vector3 anchor = transform.position + Vector3.up * labelHeight;
             GameManager.Instance.WorldLabel(anchor,
                 Recipe.name + "\n" + Servings + Lang.T(" serving", (Servings == 1 ? " serving" : " servings")) + stars,
-                rig != null && rig.FacingCustomers ? Mathf.Min(labelWidth, 104f) : labelWidth, selected);   // counter view: narrower so neighbours don't overlap
+                labelWidth, selected);
         }
     }
 }

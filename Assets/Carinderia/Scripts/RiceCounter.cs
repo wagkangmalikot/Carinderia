@@ -9,8 +9,9 @@ namespace Carinderia
     /// </summary>
     public class RiceCounter : MonoBehaviour
     {
-        /// <summary>Counter close-up: labels on a full counter alternate between two rows (set by StallBuilder).</summary>
-        public int counterRow;
+        /// <summary>Distance to the next item on the counter (set by StallBuilder): the counter close-up's name tag is
+        /// sized to fit that gap, so tags sit in one row without overlapping.</summary>
+        public float counterSpan = 1.1f;
         public float labelHeight = 0.35f;
         public float labelWidth = 118f;
         GameObject riceMound;
@@ -53,9 +54,13 @@ namespace Carinderia
             }
             string text = cups > 0 ? Lang.T("Kanin\n" + cups + " tasa", "Rice\n" + cups + (cups == 1 ? " cup" : " cups"))
                                    : Lang.T("Kanin\nubos", "Rice\nempty");
-            Vector3 anchor = gm.Rig != null && gm.Rig.FacingCustomers ? transform.position + Vector3.down * (0.45f + 0.3f * counterRow)
-                                                                      : transform.position + Vector3.up * labelHeight;
-            gm.WorldLabel(anchor, text, gm.Rig != null && gm.Rig.FacingCustomers ? Mathf.Min(labelWidth, 104f) : labelWidth, gm.SelectedItem == GameDatabase.RiceId);
+            if (gm.Rig != null && gm.Rig.FacingCustomers)
+            {
+                gm.CounterTag(transform.position + Vector3.down * 0.45f, Lang.T("Kanin", "Rice"), cups.ToString(), counterSpan,
+                              gm.SelectedItem == GameDatabase.RiceId, cups <= 0);
+                return;
+            }
+            gm.WorldLabel(transform.position + Vector3.up * labelHeight, text, labelWidth, gm.SelectedItem == GameDatabase.RiceId);
         }
     }
 }

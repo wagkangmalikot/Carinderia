@@ -41,6 +41,8 @@ namespace Carinderia
         public string[] stepsEn; // English
         public string[] Steps => Lang.English && stepsEn != null ? stepsEn : steps;
         public bool merienda;    // afternoon snack (turon, banana cue): sold 3-5 PM, not with rice
+        public string shortName; // for tight spots (the counter close-up's name tags); defaults to name
+        public string ShortName => string.IsNullOrEmpty(shortName) ? name : shortName;
         public bool premium;     // restaurant dish (lechon kawali, kare-kare): can only be unlocked once you're a restaurant
     }
 
@@ -135,7 +137,7 @@ namespace Carinderia
             // Premium dishes (restaurant only): pricier plates that the sit-down crowd loves
             new RecipeDef
             {
-                id = "lechonkawali", name = "Lechon kawali", pricePerServing = 85, unlockCost = 1500, servingsPerBatch = 6, cookSeconds = 8f,
+                id = "lechonkawali", name = "Lechon kawali", shortName = "Lechon", pricePerServing = 85, unlockCost = 1500, servingsPerBatch = 6, cookSeconds = 8f,
                 color = new Color(0.78f, 0.52f, 0.25f), premium = true,
                 ingredients = new Dictionary<string, int> { { "liempo", 1 }, { "bawang", 1 }, { "mantika", 1 }, { "lechon_sauce", 1 } },
                 steps = new[] { "Pakuluan ang liempo", "Iprito hanggang lumutong", "Hiwain at ihain kasama ang sarsa" },
@@ -152,7 +154,7 @@ namespace Carinderia
             // Merienda (unlock one in Upgrades to open the 3-5 PM merienda rush)
             new RecipeDef
             {
-                id = "bananacue", name = "Banana cue", pricePerServing = 15, unlockCost = 350, servingsPerBatch = 8, cookSeconds = 5f,
+                id = "bananacue", name = "Banana cue", shortName = "B. cue", pricePerServing = 15, unlockCost = 350, servingsPerBatch = 8, cookSeconds = 5f,
                 color = new Color(0.85f, 0.55f, 0.2f), merienda = true,
                 ingredients = new Dictionary<string, int> { { "saba", 1 }, { "asukal", 1 }, { "mantika", 1 } },
                 steps = new[] { "Iprito ang saba", "Ibudbod ang asukal", "Ituhog sa stick" },
