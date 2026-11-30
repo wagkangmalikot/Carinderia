@@ -28,6 +28,16 @@ namespace Carinderia.EditorTools
             ScriptableObject.CreateInstance<TestRunnerApi>().Execute(new ExecutionSettings(new Filter { testMode = TestMode.PlayMode }));
         }
 
+        [MenuItem("Kain Na/Preview Store Extension")]
+        public static void PreviewExtension()
+        {
+            ScriptableObject.CreateInstance<TestRunnerApi>().Execute(new ExecutionSettings(new Filter
+            {
+                testMode = TestMode.PlayMode,
+                testNames = new[] { "Carinderia.Tests.CarinderiaPlayTests.Z_Preview_Extension" },
+            }));
+        }
+
         class Report : ICallbacks
         {
             public void RunStarted(ITestAdaptor testsToRun)

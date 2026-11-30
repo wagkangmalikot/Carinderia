@@ -217,6 +217,9 @@ namespace Carinderia
         public bool staffCleaner, staffStocker, staffCook;            // hired helpers (each does one job)
         public bool tutorialDone;                                     // first-day guide finished or skipped
         public bool extraTable;                                       // 3rd dining table (3 more seats)
+        public bool kitchenExt;                                       // store extension: kitchen annex (burners 4 and 5)
+        public bool diningExt;                                        // store extension: dining annex (2 tables, 6 seats)
+        public bool AnyExtension => kitchenExt || diningExt;
         public bool decorPlants, decorTv, decorLights;                // cozy decorations: each = +1 Cozy
         /// <summary>Cozy points from decorations: +10% tips and +0.01 reputation per closing, each.</summary>
         public int Cozy => (decorPlants ? 1 : 0) + (decorTv ? 1 : 0) + (decorLights ? 1 : 0) + Mathf.Min(4, decor.Count / 2);

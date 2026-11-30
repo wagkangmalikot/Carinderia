@@ -59,6 +59,7 @@ namespace Carinderia
             var data = gm.Data;
             float interval = Mathf.Lerp(11f, 5f, data.reputation / 5f);
             if (data.hasSignage) interval *= 0.85f;
+            if (data.diningExt) interval *= 0.9f;   // bigger store: a few more people come in
             interval /= gm.EventCrowd;          // payday / fiesta: more people
             if (gm.IsMerienda) interval *= 1.25f;   // merienda is a smaller rush
             nextSpawn = Time.time + interval * Random.Range(0.8f, 1.2f);

@@ -144,13 +144,7 @@ namespace Carinderia
             Builder.Build(this);
             Builder.ApplyUpgrades(Data);
             RebuildDecor();
-            float aspect = Mathf.Max(1f, Cam.aspect);
-            Rig.Init(Cam, Builder.KitchenFocus, Builder.DiningFocus, Builder.CounterFocus,
-                     Mathf.Max(Builder.KitchenHalfWidth / aspect, 1.9f),
-                     Mathf.Max(Builder.DiningHalfWidth / aspect, 1.8f),
-                     Mathf.Max(Builder.CounterHalfWidth / aspect, 2.1f),
-                     Builder.StorageFocus,
-                     Mathf.Max(Builder.StorageHalfWidth / aspect, 2.4f));
+            InitCameraViews();
             if (Builder.Drawer != null) Rig.SetCashierShot(Builder.Drawer.Focus, 0.95f);
             Rig.KitchenEdgeZ = Builder.KitchenEdgeZ;
             Rig.CounterEdgeZ = Builder.CounterEdgeZ;
@@ -1376,13 +1370,33 @@ namespace Carinderia
             foreach (var t in Trays.Values) t.Clear();
         }
 
+        /// <summary>Close-up shots for the current stall layout. Runs at start and again when the store grows.</summary>
+        void InitCameraViews()
+        {
+            float aspect = Mathf.Max(1f, Cam.aspect);
+            Rig.Init(Cam, Builder.KitchenFocus, Builder.DiningFocus, Builder.CounterFocus,
+                     Mathf.Max(Builder.KitchenHalfWidth / aspect, 1.9f),
+                     Mathf.Max(Builder.DiningHalfWidth / aspect, 1.8f),
+                     Mathf.Max(Builder.CounterHalfWidth / aspect, 2.1f),
+                     Builder.StorageFocus,
+                     Mathf.Max(Builder.StorageHalfWidth / aspect, 2.4f),
+                     Builder.OverviewSize > 0f ? Builder.OverviewPos : (Vector3?)null, Builder.OverviewSize);
+        }
+
         bool TryBuyUpgrade(int cost, System.Action apply)
         {
             if (Data.money < cost) { Sfx.Play("wrong"); return false; }
             Data.money -= cost;
+            bool kitchenBefore = Data.kitchenExt, diningBefore = Data.diningExt;
             apply();
             Sfx.Play("unlock");
             Builder.ApplyUpgrades(Data);
+            if (Data.kitchenExt != kitchenBefore || Data.diningExt != diningBefore)
+            {
+                var view = Rig.View;
+                InitCameraViews();          // the close-ups widen to take in the annex
+                if (view != CameraView.Overview) Rig.SetView(view);
+            }
             SaveGame();
             return true;
         }
@@ -1429,7 +1443,7 @@ namespace Carinderia
         void DrawUpgradeRows(Rect area)
         {
             int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (8 + recipes + 3) * 72f + 44f + 72f + 76f;
+            float contentH = (10 + recipes + 3) * 72f + 44f + 72f + 76f;
             float lw = area.width - 24f;
             UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
@@ -1448,6 +1462,12 @@ namespace Carinderia
             y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
             y = UpgradeRow(x, y, lw, Lang.T("Ikalawang pwesto sa counter (2 customer sabay)", "2nd serving spot (serve 2 at once)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
             y = UpgradeRow(x, y, lw, Lang.T("Dagdag na mesa (3 pang upuan para sa kakain dito)", "Extra dining table (3 more seats for dine-in)"), 900, Data.extraTable, () => Data.extraTable = true);
+            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na kusina: ika-4 at ika-5 na kalan", "Kitchen extension: 4th and 5th burners"),
+                           KitchenExtCost, Data.kitchenExt, BuyKitchenExt,
+                           locked: Data.burners < 3, lockedText: Lang.T("Ika-3 kalan muna", "Get the 3rd burner first"));
+            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na kainan: 2 mesa (+6 upuan, mas maraming customer)", "Dining extension: 2 tables (+6 seats, more customers)"),
+                           DiningExtCost, Data.diningExt, BuyDiningExt,
+                           locked: !Data.extraTable, lockedText: Lang.T("Dagdag na mesa muna", "Get the extra table first"));
             y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
             y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
             // Cozy decorations: each +10% tips and a little reputation every day.
@@ -1509,7 +1529,8 @@ namespace Carinderia
             }
         }
 
-        float UpgradeRow(float x, float y, float lw, string label, int cost, bool owned, System.Action apply, string ownedText = null)
+        float UpgradeRow(float x, float y, float lw, string label, int cost, bool owned, System.Action apply, string ownedText = null,
+                         bool locked = false, string lockedText = null)
         {
             UiKit.RowCard(new Rect(x, y, lw, 64f));
             GUI.Label(new Rect(x + 16, y + 4, lw - 280, 52), label, UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleLeft));
@@ -1517,6 +1538,11 @@ namespace Carinderia
             {
                 UiKit.DrawIcon(new Rect(x + lw - 236, y + 12, 34, 34), "check", UiKit.DarkGreen);
                 GUI.Label(new Rect(x + lw - 196, y + 4, 190, 52), ownedText ?? Lang.T("Meron na", "Owned"), UiKit.Label(22, UiKit.DarkGreen, TextAnchor.MiddleLeft, true));
+            }
+            else if (locked)   // needs another upgrade first
+            {
+                UiKit.DrawIcon(new Rect(x + lw - 236, y + 15, 28, 28), "upgrade", UiKit.Muted);
+                GUI.Label(new Rect(x + lw - 202, y + 4, 196, 56), lockedText + "\n" + GameDatabase.Peso(cost), UiKit.Label(18, UiKit.Muted, TextAnchor.MiddleLeft, true));
             }
             else
             {

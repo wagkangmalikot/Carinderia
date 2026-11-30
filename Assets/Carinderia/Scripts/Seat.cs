@@ -24,6 +24,8 @@ namespace Carinderia
         public GameObject plate;
         public bool dirty;              // a used plate is still on the table
         public DiningTable table;
+        public float doorX;             // x of the entrance diners use (main dining door or the annex front)
+        public bool annex;              // in the dining extension (outside the stall's right wall)
 
         // A seat can be offered when nobody is on it, its plate is gone and its table is wiped.
         public bool locked;             // part of an upgrade not bought yet (the extra table)

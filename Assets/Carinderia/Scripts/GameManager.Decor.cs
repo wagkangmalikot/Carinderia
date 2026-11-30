@@ -23,7 +23,12 @@ namespace Carinderia
             new DecorZone { origin = new Vector2(3.4f, -1.45f), nx = 1,  nz = 4 },   // dining: right side
             new DecorZone { origin = new Vector2(-6.0f, -4.3f), nx = 3,  nz = 5 },   // yard: front-left
             new DecorZone { origin = new Vector2(4.35f, -4.3f), nx = 2,  nz = 5 },   // yard: front-right
+            new DecorZone { origin = new Vector2(4.2f, 0.7f),   nx = 7,  nz = 1 },   // dining extension: along its back
         };
+        const int AnnexDecorZone = 4;
+
+        /// <summary>The dining extension's spot only opens once it's built.</summary>
+        bool DecorZoneOpen(int zone) => zone != AnnexDecorZone || Data.diningExt;
 
         public bool DecorMode { get; private set; }
         public bool CanDecorate => Builder != null && Builder.UsingModels;
@@ -96,6 +101,7 @@ namespace Carinderia
         {
             Footprint(d, out int fw, out int fd);
             var z = DecorZones[d.zone];
+            if (!DecorZoneOpen(d.zone)) return false;
             if (d.ix < 0 || d.iz < 0 || d.ix + fw > z.nx || d.iz + fd > z.nz) return false;
             foreach (var o in Data.decor)
             {

@@ -35,6 +35,9 @@ namespace Carinderia
         Camera cam;
         Shot overview, kitchen, dining, counter, storage, cashier, target;
         bool hasCashier;
+        bool hasOverviewAngle;
+        Quaternion overviewRot;
+        float overviewNear;
 
         /// <summary>Close-up looking down at the cash drawer (with the customer just behind it), used while paying.</summary>
         public void SetCashierShot(Vector3 focus, float size)
@@ -49,10 +52,15 @@ namespace Carinderia
 
         /// <summary>Call after the stall is built. Focus points are where each close-up centres.</summary>
         public void Init(Camera camera, Vector3 kitchenFocus, Vector3 diningFocus, Vector3 counterFocus,
-                         float kitchenSize, float diningSize, float counterSize, Vector3 storageFocus, float storageSize)
+                         float kitchenSize, float diningSize, float counterSize, Vector3 storageFocus, float storageSize,
+                         Vector3? overviewPos = null, float overviewSize = 0f)
         {
             cam = camera;
-            overview = new Shot { pos = cam.transform.position, rot = cam.transform.rotation, size = cam.orthographicSize, near = cam.nearClipPlane };
+            // The overview's angle and near plane come from the camera as the stall left it, the first time only:
+            // a later Init (the store grew) may run while zoomed in, so it reuses them.
+            if (!hasOverviewAngle) { overviewRot = cam.transform.rotation; overviewNear = cam.nearClipPlane; hasOverviewAngle = true; }
+            overview = new Shot { pos = overviewPos ?? cam.transform.position, rot = overviewRot,
+                                  size = overviewSize > 0f ? overviewSize : cam.orthographicSize, near = overviewNear };
             kitchen = Aim(kitchenFocus, 48f, kitchenSize);   // steeper: look down into the pots
             dining = Aim(diningFocus, 55f, diningSize);      // top-down-ish: see plates, table tops and the floor
             // Counter: the vendor's view. Camera behind the counter looking out to the street, so you see

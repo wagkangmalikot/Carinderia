@@ -54,13 +54,13 @@ namespace Carinderia
                 case State.Idle:
                 case State.Returning:
                     if (working && FindJob(gm)) { state = State.Walking; break; }
-                    if (state == State.Returning && Move(home, dt)) state = State.Idle;
+                    if (state == State.Returning && Go(home, dt)) state = State.Idle;
                     if (state == State.Idle) Face(IdleFacing());
                     break;
 
                 case State.Walking:
                     if (!stillNeeded()) { state = State.Returning; break; }
-                    if (Move(target, dt)) { state = State.Working; workLeft = WorkTime; }
+                    if (Go(target, dt)) { state = State.Working; workLeft = WorkTime; }
                     break;
 
                 case State.Working:
@@ -169,6 +169,30 @@ namespace Carinderia
         }
 
         Vector3 IdleFacing() => Role == StaffRole.Cook ? Vector3.forward : Vector3.back;
+
+        // Corners to walk through first (around the stall wall to the dining extension), for routeTo.
+        readonly System.Collections.Generic.List<Vector3> route = new System.Collections.Generic.List<Vector3>();
+        Vector3 routeTo = new Vector3(float.NaN, 0f, 0f);
+
+        /// <summary>Walk to a spot, taking a detour if a wall is in the way. True on arrival.</summary>
+        bool Go(Vector3 to, float dt)
+        {
+            if ((to - routeTo).sqrMagnitude > 0.0001f || float.IsNaN(routeTo.x))
+            {
+                routeTo = to;
+                route.Clear();
+                var b = GameManager.Instance != null ? GameManager.Instance.Builder : null;
+                if (b != null) route.AddRange(b.StaffRoute(transform.position, to));
+            }
+            if (route.Count > 0)
+            {
+                Vector3 leg = route[0];
+                leg.y = transform.position.y;
+                if (Move(leg, dt)) route.RemoveAt(0);
+                return false;
+            }
+            return Move(to, dt);
+        }
 
         bool Move(Vector3 to, float dt)
         {

@@ -108,9 +108,11 @@ namespace Carinderia.Tests
             Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
             Assert.AreEqual(6, gm.Trays.Count, "4 ulam + 2 merienda trays built");
             Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "2 unlocked at the start");
-            Assert.AreEqual(3, gm.Burners.Count, "3 burners (3rd is an upgrade)");
+            Assert.AreEqual(5, gm.Burners.Count, "5 burners (3rd is an upgrade, 4th and 5th come with the kitchen extension)");
             Assert.IsTrue(gm.Burners[0].gameObject.activeInHierarchy);
             Assert.IsFalse(gm.Burners[2].gameObject.activeInHierarchy, "3rd burner hidden until bought");
+            Assert.IsFalse(gm.Burners[3].gameObject.activeInHierarchy || gm.Burners[4].gameObject.activeInHierarchy, "extension burners hidden");
+            Assert.AreEqual(6, gm.Builder.Seats.Count(st => !st.locked), "annex seats locked");
             Assert.IsNotNull(gm.RicePot);
             Assert.AreEqual(6, gm.Builder.OpenSeatCount, "2 tables x 3 seats (the 3rd table is an upgrade)");
             Assert.AreEqual(1, gm.GetPantry(GameDatabase.RiceIngredientId), "starter rice");
@@ -902,6 +904,29 @@ namespace Carinderia.Tests
             yield return new WaitForSecondsRealtime(20f);
         }
 
+        /// <summary>Not part of the normal run (menu "Kain Na/Preview Store Extension"): builds both halves of the
+        /// store extension on the test save and writes screenshots of the overview, kitchen and dining views to
+        /// TestResults/ext_*.png. Your real game is untouched.</summary>
+        [UnityTest, Explicit]
+        public IEnumerator Z_Preview_Extension()
+        {
+            gm.Test_GoToStall();
+            gm.Data.money = 20000;
+            gm.Test_BuyThirdBurner();
+            gm.Test_BuyExtraTable();
+            gm.Test_BuyKitchenExt();
+            gm.Test_BuyDiningExt();
+            gm.ActiveModal = Modal.None;
+            Directory.CreateDirectory("TestResults");
+            foreach (var v in new[] { CameraView.Overview, CameraView.Kitchen, CameraView.Dining })
+            {
+                gm.Rig.SetView(v, true);
+                yield return new WaitForSecondsRealtime(1.5f);
+                ScreenCapture.CaptureScreenshot("TestResults/ext_" + v.ToString().ToLower() + ".png");
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+        }
+
         [UnityTest]
         public IEnumerator T35_Music_LoopsAndCanBeTurnedOff()
         {
@@ -1340,6 +1365,60 @@ namespace Carinderia.Tests
             Assert.IsFalse(gm.DecorMode);
             gm.RebuildDecor();
             Assert.AreEqual(2, gm.Data.decor.Count, "kept after rebuilding (save/load)");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T55_Extension_KitchenAddsBurners4And5()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("store extension needs the Blender-model layout");
+            gm.Data.money = 20000;
+            Assert.IsFalse(gm.Test_BuyKitchenExt(), "locked until the 3rd burner is bought");
+            Assert.AreEqual(20000, gm.Data.money, "nothing charged while locked");
+            Assert.IsTrue(gm.Test_BuyThirdBurner());
+            Assert.AreEqual(5, gm.Burners.Count, "burners 4 and 5 are built (hidden)");
+            Assert.IsFalse(gm.Burners[3].gameObject.activeInHierarchy, "4th burner hidden until the extension is bought");
+            float halfBefore = gm.Builder.KitchenHalfWidth;
+            Assert.IsTrue(gm.Test_BuyKitchenExt(), "kitchen extension can be bought");
+            Assert.AreEqual(20000 - 1500 - GameManager.KitchenExtCost, gm.Data.money);
+            Assert.IsTrue(gm.Burners[3].gameObject.activeInHierarchy && gm.Burners[4].gameObject.activeInHierarchy, "burners 4 and 5 appear");
+            Assert.Greater(gm.Builder.KitchenHalfWidth, halfBefore, "kitchen close-up widens to show the annex");
+            Assert.AreEqual(CameraView.Kitchen, gm.Rig.AreaOf(gm.Burners[4].transform.position), "annex stove counts as kitchen");
+            Assert.IsTrue(gm.Builder.Seats.Where(s => s.annex).All(s => s.locked), "dining annex still closed");
+
+            // cook in the annex
+            var b = gm.Burners[4];
+            b.StartCooking(GameDatabase.GetRecipe("adobo"), 3);
+            Assert.AreNotEqual(BurnerState.Empty, b.State, "the 5th burner cooks");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T56_Extension_DiningAddsSeatsAndDinersWalkIn()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("store extension needs the Blender-model layout");
+            gm.Data.money = 20000;
+            Assert.IsFalse(gm.Test_BuyDiningExt(), "locked until the extra table is bought");
+            Assert.IsTrue(gm.Test_BuyExtraTable());
+            int open = gm.Builder.OpenSeatCount;
+            Assert.IsTrue(gm.Test_BuyDiningExt(), "dining extension can be bought");
+            Assert.AreEqual(open + 6, gm.Builder.OpenSeatCount, "6 more seats");
+            Assert.Greater(gm.Builder.DiningHalfWidth, 3.2f, "dining close-up widens");
+
+            // a diner headed for an annex seat walks in through the annex front, not the main dining door
+            var seat = gm.Builder.Seats.First(s => s.annex);
+            Assert.AreEqual(CameraView.Dining, gm.Rig.AreaOf(seat.position), "annex tables are part of the dining area");
+            var path = gm.Builder.PathToSeat(new Vector3(3.3f, 0f, -4.4f), seat);
+            Assert.IsTrue(path.All(p => p.x > -0.5f), "never walks over to the left-side dining door");
+            Assert.AreEqual(seat.position, path[path.Count - 1]);
+
+            // staff detour around the stall's right wall to reach it
+            var legs = gm.Builder.StaffRoute(new Vector3(0f, 0.12f, -1f), seat.position);
+            Assert.AreEqual(4, legs.Count, "around the front of the wall");
+            Assert.IsTrue(legs.Exists(p => p.z < -4f), "passes in front of the wall's end");
+            Assert.AreEqual(0, gm.Builder.StaffRoute(new Vector3(0f, 0.12f, -1f), new Vector3(1f, 0.12f, 0f)).Count, "no detour inside the stall");
             yield return null;
         }
 

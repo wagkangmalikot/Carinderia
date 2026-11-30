@@ -9,7 +9,7 @@ namespace Carinderia
     /// - Otherwise it builds the gray box out of primitives (BuildGrayBox).
     /// Camera is south (-Z) looking north: back wall and kitchen at +Z, counter and customers at -Z.
     /// </summary>
-    public class StallBuilder : MonoBehaviour
+    public partial class StallBuilder : MonoBehaviour
     {
         // Layout values the customer spawner reads (set by whichever build runs).
         public bool UsingModels { get; private set; }
@@ -94,6 +94,8 @@ namespace Carinderia
             gm.Burners.Clear();
             thirdBurnerObjects.Clear();
             Seats.Clear(); extraTableObjects.Clear(); extraSeats.Clear();
+            annexShell.Clear(); annexKitchen.Clear(); annexDining.Clear(); annexSeats.Clear(); annexLand.Clear();
+            HasAnnexSite = false;
             Tables.Clear();
             RiceCounter = null;
             Drinks = null;
@@ -125,7 +127,7 @@ namespace Carinderia
             }
             UsingModels = models;
             Outline.ApplyTo(root);     // ink lines on the pieces built in code (models bring their own)
-            if (models) Surroundings.Build(root, floorY);   // the barangay around the stall
+            if (models) CollectAnnexLand(Surroundings.Build(root, floorY));   // the barangay around the stall
         }
 
         void SetupCamera(GameManager gm, float orthoSize, Vector3 pos)
@@ -140,6 +142,7 @@ namespace Carinderia
             cam.orthographic = true;
             cam.orthographicSize = orthoSize;
             cam.transform.position = pos;
+            OverviewSize = orthoSize; OverviewPos = pos;
             cam.transform.rotation = Quaternion.Euler(40f, 0f, 0f);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.5f, 0.76f, 0.97f);   // clear blue sky
@@ -310,6 +313,7 @@ namespace Carinderia
             }
             BuildDecor(floor);
             BuildDiningDoor(floor);
+            BuildAnnex(gm, floor, tableScale, tableTop, potY);
         }
 
         // ---- Cozy decorations (bought in Upgrades) ----------------------------------------------
@@ -402,7 +406,7 @@ namespace Carinderia
         public void SetFiesta(bool on) { if (banderitas != null) banderitas.SetActive(on); }
         public bool FiestaShown => banderitas != null && banderitas.activeSelf;
 
-        void AddSeat(Vector3 pos, Vector3 table)
+        void AddSeat(Vector3 pos, Vector3 table, bool annex = false)
         {
             Vector3 d = table - pos;
             float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
@@ -411,6 +415,8 @@ namespace Carinderia
             var seat = new Seat { position = pos, yaw = yaw, tableCenter = table, approach = new System.Collections.Generic.List<Vector3>() };
             seat.table = Tables.Find(t => (t.center - table).sqrMagnitude < 0.01f);
             if (seat.table != null) seat.table.seats.Add(seat);
+            seat.annex = annex;
+            seat.doorX = annex ? AnnexDoorX : DiningDoorX;
             if (pos.z < table.z)
             {
                 // Front chair: straight up from the lane
@@ -459,7 +465,7 @@ namespace Carinderia
 
         public System.Collections.Generic.List<Vector3> PathToSeat(Vector3 from, Seat seat)
         {
-            float gx = DiningDoorX;
+            float gx = seat.doorX;
             var path = new System.Collections.Generic.List<Vector3>
             {
                 new Vector3(from.x, from.y, WalkwayZ),   // step back from the counter, behind the waiting line
@@ -473,7 +479,7 @@ namespace Carinderia
 
         public System.Collections.Generic.List<Vector3> PathFromSeat(Seat seat, Vector3 exit)
         {
-            float gx = DiningDoorX;
+            float gx = seat.doorX;
             var path = new System.Collections.Generic.List<Vector3>();
             for (int i = seat.approach.Count - 1; i >= 0; i--) path.Add(seat.approach[i]);
             path.Add(new Vector3(gx, floorY, laneZ));
@@ -993,6 +999,7 @@ namespace Carinderia
             foreach (var go in extraTableObjects) if (go != null) go.SetActive(d.extraTable);
             foreach (var s in extraSeats) s.locked = !d.extraTable;
             foreach (var go in thirdBurnerObjects) if (go != null) go.SetActive(d.burners >= 3);
+            ApplyExtension(d);
             if (fan != null) fan.SetActive(d.hasFan);
             if (sign != null) sign.SetActive(d.hasSignage);
             if (decorPlants != null) decorPlants.SetActive(d.decorPlants);
