@@ -15,8 +15,7 @@ namespace Carinderia
         public const int MaxQueue = 6;
         public int SlotCount => slots.Length;
         const float QueueGap = 0.75f;
-        static readonly string[] CustomerModels =
-            { "Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger" };
+        static readonly string[] CustomerModels = CustomerLook.AllTypes;
 
         public bool Spawning;
         public IReadOnlyList<Customer> Active { get { Cleanup(); return active; } }
@@ -135,7 +134,9 @@ namespace Carinderia
             if (layout.UsingModels && ModelLibrary.Has(pick))
             {
                 go = new GameObject("Customer (" + pick + ")");
-                ModelLibrary.Spawn(pick, go.transform, Vector3.zero, 0f, Vector3.one);
+                var look = ModelLibrary.Spawn(pick, go.transform, Vector3.zero, 0f, Vector3.one);
+                // Regulars keep their designed look (so you know them); everyone else gets their own face and colours.
+                CustomerLook.Apply(look, pick, Random.Range(int.MinValue, int.MaxValue), regular != null);
                 var cap = go.AddComponent<CapsuleCollider>();
                 cap.center = new Vector3(0f, 0.72f, 0f);   // chibi: ~1.45 m tall
                 cap.height = 1.45f;

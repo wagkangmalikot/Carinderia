@@ -179,7 +179,7 @@ namespace Carinderia
 
         void CollectMaterials()
         {
-            mats = GetComponentsInChildren<Renderer>(true).Select(r => r.material).ToArray();
+            mats = GetComponentsInChildren<Renderer>().Select(r => r.material).ToArray();   // shown parts only (hidden looks skipped)
             currentTint = new Color(-1f, -1f, -1f, -1f); // force re-tint
         }
 

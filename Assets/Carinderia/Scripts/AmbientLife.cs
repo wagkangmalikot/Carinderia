@@ -13,7 +13,7 @@ namespace Carinderia
         class Mover { public Transform t; public float speed; public float endX; public Renderer[] rends; }
         readonly List<Mover> movers = new List<Mover>();
         float nextWalker = 2f, nextVehicle = 8f;
-        static readonly string[] Walkers = { "Customer_Worker", "Customer_Student", "Customer_Tita", "Customer_Office", "Customer_Vlogger" };
+        static readonly string[] Walkers = CustomerLook.AllTypes;
         static readonly Color[] JeepColors = { new Color(0.85f, 0.25f, 0.22f), new Color(0.2f, 0.45f, 0.8f), new Color(0.95f, 0.75f, 0.2f), new Color(0.75f, 0.77f, 0.8f) };
 
         public int Count => movers.Count;
@@ -53,7 +53,8 @@ namespace Carinderia
             go.transform.position = new Vector3(fromLeft ? -13f : 13f, 0f, WalkerZ + Random.Range(-0.15f, 0.15f));
             go.transform.rotation = Quaternion.Euler(0f, fromLeft ? 90f : -90f, 0f);
             string pick = Walkers[Random.Range(0, Walkers.Length)];
-            var model = ModelLibrary.Spawn(pick, go.transform, Vector3.zero, 0f, Vector3.one * Random.Range(0.92f, 1.03f));
+            var model = ModelLibrary.Spawn(pick, go.transform, Vector3.zero, 0f, Vector3.one);
+            CustomerLook.Apply(model, pick, Random.Range(int.MinValue, int.MaxValue), false);   // own face, colours and height
             if (model == null)
             {
                 var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);

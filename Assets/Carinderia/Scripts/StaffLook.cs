@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Carinderia
 {
     /// <summary>
-    /// Staff looks. The staff models (Tools/Blender/build_staff_faces.py) paint their uniform with palette swatches
+    /// Staff looks. The staff models (Tools/Blender/build_staff_faces.py: big-head chibi, toque / bandana / headband) paint their uniform with palette swatches
     /// nothing else on them uses, so each person gets their own copy of the palette texture with those swatches
     /// repainted: shirt, cap, apron, skin, hair and eye colour. The eyes are separate meshes ("Eyes_happy",
     /// "Eyes_dot"...) and only the chosen style is shown.
@@ -33,7 +33,8 @@ namespace Carinderia
             C(0.46f, 0.28f, 0.17f), C(0.32f, 0.56f, 0.86f), C(0.24f, 0.62f, 0.62f), C(0.35f, 0.62f, 0.3f),
             C(0.55f, 0.35f, 0.75f), C(0.15f, 0.12f, 0.1f),
         };
-        public static readonly string[] Eyes = { "sparkle", "happy", "round", "bead", "dot", "sleepy", "lashes" };
+        public static readonly string[] Eyes = { "sparkle", "happy", "round", "bead", "dot", "sleepy", "lashes",
+                                                 "anime", "tsurime", "tareme", "star", "wink" };
 
         public static string EyeName(string e)
         {
@@ -45,12 +46,20 @@ namespace Carinderia
                 case "bead": return Lang.T("Maliit", "Small");
                 case "dot": return Lang.T("Tuldok", "Dots");
                 case "sleepy": return Lang.T("Antok", "Sleepy");
+                case "anime": return Lang.T("Anime", "Anime");
+                case "tsurime": return Lang.T("Matapang", "Cool");
+                case "tareme": return Lang.T("Malumanay", "Gentle");
+                case "star": return Lang.T("Bituin", "Starry");
+                case "wink": return Lang.T("Kindat", "Wink");
                 default: return Lang.T("Pilik", "Lashes");
             }
         }
 
         // Palette swatch indices (build_assets.PALETTE order; 8 columns x 10 rows)
         const int ShirtSw = 47, CapSw = 53, ApronSw = 52;
+        /// <summary>Hair shine swatch ("hair_hi"): a lighter version of whatever the hair colour is.</summary>
+        public const int HairHighlightSw = 76;
+        public static Color Highlight(Color hair) => Color.Lerp(hair, new Color(1f, 0.97f, 0.93f), hair.grayscale < 0.2f ? 0.28f : 0.4f);
         static int SkinSw(StaffRole r) => r == StaffRole.Cleaner ? 33 : r == StaffRole.Stocker ? 34 : 32;
         static int HairSw(StaffRole r) => r == StaffRole.Cleaner ? 67 : r == StaffRole.Stocker ? 35 : 64;
         static int IrisSw(StaffRole r) => r == StaffRole.Cleaner ? 69 : r == StaffRole.Stocker ? 68 : 70;
@@ -62,9 +71,9 @@ namespace Carinderia
         {
             switch (role)
             {
-                case StaffRole.Cleaner: return new StaffLookData { role = role.ToString(), shirt = 0, cap = 0, apron = 12, skin = 2, hair = 4, iris = 1, eyes = "happy" };
+                case StaffRole.Cleaner: return new StaffLookData { role = role.ToString(), shirt = 0, cap = 6, apron = 12, skin = 2, hair = 2, iris = 1, eyes = "happy" };
                 case StaffRole.Stocker: return new StaffLookData { role = role.ToString(), shirt = 1, cap = 4, apron = 12, skin = 4, hair = 0, iris = 0, eyes = "bead" };
-                default:                return new StaffLookData { role = role.ToString(), shirt = 2, cap = 3, apron = 12, skin = 1, hair = 3, iris = 2, eyes = "sparkle" };
+                default:                return new StaffLookData { role = role.ToString(), shirt = 3, cap = 2, apron = 12, skin = 1, hair = 3, iris = 2, eyes = "sparkle" };
             }
         }
 
@@ -98,6 +107,7 @@ namespace Carinderia
                 Paint(px, t.width, t.height, ApronSw, Pick(Uniform, d.apron));
                 Paint(px, t.width, t.height, SkinSw(role), Pick(Skin, d.skin));
                 Paint(px, t.width, t.height, HairSw(role), Pick(Hair, d.hair));
+                Paint(px, t.width, t.height, HairHighlightSw, Highlight(Pick(Hair, d.hair)));
                 Paint(px, t.width, t.height, IrisSw(role), Pick(Iris, d.iris));
                 t.SetPixels32(px);
                 t.Apply(false);
@@ -128,7 +138,7 @@ namespace Carinderia
         static Color Pick(Color[] list, int i) => list[((i % list.Length) + list.Length) % list.Length];
 
         /// <summary>Repaints one swatch block (works whatever size Unity imported the palette at).</summary>
-        static void Paint(Color32[] px, int w, int h, int swatch, Color c)
+        public static void Paint(Color32[] px, int w, int h, int swatch, Color c)
         {
             int col = swatch % 8, row = swatch / 8;
             int x0 = Mathf.FloorToInt(col / 8f * w), x1 = Mathf.CeilToInt((col + 1) / 8f * w);

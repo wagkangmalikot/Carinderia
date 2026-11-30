@@ -120,16 +120,17 @@ namespace Carinderia
 
             GUI.Label(new Rect(ox, oy, ow, 30f), Lang.T("Mata", "Eyes"), UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
             oy += 34f;
-            float ew = (ow - 6f * 8f) / 7f;
+            const int perRow = 6;   // 12 eye styles: two rows of six
+            float ew = (ow - (perRow - 1) * 8f) / perRow;
             for (int i = 0; i < StaffLook.Eyes.Length; i++)
             {
                 string e = StaffLook.Eyes[i];
                 bool on = (d.eyes ?? StaffLook.Default(lookRole).eyes) == e;
-                var er = new Rect(ox + i * (ew + 8f), oy, ew, 48f);
+                var er = new Rect(ox + (i % perRow) * (ew + 8f), oy + (i / perRow) * 54f, ew, 48f);
                 if (GUI.Button(er, StaffLook.EyeName(e), UiKit.ButtonFor(er, on ? UiKit.Purple : UiKit.Gray, 17)) && !on)
                 { d.eyes = e; changed = true; }
             }
-            oy += 60f;
+            oy += ((StaffLook.Eyes.Length + perRow - 1) / perRow) * 54f + 6f;
 
             float bw = 200f;
             if (GUI.Button(new Rect(ox, r.yMax - 84f, bw, 62f), Lang.T("Ibalik", "Reset"), UiKit.ButtonH(62, UiKit.Gray, 22)))
