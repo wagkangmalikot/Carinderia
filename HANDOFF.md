@@ -38,7 +38,10 @@ Other Kain Na menu items:
 |---|---|
 | `GameManager.cs` | Core loop and phases (Prep → Service → Closing). Service clock, HUD, modals (`Modal` enum), recipe picker ("What will you cook?" with have/need chips, Cook / Cook anyway / Order missing / No time left), upgrades list, `DrawMessage` (message bar that grows to fit its text), `WorldButton` (tap buttons placed over the 3D scene) |
 | `GameManager.Delivery.cs` | Order screen and deliveries: cart, quick add, `ReceiveBox` / `ReceiveIngredient` |
-| `GameManager.Tutorial.cs` | Guide steps: bottom-docked card, Next button plus "Skip guide ›" link. Steps for the delivery wait, the customer order and the rice reminder |
+| `GameManager.Tutorial.cs` | Kid-friendly guide: picture card (Order → Cook → Serve → Get paid), short steps, spotlight + bouncing arrow (`icon_point`), points at the view button when the target is in another view, Order-screen pointers (`OrderGuideStage`: rice → quick add → place order), patience frozen on day 1 (`PatienceRate`, tests set `FreezePatienceInGuide=false`), skip needs 2 taps |
+| `GameManager.Story.cs` | Story scenes: movie bars, talk box with speaker tag, picture, type-on text, Next, choices on the last line; a line can `waitFor` something |
+| `GameManager.LoanScene.cs` | Kuya Raj's loan scene: broke morning (day > 1, no 5-6 loan) or first Loan tap. He rides in (`DeliveryRun.hold/onArrive`), explains 5-6, choices Borrow / Other amounts / No thanks (suki fallback). First collection explained. Tests set `LoanScenes=false` |
+| `GameManager.UiSize.cs` | Text size: `VirtualHeight` 720 / 630 / 560 (Normal / Big / Bigger), Auto = Big on phones; Settings button cycles. `K` follows VirtualHeight. `BeginFit/EndFit` shrink tall fixed panels (recipe picker, mini-game) |
 | `GameManager.SoldOut.cs` | `StockOf`, `FreeServings`. When something sells out, customers swap to another item in the same category (drink↔drink, ulam↔ulam, snack↔snack) or leave |
 | `GameManager.Dining.cs` | Dine-in perks: extra orders (drinks 30%), clean-table tips, reputation |
 | `GameManager.Events.cs` | Fiesta every 7th day, Payday every 15th day (bigger crowd and tips) |

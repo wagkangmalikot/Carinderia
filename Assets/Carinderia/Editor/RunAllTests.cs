@@ -48,6 +48,16 @@ namespace Carinderia.EditorTools
             }));
         }
 
+        [MenuItem("Kain Na/Preview Kids Guide + Loan")]
+        public static void PreviewKidsGuide()
+        {
+            ScriptableObject.CreateInstance<TestRunnerApi>().Execute(new ExecutionSettings(new Filter
+            {
+                testMode = TestMode.PlayMode,
+                testNames = new[] { "Carinderia.Tests.CarinderiaPlayTests.Z_Preview_KidsGuide_Loan" },
+            }));
+        }
+
         [MenuItem("Kain Na/Preview Restaurant")]
         public static void PreviewRestaurant()
         {

@@ -20,7 +20,7 @@ namespace Carinderia
         public void Test_FinishClosing() => FinishClosing();
         public void Test_StartDay() => StartDay();
         public void Test_ContinueFromMenu() => ContinueFromMenu();
-        public bool Test_TutorialOnRiceReminder => TutorialActive && tutorial[TutorialIndex].en.StartsWith("Wait, no rice");
+        public bool Test_TutorialOnRiceReminder => TutorialActive && tutorial[TutorialIndex].en.StartsWith("No rice");
         public void Test_EndLunch() => ServiceTimeLeft = 0.01f;
         public bool Test_BuyDecor(string id) { StartNewDecor(DecorLibrary.Get(id)); return BuySelectedNew(); }
         public UnityEngine.GameObject Test_DecorObject(int i) => decorObjects[i];

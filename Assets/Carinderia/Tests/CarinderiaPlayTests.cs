@@ -29,6 +29,9 @@ namespace Carinderia.Tests
             GameManager.PayImmediately = true;   // most tests pay right at the food stand; T45 checks the cashier line
             GameManager.ShowMainMenuOnStart = false;   // tests start straight in day 1 (T46 checks the title screen)
             GameManager.SoldOutSwaps = false;          // tests give set orders without stocking trays (T47 checks it)
+            GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
+            GameManager.LoanScenes = false;            // Kuya Raj's scenes would pause money tests; T64 plays them
+            PlayerPrefs.DeleteKey("ui_size");          // Auto text size (Normal in the editor); T65 changes it
             GameManager.SaveFileName = "carinderia_test_save.json";
             DeleteTestSave();
             scene = SceneManager.CreateScene("CarinderiaTest_" + Guid.NewGuid().ToString("N"));
@@ -1783,6 +1786,172 @@ namespace Carinderia.Tests
             c.Leave(true);
             yield return null;
             Assert.IsTrue(c.Anim.Current == "Cheer" || c.Anim.Current == "Hop", "happy customers cheer or hop: " + c.Anim.Current);
+        }
+
+        // ---------------------------------------------------------------- kids' guide, loan scene, text size
+        [UnityTest]
+        public IEnumerator T63_Guide_PicturesFirst_FrozenPatience_OrderPointers()
+        {
+            Assert.IsTrue(gm.TutorialActive);
+            Assert.AreEqual(0, gm.TutorialIndex, "the picture card (Order, Cook, Serve, Get paid) comes first");
+            GameManager.FreezePatienceInGuide = true;
+            Assert.AreEqual(0f, GameManager.PatienceRate, "customers wait forever while the day-1 guide teaches");
+            gm.Test_GoToStall();
+            gm.Test_ClearPantry();
+            gm.Data.money = 5000;
+            gm.OpenOrderScreen();
+            yield return null;
+            Assert.AreEqual(0, gm.OrderGuideStage, "order screen: rice first");
+            gm.AddToCart(GameDatabase.GetIngredient(GameDatabase.RiceIngredientId));
+            Assert.AreEqual(1, gm.OrderGuideStage, "then a quick add");
+            gm.AddMissingToCart(GameDatabase.GetRecipe("adobo"));
+            Assert.AreEqual(2, gm.OrderGuideStage, "then place the order");
+            gm.ActiveModal = Modal.None;
+            gm.EndTutorial();
+            Assert.AreEqual(1f, GameManager.PatienceRate, "normal patience once the guide is over");
+            GameManager.FreezePatienceInGuide = false;
+        }
+
+        IEnumerator AdvanceStoryToChoices()
+        {
+            float t = 0f;
+            Time.timeScale = 4f;
+            while (!gm.StoryShowingChoices && t < 25f)
+            {
+                gm.StoryNext();
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Assert.IsTrue(gm.StoryShowingChoices, "the scene reaches Kuya Raj's question");
+        }
+
+        [UnityTest]
+        public IEnumerator T64_LoanScene_RajExplains_BorrowOrDecline()
+        {
+            GameManager.LoanScenes = true;
+            gm.EndTutorial();
+            // Broke morning: Kuya Raj rides in
+            gm.Data.lenderOwed = 0;
+            gm.Data.money = 0;
+            gm.Test_ClearPantry();
+            gm.Test_StartDayAt(4);
+            Assert.IsTrue(gm.LoanSceneActive, "a broke morning starts the loan scene");
+            Assert.AreEqual(Modal.Story, gm.ActiveModal);
+            yield return AdvanceStoryToChoices();
+            Assert.IsTrue(gm.RajAtCounter, "he walked up to the counter before talking");
+            gm.StoryChoose(0);   // borrow the suggested amount
+            Assert.Greater(gm.Data.lenderOwed, 0, "borrowed");
+            Assert.Greater(gm.Data.money, 0, "money to buy ingredients");
+            Assert.IsTrue(gm.StoryActive, "he says goodbye and reminds you about the hulog");
+            gm.StoryNext(); gm.StoryNext();
+            Assert.IsFalse(gm.StoryActive);
+            Assert.IsFalse(gm.LoanSceneActive, "scene over: he rides off");
+
+            // Broke again with no 5-6 loan, and saying no: the suki vendor still makes sure you can cook
+            gm.Data.lenderOwed = 0; gm.Data.lenderDaily = 0;
+            gm.Data.money = 0;
+            gm.Test_ClearPantry();
+            int sukiBefore = gm.Data.loan;
+            gm.Test_StartDayAt(5);
+            Assert.IsTrue(gm.LoanSceneActive);
+            yield return AdvanceStoryToChoices();
+            gm.StoryChoose(2);   // no thanks
+            gm.StoryNext();
+            Assert.IsFalse(gm.StoryActive);
+            Assert.Greater(gm.Data.loan, sukiBefore, "the suki vendor lends a little instead");
+
+            // First tap on Loan with money: he explains first, then "Other amounts" opens the loan screen
+            gm.Data.lenderIntroSeen = false;
+            gm.Data.money = 3000;
+            gm.Test_StartDayAt(6);
+            Assert.IsFalse(gm.LoanSceneActive, "not broke: no scene on its own");
+            gm.OpenLender();
+            Assert.IsTrue(gm.LoanSceneActive, "first Loan tap: Kuya Raj explains 5-6");
+            yield return AdvanceStoryToChoices();
+            gm.StoryChoose(1);
+            Assert.AreEqual(Modal.Lender, gm.ActiveModal, "other amounts: the loan screen");
+            gm.ActiveModal = Modal.None;
+            gm.OpenLender();
+            Assert.AreEqual(Modal.Lender, gm.ActiveModal, "after that, Loan opens the screen straight away");
+            gm.ActiveModal = Modal.None;
+        }
+
+        [UnityTest]
+        public IEnumerator T65_TextSize_Setting_MakesUiBigger()
+        {
+            GameManager.UiSizeSetting = GameManager.UiSize.Auto;
+            Assert.AreEqual(720f, GameManager.VirtualHeight, "Auto in the editor: Normal");
+            GameManager.UiSizeSetting = GameManager.UiSize.Big;
+            Assert.AreEqual(630f, GameManager.VirtualHeight);
+            GameManager.UiSizeSetting = GameManager.UiSize.Bigger;
+            Assert.AreEqual(560f, GameManager.VirtualHeight);
+            yield return null;   // draws a frame at the biggest size without errors
+            yield return null;
+            GameManager.CycleUiSize();
+            Assert.AreEqual(GameManager.UiSize.Auto, GameManager.UiSizeSetting, "the Settings button cycles back to Auto");
+            PlayerPrefs.DeleteKey("ui_size");
+            GameManager.ApplyUiSize();
+            Assert.AreEqual(720f, GameManager.VirtualHeight);
+        }
+
+        /// <summary>Not part of the normal run (menu "Kain Na/Preview Kids Guide + Loan"): screenshots of the guide's
+        /// picture card, the order-screen pointer, the stove spotlight and Kuya Raj's loan scene, at the Big text
+        /// size phones use. TestResults/kids_*.png.</summary>
+        [UnityTest, Explicit]
+        public IEnumerator Z_Preview_KidsGuide_Loan()
+        {
+            GameManager.UiSizeSetting = GameManager.UiSize.Big;
+            Directory.CreateDirectory("TestResults");
+            yield return new WaitForSecondsRealtime(1f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_1_intro.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.NextTutorialStep();
+            gm.Test_ClearPantry();
+            gm.OpenOrderScreen();
+            yield return new WaitForSecondsRealtime(0.8f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_2_order_rice.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.AddToCart(GameDatabase.GetIngredient(GameDatabase.RiceIngredientId));
+            yield return new WaitForSecondsRealtime(0.5f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_3_order_quick.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.ActiveModal = Modal.None;
+            gm.ReceiveIngredient("baboy", 2); gm.ReceiveIngredient("toyo", 2); gm.ReceiveIngredient("suka", 2);
+            gm.ReceiveIngredient("bawang", 2); gm.ReceiveIngredient("mantika", 2); gm.ReceiveIngredient(GameDatabase.RiceIngredientId, 2);
+            gm.Rig.SetView(CameraView.Overview, true);
+            yield return new WaitForSecondsRealtime(1f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_4_go_kitchen.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.Rig.SetView(CameraView.Kitchen, true);
+            yield return new WaitForSecondsRealtime(1.2f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_5_stove.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            GameManager.LoanScenes = true;
+            gm.EndTutorial();
+            gm.Data.lenderOwed = 0;
+            gm.Data.money = 0;
+            gm.Test_ClearPantry();
+            gm.Test_StartDayAt(4);
+            yield return new WaitForSecondsRealtime(0.8f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_6_loan_broke.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            float t = 0f;
+            while (!gm.RajAtCounter && t < 15f) { t += Time.unscaledDeltaTime; if (gm.StoryLineIndex == 0) gm.StoryNext(); yield return null; }
+            while (gm.StoryLineIndex < 2) { gm.StoryNext(); yield return null; }
+            yield return new WaitForSecondsRealtime(2.5f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_7_loan_raj.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return AdvanceStoryToChoices();
+            yield return new WaitForSecondsRealtime(2.5f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_8_loan_choices.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            GameManager.UiSizeSetting = GameManager.UiSize.Bigger;
+            yield return new WaitForSecondsRealtime(0.5f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_9_bigger.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            PlayerPrefs.DeleteKey("ui_size");
         }
 
         [UnityTest]

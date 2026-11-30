@@ -252,6 +252,8 @@ namespace Carinderia
         public int lenderOwed;   // 5-6 loan: total still owed (principal + 20%)
         public int lenderDaily;  // 5-6 loan: hulog collected at each closing
         public int lenderMissed; // days the hulog could not be paid in full
+        public bool lenderIntroSeen;   // Kuya Raj's loan scene has played (he explains 5-6)
+        public bool lenderCollectSeen; // his first collection at closing has been explained
         public List<IntEntry> morningDelivery = new List<IntEntry>(); // ordered after closing, arrives next morning
         public bool staffCleaner, staffStocker, staffCook;            // hired helpers (each does one job)
         public bool staffWaiter;                                      // restaurant: takes orders and serves tables

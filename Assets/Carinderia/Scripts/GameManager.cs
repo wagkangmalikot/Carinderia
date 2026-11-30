@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -17,7 +17,8 @@ namespace Carinderia
     {
         public static GameManager Instance { get; private set; }
 
-        public const float VirtualHeight = 720f;
+        /// <summary>Height of the virtual UI canvas. Smaller = everything on screen is bigger (see GameManager.UiSize.cs).</summary>
+        public static float VirtualHeight { get; private set; } = 720f;
         public const float BottomBarHeight = 84f;
         public const float ServiceSeconds = 240f; // lunch: 10:30 AM -> 3:00 PM (4 real minutes)
         public const float MeriendaSeconds = 100f; // merienda rush: 3:00 PM -> 5:00 PM (when unlocked)
@@ -168,6 +169,7 @@ namespace Carinderia
             if (quitPrompt) return;
 
             UpdateTutorial();
+            UpdateLoanScene();
             CheckSoldOutOrders();
             if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
@@ -255,7 +257,11 @@ namespace Carinderia
             lenderShortToday = false;
             PickDailyGoal();
             SetupDayEvent();
-            CheckSukiLoan();
+            loanSceneOn = false; rajArrived = false; sukiCheckAfterLender = false; storyLines = null;
+            // Not enough money to cook? Kuya Raj (5-6) rides in and offers a loan (the suki vendor still steps in
+            // if the player says no). The guide day and an unpaid 5-6 loan skip the scene.
+            bool brokeScene = LoanScenes && Data.money < CheapestBatchCost() && Data.lenderOwed == 0 && Data.day > 1 && !TutorialActive;
+            if (!brokeScene) CheckSukiLoan();
             if (!Data.tutorialDone && !TutorialActive && Data.day == 1) StartTutorial();   // new players only (Settings > Replay guide for others)
             DeliverMorningOrder();
             bool canCook = UnlockedRecipes.Any(r => BatchesPossible(r) > 0);
@@ -266,6 +272,7 @@ namespace Carinderia
             else
                 Toast(Lang.T("Tap ang kusina para lumapit, tapos tap ang kalan para magluto.", "Tap the kitchen to zoom in, then tap a stove to cook."));
             AnnounceDayEvent();
+            if (brokeScene) StartLoanScene(true);
         }
 
         // =====================================================================
@@ -412,7 +419,7 @@ namespace Carinderia
 
         // ---- HUD layout ------------------------------------------------------------------------
         // Laid out from the "Kain Na! - Final game UI" mockups (390 px tall phone) scaled by K.
-        const float K = VirtualHeight / 390f;
+        static float K => VirtualHeight / 390f;
         static float M => 10f * K;                         // screen margin
         static float TopH => 44f * K;                      // round top-bar buttons
         float VWNow => VW;
@@ -420,7 +427,7 @@ namespace Carinderia
         Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
         Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
         Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
-        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 364f);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 446f);
         float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
         bool settingsOpen;
 
@@ -979,6 +986,7 @@ namespace Carinderia
         {
             if (Data == null || Cam == null) return;
             EnsureStyles();
+            ApplyUiSize();    // follows the Text size setting (and the phone turning / the browser resizing)
             Rect sa = SafeRect;
             GUI.matrix = Matrix4x4.TRS(new Vector3(sa.x, Screen.height - sa.yMax, 0f), Quaternion.identity, new Vector3(S, S, 1f));
             float w = VW;
@@ -1019,13 +1027,15 @@ namespace Carinderia
             }
             GUI.enabled = true;
 
-            if (ActiveModal == Modal.RecipePicker) DrawRecipePicker(w);
-            else if (ActiveModal == Modal.MiniGame) MiniGame.DrawModal(w);
-            else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);
+            // Tall fixed-size panels shrink a little to fit on the Big / Bigger text sizes.
+            if (ActiveModal == Modal.RecipePicker) { var m = BeginFit(w, 640f); DrawRecipePicker(w); EndFit(m); }
+            else if (ActiveModal == Modal.MiniGame) { var m = BeginFit(w, 660f); MiniGame.DrawModal(w); EndFit(m); }
+            else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);   // not scaled: its panels are hit-tested against raw taps
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
             else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);
             else if (ActiveModal == Modal.Lender) DrawLenderModal(w);
             else if (ActiveModal == Modal.StoreName) DrawStoreNameModal(w);
+            else if (ActiveModal == Modal.Story) DrawStory(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)
@@ -1060,7 +1070,12 @@ namespace Carinderia
             }
             if (GUI.Button(new Rect(x, r.y + 186f, bw, 70f), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
                 Lang.English = !Lang.English;
-            if (GUI.Button(new Rect(x, r.y + 268f, bw, 70f), Lang.T("Ulitin ang gabay", "Replay guide"), UiKit.Button(UiKit.Orange, 24)))
+            if (GUI.Button(new Rect(x, r.y + 268f, bw, 70f), Lang.T("Laki ng text: ", "Text: ") + UiSizeLabel(UiSizeSetting), UiKit.Button(UiKit.Teal, 22)))
+            {
+                CycleUiSize();
+                Sfx.Play("tap");
+            }
+            if (GUI.Button(new Rect(x, r.y + 350f, bw, 70f), Lang.T("Ulitin ang gabay", "Replay guide"), UiKit.Button(UiKit.Orange, 24)))
             {
                 settingsOpen = false;
                 StartTutorial();

@@ -27,6 +27,7 @@ namespace Carinderia
                 Toast(Lang.T(CollectorName + " (5-6) ay paparating para sa hulog...", CollectorName + " (5-6) is coming for today's payment..."));
                 collectorGiveUpAt = Time.time + 30f;
                 collectorRun = Builder.StartCollectorRun(CollectAtCounter, () => { collectorRun = null; if (CurrentPhase == Phase.Service) EnterClosing(); });
+                if (LoanScenes) ExplainFirstCollection(collectorRun);
             }
             else if (Time.time > collectorGiveUpAt)     // safety: never get stuck waiting
             {
@@ -54,6 +55,7 @@ namespace Carinderia
         public void OpenLender()
         {
             if (ActiveModal != Modal.None || CurrentPhase != Phase.Prep) return;
+            if (LoanScenes && !Data.lenderIntroSeen && Data.lenderOwed == 0) { StartLoanScene(false); return; }   // first time: Kuya Raj explains
             ActiveModal = Modal.Lender;
             Sfx.Play("tap");
         }
