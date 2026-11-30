@@ -13,7 +13,7 @@ Last updated: 2026-11-30. Latest commit on `main`: `5b24fab` (all 54 play tests 
 - **Container clone (previous AI):** `/home/claude/carinderia-repo`. Files were edited there and copied to the laptop.
 
 ## Standing rules from the owner
-- **Don't deploy to the web** (gh-pages) unless he asks again. The web build is still the older "dine-in perks + performance" build. Drinks, merienda, events, decor and staff looks are not on the web yet.
+- **Don't deploy to the web** (gh-pages) unless he asks again. Last web deploy: 2026-11-30, with everything up to the waiter model (main c51f5d5).
 - **Don't build an APK** unless he asks.
 - **Never touch his real save while testing in the editor.** Use Play mode only to look at things. Don't press "Done" in the Decorate or Customize-staff screens (both call `SaveGame`). Stop Play mode to leave.
 - Commit and push to `main` after each verified change. End commit messages with the attribution lines the session requires.
