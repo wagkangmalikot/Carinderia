@@ -26,7 +26,7 @@ namespace Carinderia
 
         readonly Dictionary<string, int> orderCart = new Dictionary<string, int>();
         readonly List<Delivery> inTransit = new List<Delivery>();
-        Vector2 orderScroll;
+        Vector2 orderScroll, quickScroll;
 
         bool DayDelivery => CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
         public int OrderFeeNow => DayDelivery ? DeliveryFee : 0;
@@ -277,22 +277,37 @@ namespace Carinderia
             float rx = r.xMax - rightW - 26f, ry = top;
             GUI.Label(new Rect(rx, ry, rightW, 28), Lang.T("Mabilis na dagdag", "Quick add"), UiKit.Label(20, UiKit.Muted, TextAnchor.UpperLeft, true));
             ry += 34;
+            float by = r.yMax - 26f - 84f;
+            float boxH = OrderFeeNow > 0 ? 128f : 96f;
+            Rect tot = new Rect(rx, by - 14f - boxH, rightW, boxH);
+
+            // Quick add buttons fill the space above the totals; a long menu scrolls there (drag, like the list).
             Color[] quick = { UiKit.Wood, UiKit.Gold, UiKit.Red, UiKit.DarkGreen };
-            int qi = 0;
-            foreach (var rec in UnlockedRecipes)
+            var recipes = UnlockedRecipes;
+            const float qH = 60f, qStep = 64f, qLane = 22f;
+            Rect qView = new Rect(rx, ry, rightW, Mathf.Max(qStep, tot.y - 12f - ry));
+            float qContent = recipes.Count * qStep - 4f;
+            bool qScroll = qContent > qView.height;
+            float qW = qScroll ? rightW - qLane : rightW;
+            if (qScroll)
             {
+                UiKit.DragScroll(qView, ref quickScroll, qContent, "quickadd");
+                quickScroll = GUI.BeginScrollView(qView, quickScroll, new Rect(0, 0, qW, qContent));
+            }
+            else quickScroll = Vector2.zero;
+            float qx = qScroll ? 0f : rx, qy = qScroll ? 0f : ry;
+            for (int qi = 0; qi < recipes.Count; qi++)
+            {
+                var rec = recipes[qi];
                 // One tap = ingredients for one kaldero (a whole batch), not one plate: say so, with cost vs sales.
                 string label = "+ " + rec.name + Lang.T("  (1 kaldero = " + rec.servingsPerBatch + " order)", "  (1 pot = " + rec.servingsPerBatch + " plates)") + "\n" +
                                Lang.T("Sangkap " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Benta " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id) * rec.servingsPerBatch),
                                       "Ingredients " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Sells " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id) * rec.servingsPerBatch));
-                if (GUI.Button(new Rect(rx, ry, rightW, 60), label, UiKit.ButtonH(60, quick[qi++ % quick.Length], 17)))
+                if (GUI.Button(new Rect(qx, qy + qi * qStep, qW, qH), label, UiKit.ButtonH(qH, quick[qi % quick.Length], 17)))
                     AddMissingToCart(rec);
-                ry += 64;
             }
+            if (qScroll) GUI.EndScrollView();
 
-            float by = r.yMax - 26f - 84f;
-            float boxH = OrderFeeNow > 0 ? 128f : 96f;
-            Rect tot = new Rect(rx, by - 14f - boxH, rightW, boxH);
             UiKit.RowCard(tot);
             var line = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleLeft);
             var lineR = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleRight);
