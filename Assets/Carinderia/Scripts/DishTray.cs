@@ -8,6 +8,7 @@ namespace Carinderia
         /// <summary>Distance to the next item on the counter (set by StallBuilder): the counter close-up's name tag is
         /// sized to fit that gap, so tags sit in one row without overlapping.</summary>
         public float counterSpan = 1.1f;
+        public bool counterTagAbove;   // back tier of the counter: its tag sits above it
         public RecipeDef Recipe { get; private set; }
         public int Servings { get; private set; }
         public float AvgStars { get; private set; }
@@ -92,8 +93,8 @@ namespace Carinderia
             }
             if (rig != null && rig.FacingCustomers)   // counter close-up: a compact tag on the counter front, one row
             {
-                GameManager.Instance.CounterTag(transform.position + Vector3.down * 0.45f, Recipe.ShortName, Servings.ToString(),
-                                                counterSpan, selected, Servings <= 0);
+                GameManager.Instance.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), Recipe.ShortName, Servings.ToString(),
+                                                counterSpan, selected, Servings <= 0, counterTagAbove);
                 return;
             }
             Vector3 anchor = transform.position + Vector3.up * labelHeight;
