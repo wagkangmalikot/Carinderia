@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -26,6 +27,7 @@ namespace Carinderia
             public Func<Rect> rect;          // exact screen rect to tap (buttons); Rect.zero = not on screen
             public bool free;                // free play: nothing blocked, customers lose patience as normal
             public bool autoSkip;            // target can't be found for a while (e.g. nothing affordable): move on
+            public Func<IEnumerable<Vector2>> alsoAllow;   // other GUI points that may be tapped too (no arrow)
         }
 
         TutorialStep[] tutorial;
@@ -94,7 +96,7 @@ namespace Carinderia
         /// <summary>May this GUI point be tapped right now?</summary>
         public bool TutorialAllows(Vector2 gui)
         {
-            if (!TutorialBlocking) return true;
+            if (!TutorialBlocking || feedbackOpen) return true;
             if (tutorialCardRect.Contains(gui) || PauseRect.Contains(gui)) return true;
             foreach (var r in tutAllow) if (r.Contains(gui)) return true;
             return false;
@@ -209,6 +211,49 @@ namespace Carinderia
 
         Rect OrderButtonRect => PrepButtonRect(2);
 
+        Customer ServeCustomer => Spawner.Active.FirstOrDefault(x => x != null && x.State == CustomerState.Waiting);
+
+        /// <summary>Where the food for an order sits: rice counter, drinks or the dish's tray.</summary>
+        Vector3? StationOf(string id)
+        {
+            if (id == GameDatabase.RiceId) return Builder.RiceCounter != null ? Builder.RiceCounter.transform.position : (Vector3?)null;
+            if (GameDatabase.IsDrink(id)) return Builder.Drinks != null ? Builder.Drinks.transform.position : (Vector3?)null;
+            return Trays.TryGetValue(id, out var t) && t.gameObject.activeInHierarchy ? t.transform.position : (Vector3?)null;
+        }
+
+        /// <summary>Serving step: holding something the customer wants? Point at them. Otherwise point at the next
+        /// thing on their order (rice, drink or a dish), so a two-item order is easy to follow.</summary>
+        Vector2? ServeTarget()
+        {
+            var c = ServeCustomer;
+            if (!string.IsNullOrEmpty(SelectedItem) && (c == null || c.Needs(SelectedItem)))
+                return c != null ? WorldPoint(c.transform.position + Vector3.up * 1.3f) : null;
+            if (c != null)
+                foreach (var id in c.NeededItems)
+                {
+                    var st = StationOf(id);
+                    if (st.HasValue) return WorldPoint(st.Value + Vector3.up * 0.3f);
+                }
+            var tray = Trays.Values.FirstOrDefault(x => x.Servings > 0 && x.gameObject.activeInHierarchy);
+            return tray != null ? WorldPoint(tray.transform.position + Vector3.up * 0.3f) : null;
+        }
+
+        /// <summary>Everything the customer still wants can be tapped (any order), and the customer too.</summary>
+        IEnumerable<Vector2> ServeStations()
+        {
+            var c = ServeCustomer;
+            if (c == null) yield break;
+            var cp = WorldPoint(c.transform.position + Vector3.up * 1.3f);
+            if (cp.HasValue) yield return cp.Value;
+            foreach (var id in c.NeededItems)
+            {
+                var st = StationOf(id);
+                if (!st.HasValue) continue;
+                var p = WorldPoint(st.Value + Vector3.up * 0.3f);
+                if (p.HasValue) yield return p.Value;
+            }
+        }
+
         void BuildTutorial()
         {
             Func<bool> inPrep = () => CurrentPhase == Phase.Prep;
@@ -295,13 +340,7 @@ namespace Carinderia
                                    en = "Tap the FOOD, then tap the CUSTOMER.",
                                    skip = () => CurrentPhase != Phase.Service, views = counter,
                                    done = () => ActiveModal == Modal.Payment || served > 0 || Spawner.PayLineCount > 0,
-                                   target = () => { var t = Trays.Values.FirstOrDefault(x => x.Servings > 0 && x.gameObject.activeInHierarchy);
-                                                    if (!string.IsNullOrEmpty(SelectedItem))
-                                                    {   // holding food: point at the customer instead
-                                                        var c = Spawner.Active.FirstOrDefault(x => x != null && x.State == CustomerState.Waiting);
-                                                        return c != null ? WorldPoint(c.transform.position + Vector3.up * 1.3f) : null;
-                                                    }
-                                                    return t != null ? WorldPoint(t.transform.position + Vector3.up * 0.3f) : null; } },
+                                   target = ServeTarget, alsoAllow = ServeStations },
                 new TutorialStep { icon = "coin",
                                    fil = "Tapos na siya! Tap ang customer na may BAYAD.",
                                    en = "All done! Tap the customer showing PAY.",
@@ -422,6 +461,8 @@ namespace Carinderia
                         Pointer(side ? new Vector2(p.Value.x - hs / 2f, p.Value.y) : new Vector2(p.Value.x, p.Value.y - hs / 2f + 20f), side);
                         // The thing to tap sits under the point (labels and bubbles float above it): allow a tall area
                         if (repaint) tutAllow.Add(new Rect(p.Value.x - 90f, p.Value.y - 90f, 180f, 270f));
+                        if (repaint && s.alsoAllow != null)
+                            foreach (var q in s.alsoAllow()) tutAllow.Add(new Rect(q.x - 80f, q.y - 80f, 160f, 220f));
                         found = true;
                     }
                 }

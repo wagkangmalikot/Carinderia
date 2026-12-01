@@ -429,12 +429,13 @@ namespace Carinderia
         Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
         Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
         Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
-        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 446f);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 528f);
         float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
         bool settingsOpen;
 
         bool TapIsOnHud(Vector2 gui)
         {
+            if (feedbackOpen) return true;
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
             if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui)) return true;
             if (TapOnTutorialCard(gui) || TapOnWorldButton(gui)) return true;
@@ -1034,6 +1035,7 @@ namespace Carinderia
             GUI.matrix = Matrix4x4.TRS(new Vector3(sa.x, Screen.height - sa.yMax, 0f), Quaternion.identity, new Vector3(S, S, 1f));
             guiBaseMatrix = GUI.matrix;
             float w = VW;
+            if (feedbackOpen) { DrawFeedback(w); return; }   // on top of everything, nothing else takes taps
             TutorialInputGate();   // during the guide only the highlighted thing can be tapped
 
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode)
@@ -1127,6 +1129,8 @@ namespace Carinderia
                 settingsOpen = false;
                 StartTutorial();
             }
+            if (GUI.Button(new Rect(x, r.y + 432f, bw, 70f), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 22)))
+                OpenFeedback();
         }
 
         void DrawQuitPrompt(float w)

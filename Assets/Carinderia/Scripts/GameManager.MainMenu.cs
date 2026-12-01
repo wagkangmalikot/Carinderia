@@ -118,6 +118,9 @@ namespace Carinderia
             if (GUI.Button(new Rect(x, y, bw, bh), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
                 Lang.English = !Lang.English;
             y += bh + gap;
+            if (GUI.Button(new Rect(x, y, bw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
+                OpenFeedback();
+            y += bh + gap;
             if (GUI.Button(new Rect(x, y, bw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
                 menuSettings = false;
         }

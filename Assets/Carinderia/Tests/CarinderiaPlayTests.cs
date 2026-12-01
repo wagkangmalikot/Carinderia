@@ -2114,6 +2114,36 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T69_Guide_TwoItemOrder_RiceTappable_AndFeedbackScreen()
+        {
+            GameManager.GuideBlocksInput = true;
+            yield return null;
+            gm.Test_GoToStall();
+            foreach (var tray in gm.Trays.Values) tray.Add(4, 3);
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1), (GameDatabase.RiceId, 1)), false, x => c = x);
+            gm.Test_JumpTutorial("Tap the FOOD");
+            gm.Rig.SetView(CameraView.Counter, true);
+            gm.Select("adobo");
+            yield return null; yield return null;
+            var rice = gm.Test_GuiPoint(gm.Builder.RiceCounter.transform.position + Vector3.up * 0.3f);
+            Assert.IsTrue(gm.TutorialAllows(rice), "holding adobo, the rice the customer also wants can still be tapped");
+            Assert.IsTrue(gm.TutorialAllows(gm.Test_GuiPoint(c.transform.position + Vector3.up * 1.3f)), "and the customer");
+
+            // Feedback screen: pauses the game, takes every tap, closes cleanly
+            gm.OpenFeedback();
+            Assert.IsTrue(gm.FeedbackOpen);
+            Assert.AreEqual(0f, Time.timeScale, "customers wait while typing");
+            Assert.IsTrue(gm.TutorialAllows(gm.Test_OrderButtonCenter), "the guide doesn't block the feedback screen");
+            yield return null;
+            gm.Test_CloseFeedback();
+            Assert.IsFalse(gm.FeedbackOpen);
+            Assert.Greater(Time.timeScale, 0f, "game runs again");
+        }
+
+        [UnityTest]
         public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
         {
             gm.Test_GoToStall();
