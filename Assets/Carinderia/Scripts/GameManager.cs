@@ -437,7 +437,8 @@ namespace Carinderia
         {
             if (feedbackOpen) return true;
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
-            if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui)) return true;
+            if (closeEarlyPrompt) return true;
+            if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || (CanCloseEarly && LeftSlot(2).Contains(gui))) return true;
             if (TapOnTutorialCard(gui) || TapOnWorldButton(gui)) return true;
             return settingsOpen && SettingsPanelRect.Contains(gui);
         }
@@ -469,6 +470,57 @@ namespace Carinderia
                 UiKit.IconButton(LeftSlot(1), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
                                  InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 20))
                 OpenOrderScreen();
+            if (CanCloseEarly &&
+                UiKit.IconButton(LeftSlot(2), Lang.T("Magsara", "Close"), UiKit.Red, "store", fontSize: 20))
+                OpenCloseEarly();
+        }
+
+        // ---- Close early: end lunch now (customers already here are still served, then the day summary) ----
+        bool closeEarlyPrompt;
+        float closeEarlyPrevScale = 1f;
+        public bool CanCloseEarly => CurrentPhase == Phase.Service && ServiceTimeLeft > 0f && !TutorialBlocking;
+        public bool CloseEarlyPromptOpen => closeEarlyPrompt;
+
+        public void OpenCloseEarly()
+        {
+            if (!CanCloseEarly || closeEarlyPrompt) return;
+            closeEarlyPrompt = true;
+            closeEarlyPrevScale = Time.timeScale;
+            Time.timeScale = 0f;
+            Sfx.Play("tap");
+        }
+
+        public void AnswerCloseEarly(bool close)
+        {
+            if (!closeEarlyPrompt) return;
+            closeEarlyPrompt = false;
+            if (!quitPrompt) Time.timeScale = closeEarlyPrevScale <= 0f ? 1f : closeEarlyPrevScale;
+            if (!close) return;
+            ServiceTimeLeft = 0f;            // the normal end of lunch: no new customers, serve who's here, then close
+            Spawner.Spawning = false;
+            Sfx.Play("bell", 0.6f);
+            Toast(Spawner.ActiveCount > 0
+                ? Lang.T("Magsasara na! Pagsilbihan muna ang mga nandito.", "Closing up! Serve the customers who are still here.")
+                : Lang.T("Sarado na ang tindahan.", "The stall is closed."));
+        }
+
+        void DrawCloseEarlyPrompt(float w)
+        {
+            GUI.enabled = true;
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
+            Rect r = new Rect(w / 2f - 330f, VirtualHeight / 2f - 160f, 660f, 320f);
+            if (UiKit.PanelWithHeader(r, Lang.T("Magsara na?", "Close early?"), Lang.T("Tapusin ang araw ngayon", "End the day now"), UiKit.Red, "clock"))
+            { AnswerCloseEarly(false); return; }
+            int left = Spawner.ActiveCount;
+            GUI.Label(new Rect(r.x + 32f, r.y + 104f, r.width - 64f, 90f),
+                      left > 0 ? Lang.T("Wala nang bagong customer. Pagsilbihan muna ang " + left + " na nandito, tapos magsasara.",
+                                        "No new customers will come. Serve the " + left + " still here, then the day ends.")
+                               : Lang.T("Wala nang bagong customer at magsasara na ang tindahan.", "No more customers will come and the day ends now."),
+                      UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, false));
+            if (GUI.Button(new Rect(r.x + 28f, r.yMax - 100f, 280f, 72f), Lang.T("Huwag muna", "Keep open"), UiKit.Button(UiKit.Green, 26)))
+                AnswerCloseEarly(false);
+            if (GUI.Button(new Rect(r.xMax - 308f, r.yMax - 100f, 280f, 72f), Lang.T("Magsara", "Close now"), UiKit.Button(UiKit.Red, 26)))
+                AnswerCloseEarly(true);
         }
 
         void ViewButton(Rect r, string label, Color color, string icon, CameraView v, string badge, Color badgeColor)
@@ -876,7 +928,7 @@ namespace Carinderia
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None && !InMainMenu)
                 top += 42f;   // the daily-goal pill sits just under the top bar: keep order bubbles below it
             if (r.y < top) r.y = top;
-            bool besideLeftColumn = r.yMax > LeftSlot(0).y && r.y < LeftSlot(1).yMax;
+            bool besideLeftColumn = r.yMax > LeftSlot(0).y && r.y < LeftSlot(2).yMax;
             bool besideRightColumn = r.yMax > RightColumn.y && r.y < RightColumn.yMax;
             if (besideLeftColumn && r.x < left) r.x = left;
             if (besideRightColumn && r.xMax > right) r.x = right - r.width;
@@ -1056,7 +1108,7 @@ namespace Carinderia
             if (DecorMode) { DrawDecorUI(w); return; }
             if (ActiveModal == Modal.StaffLook) { DrawStaffLookModal(w); return; }
             if (ActiveModal == Modal.None || ActiveModal == Modal.Payment) DrawFloaters();
-            bool hudOn = ActiveModal == Modal.None && !quitPrompt;
+            bool hudOn = ActiveModal == Modal.None && !quitPrompt && !closeEarlyPrompt;
             GUI.enabled = hudOn;
             if (CurrentPhase != Phase.Closing) DrawTopBar(w);   // the day summary uses the whole screen
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None)
@@ -1095,6 +1147,7 @@ namespace Carinderia
 
             DrawTutorial(w);
             if (settingsOpen && hudOn) DrawSettings();
+            if (closeEarlyPrompt && !quitPrompt) DrawCloseEarlyPrompt(w);
             if (quitPrompt) DrawQuitPrompt(w);
         }
 

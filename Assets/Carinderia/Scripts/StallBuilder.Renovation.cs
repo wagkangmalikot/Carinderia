@@ -31,6 +31,8 @@ namespace Carinderia
 
         void BuildRenovation(float floor)
         {
+            BuildWarmFloor();   // the plain stall's floor (StallBuilder.Colors.cs); the renovation covers it
+
             // ---- stall ----
             renovation = new GameObject("Renovation");
             renovation.transform.SetParent(root, false);
@@ -124,6 +126,7 @@ namespace Carinderia
             if (renovation != null) renovation.SetActive(d.renovated);
             if (annexRenovation != null) annexRenovation.SetActive(d.renovated && d.AnyExtension);
             if (sign != null) sign.SetActive(d.hasSignage && !RenovationShown);   // the signboard replaces the tarp
+            WarmFurniture(d);
         }
     }
 }

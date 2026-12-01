@@ -96,7 +96,7 @@ namespace Carinderia
         /// <summary>May this GUI point be tapped right now?</summary>
         public bool TutorialAllows(Vector2 gui)
         {
-            if (!TutorialBlocking || feedbackOpen) return true;
+            if (!TutorialBlocking || feedbackOpen || closeEarlyPrompt) return true;
             if (tutorialCardRect.Contains(gui) || PauseRect.Contains(gui)) return true;
             foreach (var r in tutAllow) if (r.Contains(gui)) return true;
             return false;

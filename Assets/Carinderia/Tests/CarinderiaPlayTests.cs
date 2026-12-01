@@ -2152,6 +2152,35 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T70_CloseEarly_AndWarmDining()
+        {
+            gm.Test_GoToStall();
+            // warm dining: every table has a checked tablecloth
+            int tables = 0, cloths = 0;
+            foreach (var t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (t.name.StartsWith("MonoblocTable")) tables++;
+                if (t.name == "Tablecloth") cloths++;
+            }
+            Assert.Greater(tables, 0);
+            Assert.AreEqual(tables, cloths, "a tablecloth on every table");
+
+            gm.Test_OpenStall();
+            yield return null;
+            Assert.IsTrue(gm.CanCloseEarly, "Close button during lunch");
+            gm.OpenCloseEarly();
+            Assert.IsTrue(gm.CloseEarlyPromptOpen);
+            Assert.AreEqual(0f, Time.timeScale, "paused while asking");
+            gm.AnswerCloseEarly(false);
+            Assert.Greater(gm.ServiceTimeLeft, 0f, "Keep open: lunch goes on");
+            gm.OpenCloseEarly();
+            gm.AnswerCloseEarly(true);
+            Assert.AreEqual(0f, gm.ServiceTimeLeft, "lunch ends now");
+            Assert.IsFalse(gm.Spawner.Spawning, "no new customers");
+            yield return WaitFor(() => gm.CurrentPhase != Phase.Service, 15f, "day to close once the stall is empty");
+        }
+
+        [UnityTest]
         public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
         {
             gm.Test_GoToStall();
