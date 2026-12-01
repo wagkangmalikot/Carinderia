@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -488,6 +488,12 @@ namespace Carinderia
             if (CurrentPhase != Phase.Service || c.State != CustomerState.Waiting) return;
             if (string.IsNullOrEmpty(SelectedItem)) { Toast(Lang.T("Pumili muna: tap ang tray o ang kanin", "Pick something first: tap a tray or the rice pot")); return; }
 
+            // Holding the wrong drink (the crate and jug sit close together): hand over the one they ordered instead
+            if (!c.Needs(SelectedItem) && GameDatabase.DrinkIds.Contains(SelectedItem))
+            {
+                string other = SelectedItem == GameDatabase.SoftdrinksId ? GameDatabase.GulamanId : GameDatabase.SoftdrinksId;
+                if (c.Needs(other) && GetPantry(other) > 0) SelectedItem = other;
+            }
             if (!c.Needs(SelectedItem))
             {
                 c.Frown();
@@ -1040,6 +1046,8 @@ namespace Carinderia
             else if (ActiveModal == Modal.Lender) DrawLenderModal(w);
             else if (ActiveModal == Modal.StoreName) DrawStoreNameModal(w);
             else if (ActiveModal == Modal.Story) DrawStory(w);
+            else if (ActiveModal == Modal.Staff) DrawStaffModal(w);
+            else if (ActiveModal == Modal.Decor) DrawDecorModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)
@@ -1167,28 +1175,25 @@ namespace Carinderia
         /// <summary>Prep: Upgrades / Staff / Order bottom-left, Open the stall! bottom-right, hint above.</summary>
         void DrawPrepBar(float w)
         {
-            float bw = 84f * K, bh = 62f * K, by = VirtualHeight - M - bh, gap = 10f * K;
-            if (UiKit.IconButton(new Rect(M, by, bw, bh), "Upgrades", UiKit.Blue, "upgrade", fontSize: 21))
-                OpenUpgradesScreen();
-            if (UiKit.IconButton(new Rect(M + bw + gap, by, bw, bh), "Staff", UiKit.DarkGreen, "staff", fontSize: 21))
-            {
-                OpenUpgradesScreen();
-                upgradeScroll.y = 99999f;   // jump to the staff section
-            }
-            if (UiKit.IconButton(new Rect(M + 2 * (bw + gap), by, bw, bh), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
-                                 InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 21))
-                OpenOrderScreen();
-            tutLoanRect = new Rect(M + 3 * (bw + gap), by, bw, bh);
-            if (UiKit.IconButton(new Rect(M + 3 * (bw + gap), by, bw, bh), Lang.T("Utang", "Loan"), UiKit.Gold, "coin",
-                                 Data.lenderOwed > 0 ? "!" : null, UiKit.Red, fontSize: 21))
-                OpenLender();
-
-            // Open the stall!
+            float bh = 62f * K, by = VirtualHeight - M - bh;
+            // Open the stall! (laid out first: the other buttons squeeze to stay clear of it)
             string open = Lang.T("Buksan na!", "Open the stall!");
             var st = UiKit.Button(UiKit.Red, 36);
             float ow = UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true).CalcSize(new GUIContent(open)).x + 130f;
             Rect orr = new Rect(w - M - ow, by, ow, bh);
             tutOpenRect = orr;
+
+            if (UiKit.IconButton(PrepButtonRect(0), "Upgrades", UiKit.Blue, "upgrade", fontSize: 21)) OpenUpgradesScreen();
+            if (UiKit.IconButton(PrepButtonRect(1), "Staff", UiKit.DarkGreen, "staff", fontSize: 21)) OpenStaffScreen();
+            if (UiKit.IconButton(PrepButtonRect(2), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
+                                 InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 21))
+                OpenOrderScreen();
+            tutLoanRect = PrepButtonRect(3);
+            if (UiKit.IconButton(tutLoanRect, Lang.T("Utang", "Loan"), UiKit.Gold, "coin",
+                                 Data.lenderOwed > 0 ? "!" : null, UiKit.Red, fontSize: 21))
+                OpenLender();
+            if (UiKit.IconButton(PrepButtonRect(4), Lang.T("Disenyo", "Decorate"), UiKit.Pink, "star", fontSize: 21)) OpenDecorScreen();
+
             if (GUI.Button(orr, GUIContent.none, st)) OpenStall();
             UiKit.DrawIcon(new Rect(orr.x + 30f, orr.y + (bh - 7f - 52f) / 2f, 52f, 52f), "store", Color.white);
             GUI.Label(new Rect(orr.x + 94f, orr.y, orr.width - 100f, bh - 7f), open, UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
@@ -1464,6 +1469,10 @@ namespace Carinderia
             Rect r = new Rect(w / 2f - pw / 2f, M + TopH + 10f, pw, VirtualHeight - (M + TopH + 10f) - 14f);
             GUI.enabled = ActiveModal == Modal.None;   // nothing under the order screen is clickable
             UiKit.PanelWithHeader(r, "Upgrades", Lang.T("Bilhin bago ang susunod na araw", "Buy before the next day"), UiKit.Blue, "upgrade", false);
+            // Staff and decorations have their own screens (kept out of this list)
+            float hbw = 160f, hbh = 76f, hby = r.y + 7f + 8f;
+            if (UiKit.IconButton(new Rect(r.xMax - 22f - hbw, hby, hbw, hbh), Lang.T("Disenyo", "Decorate"), UiKit.Pink, "star", fontSize: 18)) OpenDecorScreen();
+            if (UiKit.IconButton(new Rect(r.xMax - 22f - 2f * hbw - 10f, hby, hbw, hbh), "Staff", UiKit.DarkGreen, "staff", fontSize: 18)) OpenStaffScreen();
             float x = r.x + 28, y = r.y + 112, lw = pw - 56;
             if (Event.current.type == EventType.Repaint) tutBuyRect = Rect.zero;
             DrawUpgradeRows(new Rect(x, y, lw, r.yMax - 100f - y));
@@ -1499,90 +1508,6 @@ namespace Carinderia
         }
 
         /// <summary>The list of things to buy (shared by the end-of-day screen and the prep Upgrades button). Scrolls.</summary>
-        void DrawUpgradeRows(Rect area)
-        {
-            int recipes = GameDatabase.Recipes.Count(rc => rc.unlockCost > 0);
-            float contentH = (14 + recipes + 3) * 72f + 44f + 72f + 76f;
-            float lw = area.width - 24f;
-            upgradeArea = area;
-            UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
-            upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
-            float x = 0f, y = 0f;
-            if (CurrentPhase == Phase.Prep && CanDecorate)   // make it yours: decorations and staff looks
-            {
-                float hw = (lw - 12f) / 2f;
-                if (GUI.Button(new Rect(x, y, hw, 64f), Lang.T("Disenyo ng tindahan", "Decorate the store"), UiKit.ButtonH(64, UiKit.Pink, 22))) EnterDecorMode();
-                bool anyStaff = Data.staffCleaner || Data.staffStocker || Data.staffCook || Data.staffWaiter;
-                GUI.enabled = anyStaff;
-                if (GUI.Button(new Rect(x + hw + 12f, y, hw, 64f), anyStaff ? Lang.T("Itsura ng staff", "Customize staff") : Lang.T("Itsura ng staff (mag-hire muna)", "Customize staff (hire first)"),
-                               UiKit.ButtonH(64, UiKit.Teal, 22))) OpenStaffLook();
-                GUI.enabled = true;
-                y += 76f;
-            }
-            y = UpgradeRow(x, y, lw, Lang.T("Ikatlong kalan (3rd burner)", "3rd stove burner"), 1500, Data.burners >= 3, () => Data.burners = 3);
-            y = UpgradeRow(x, y, lw, Lang.T("Ikalawang pwesto sa counter (2 customer sabay)", "2nd serving spot (serve 2 at once)"), 800, Data.counterSlots >= 4, () => Data.counterSlots = 4);
-            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na mesa (3 pang upuan para sa kakain dito)", "Extra dining table (3 more seats for dine-in)"), 900, Data.extraTable, () => Data.extraTable = true);
-            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na kusina: ika-4 at ika-5 na kalan", "Kitchen extension: 4th and 5th burners"),
-                           KitchenExtCost, Data.kitchenExt, BuyKitchenExt,
-                           locked: Data.burners < 3, lockedText: Lang.T("Ika-3 kalan muna", "Get the 3rd burner first"));
-            y = UpgradeRow(x, y, lw, Lang.T("Dagdag na kainan: 2 mesa (+6 upuan, mas maraming customer)", "Dining extension: 2 tables (+6 seats, more customers)"),
-                           DiningExtCost, Data.diningExt, BuyDiningExt,
-                           locked: !Data.extraTable, lockedText: Lang.T("Dagdag na mesa muna", "Get the extra table first"));
-            y = UpgradeRow(x, y, lw, Lang.T("Renobasyon: bagong sahig, kahoy na dingding, bintana at karatula (+20% presyo, Cozy +2)",
-                                            "Renovation: new floor, wood panels, windows and signboard (+20% prices, Cozy +2)"),
-                           RenovationCost, Data.renovated, BuyRenovation,
-                           locked: !Data.renovated && !CanRenovate, lockedText: RenovationLockText);
-            if (Data.renovated) y = StoreNameRow(x, y, lw);
-            y = UpgradeRow(x, y, lw, Lang.T("Restaurant: uupo ang customer at oorder sa mesa, may tip sa serbisyo, may weyter na ma-hire",
-                                            "Restaurant: diners sit and order at the table, service tips, hire a waiter"),
-                           RestaurantCost, Data.restaurant, BuyRestaurant,
-                           locked: !Data.restaurant && !CanBecomeRestaurant, lockedText: RestaurantLockText);
-            y = UpgradeRow(x, y, lw, Lang.T("Electric fan (30% mas matagal maghintay ang customers)", "Electric fan (customers wait 30% longer)"), 600, Data.hasFan, () => Data.hasFan = true);
-            y = UpgradeRow(x, y, lw, Lang.T("Tarpaulin na karatula (mas maraming customers)", "Tarp signage (more customers)"), 1000, Data.hasSignage, () => Data.hasSignage = true);
-            // Cozy decorations: each +10% tips and a little reputation every day.
-            y = UpgradeRow(x, y, lw, Lang.T("Halaman sa paso (Cozy +1: +10% tip)", "Potted plants (Cozy +1: +10% tips)"), 300, Data.decorPlants, () => Data.decorPlants = true);
-            y = UpgradeRow(x, y, lw, Lang.T("Lumang TV para sa kumakain (Cozy +1)", "Old TV for diners (Cozy +1)"), 900, Data.decorTv, () => Data.decorTv = true);
-            y = UpgradeRow(x, y, lw, Lang.T("Christmas lights sa harap (Cozy +1)", "String lights out front (Cozy +1)"), 400, Data.decorLights, () => Data.decorLights = true);
-            foreach (var rec in GameDatabase.Recipes)
-            {
-                if (rec.unlockCost <= 0) continue;
-                var captured = rec;
-                string label = rec.merienda
-                    ? Lang.T("Merienda: ", "Merienda: ") + rec.name + Lang.T(" (bukas ang benta 3-5 PM)", " (opens a 3-5 PM rush)")
-                    : rec.premium
-                    ? Lang.T("Premium: ", "Premium: ") + rec.name + "  (" + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat plato)", " a plate)")
-                    : Lang.T("Bagong recipe: ", "New recipe: ") + rec.name;
-                bool premiumLocked = rec.premium && !Data.restaurant;
-                y = UpgradeRow(x, y, lw, label, rec.unlockCost, IsUnlocked(rec.id),
-                    () =>
-                    {
-                        Data.unlockedRecipes.Add(captured.id);
-                        Toast(captured.merienda
-                            ? Lang.T("Bagong merienda: " + captured.name + "! May benta na rin mula 3 hanggang 5 PM.", "New merienda: " + captured.name + "! You'll also sell from 3 to 5 PM now.")
-                            : Lang.T("Bagong recipe: " + captured.name + "!", "New recipe unlocked: " + captured.name + "!"));
-                    }, locked: premiumLocked, lockedText: Lang.T("Restaurant muna", "Restaurant first"));
-            }
-
-            // Staff: each one does a single job; wage is paid every closing.
-            GUI.Label(new Rect(x, y + 8, lw, 34), Lang.T("Staff (isang trabaho bawat isa, may sahod araw-araw)", "Staff (one job each, paid daily)"), UiKit.Label(22, UiKit.Muted, TextAnchor.UpperLeft, true));
-            y += 44;
-            y = UpgradeRow(x, y, lw, Lang.T("Tagalinis: pinggan, mesa, kalat  (", "Cleaner: plates, tables, spills  (") + GameDatabase.Peso(GameDatabase.CleanerWage) + Lang.T("/araw)", "/day)"),
-                           GameDatabase.CleanerHire, Data.staffCleaner, () => Data.staffCleaner = true, Lang.T("Naka-hire", "Hired"));
-            y = UpgradeRow(x, y, lw, Lang.T("Taga-bodega: nagtatabi ng delivery  (", "Stocker: unpacks deliveries  (") + GameDatabase.Peso(GameDatabase.StockerWage) + Lang.T("/araw)", "/day)"),
-                           GameDatabase.StockerHire, Data.staffStocker, () => Data.staffStocker = true, Lang.T("Naka-hire", "Hired"));
-            y = UpgradeRow(x, y, lw, Lang.T("Tagasaing: laging may kanin  (", "Rice cook: keeps rice going  (") + GameDatabase.Peso(GameDatabase.CookWage) + Lang.T("/araw)", "/day)"),
-                           GameDatabase.CookHire, Data.staffCook, () => Data.staffCook = true, Lang.T("Naka-hire", "Hired"));
-            y = UpgradeRow(x, y, lw, Lang.T("Weyter: kumukuha ng order at naghahain sa mesa  (", "Waiter: takes orders and serves tables  (") + GameDatabase.Peso(GameDatabase.WaiterWage) + Lang.T("/araw)", "/day)"),
-                           GameDatabase.WaiterHire, Data.staffWaiter, () => Data.staffWaiter = true, Lang.T("Naka-hire", "Hired"),
-                           locked: !Data.restaurant, lockedText: Lang.T("Restaurant muna", "Restaurant first"));
-
-            bool hard = GUI.Toggle(new Rect(x, y + 6, lw, 60), Data.hideChange,
-                (Data.hideChange ? "ON  -  " : "OFF  -  ") + Lang.T("Hard mode: itago ang halaga ng sukli", "Hard mode: hide the change amount"),
-                UiKit.ButtonH(60, Data.hideChange ? UiKit.Purple : UiKit.Gray, 20));
-            if (hard != Data.hideChange) { Data.hideChange = hard; SaveGame(); }
-            GUI.EndScrollView();
-        }
-
         public int DailyWages =>
             (Data.staffCleaner ? GameDatabase.CleanerWage : 0) +
             (Data.staffStocker ? GameDatabase.StockerWage : 0) +

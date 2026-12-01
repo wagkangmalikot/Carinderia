@@ -207,14 +207,7 @@ namespace Carinderia
             }
         }
 
-        Rect OrderButtonRect
-        {
-            get
-            {
-                float bw = 84f * K, bh = 62f * K, gap = 10f * K;
-                return new Rect(M + 2f * (bw + gap), VirtualHeight - M - bh, bw, bh);
-            }
-        }
+        Rect OrderButtonRect => PrepButtonRect(2);
 
         void BuildTutorial()
         {

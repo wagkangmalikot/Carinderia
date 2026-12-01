@@ -2090,6 +2090,35 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
+        {
+            gm.Test_GoToStall();
+            gm.ReceiveIngredient(GameDatabase.SoftdrinksId, 6);
+            gm.ReceiveIngredient(GameDatabase.GulamanId, 6);
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order((GameDatabase.GulamanId, 1), ("adobo", 1)), false, x => c = x);
+            int gul = gm.GetPantry(GameDatabase.GulamanId), soda = gm.GetPantry(GameDatabase.SoftdrinksId);
+            gm.Select(GameDatabase.SoftdrinksId);
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(gul - 1, gm.GetPantry(GameDatabase.GulamanId), "gulaman handed over instead");
+            Assert.AreEqual(soda, gm.GetPantry(GameDatabase.SoftdrinksId), "softdrinks not used");
+            Assert.AreEqual(1f, c.Happiness, 0.001f, "no frown");
+
+            // Staff and decorations open as their own screens (out of the Upgrades list)
+            gm.Test_CloseDay();
+            gm.Test_FinishClosing();
+            gm.OpenStaffScreen();
+            Assert.AreEqual(Modal.Staff, gm.ActiveModal);
+            yield return null;
+            gm.ActiveModal = Modal.None;
+            gm.OpenDecorScreen();
+            Assert.AreEqual(Modal.Decor, gm.ActiveModal);
+            yield return null;
+            gm.ActiveModal = Modal.None;
+        }
+
+        [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
         {
             gm.Test_GoToStall();

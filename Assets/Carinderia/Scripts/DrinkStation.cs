@@ -30,7 +30,12 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
+            // The crate and the jug are small and side by side on a full counter, so a tap often lands on the crate.
+            // Tapping the station again while holding one drink swaps to the other one.
+            string other = id == GameDatabase.SoftdrinksId ? GameDatabase.GulamanId : GameDatabase.SoftdrinksId;
+            if (gm.SelectedItem == id && gm.GetPantry(other) > 0) { gm.Select(other); return; }
             if (gm.GetPantry(id) > 0) { gm.Select(id); return; }
+            if (gm.GetPantry(other) > 0) { gm.Select(other); return; }
             Sfx.Play("wrong");
             gm.Toast(Lang.T("Ubos na ang " + GameDatabase.DisplayName(id) + "! Bumili sa \"Umorder\".",
                             "No " + GameDatabase.DisplayName(id) + " left! Buy a case with \"Order\"."));

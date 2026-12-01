@@ -289,14 +289,16 @@ namespace Carinderia
             float boxH = OrderFeeNow > 0 ? 128f : 96f;
             Rect tot = new Rect(rx, by - 14f - boxH, rightW, boxH);
 
-            // Quick add buttons fill the space above the totals; a long menu scrolls there (drag, like the list).
-            Color[] quick = { UiKit.Wood, UiKit.Gold, UiKit.Red, UiKit.DarkGreen };
+            // Quick add: picture tiles (dish, name, ingredient price), two per row, above the totals. One tap adds
+            // what's missing for one more pot of that dish. A long menu scrolls there (drag, like the list).
             var recipes = UnlockedRecipes;
-            const float qH = 60f, qStep = 64f, qLane = 22f;
-            Rect qView = new Rect(rx, ry, rightW, Mathf.Max(qStep, tot.y - 12f - ry));
-            float qContent = recipes.Count * qStep - 4f;
+            const float qLane = 22f, tileGap = 8f, tileH = 100f;
+            Rect qView = new Rect(rx, ry, rightW, Mathf.Max(tileH, tot.y - 12f - ry));
+            int qCols = rightW >= 400f ? 3 : 2, qRows = (recipes.Count + qCols - 1) / qCols;
+            float qContent = qRows * (tileH + tileGap) - tileGap;
             bool qScroll = qContent > qView.height;
             float qW = qScroll ? rightW - qLane : rightW;
+            float tileW = (qW - tileGap * (qCols - 1)) / qCols;
             if (qScroll)
             {
                 UiKit.DragScroll(qView, ref quickScroll, qContent, "quickadd");
@@ -305,16 +307,18 @@ namespace Carinderia
             else quickScroll = Vector2.zero;
             float qx = qScroll ? 0f : rx, qy = qScroll ? 0f : ry;
             tutOrderQuick = recipes.Count == 0 ? Rect.zero
-                          : qScroll ? new Rect(qView.x, qView.y - quickScroll.y, qW, qH) : new Rect(rx, ry, qW, qH);
+                          : qScroll ? new Rect(qView.x, qView.y - quickScroll.y, tileW, tileH) : new Rect(rx, ry, tileW, tileH);
+            var nameStyle = UiKit.Label(16, UiKit.Brown, TextAnchor.MiddleCenter, true);
+            var priceStyle = UiKit.Label(16, UiKit.DarkGreen, TextAnchor.MiddleCenter, true);
             for (int qi = 0; qi < recipes.Count; qi++)
             {
                 var rec = recipes[qi];
-                // One tap = ingredients for one kaldero (a whole batch), not one plate: say so, with cost vs sales.
-                string label = "+ " + rec.name + Lang.T("  (1 kaldero = " + rec.servingsPerBatch + " order)", "  (1 pot = " + rec.servingsPerBatch + " plates)") + "\n" +
-                               Lang.T("Sangkap " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Benta " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id) * rec.servingsPerBatch),
-                                      "Ingredients " + GameDatabase.Peso(BatchCost(rec)) + "  ·  Sells " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id) * rec.servingsPerBatch));
-                if (GUI.Button(new Rect(qx, qy + qi * qStep, qW, qH), label, UiKit.ButtonH(qH, quick[qi % quick.Length], 17)))
-                    AddMissingToCart(rec);
+                var tile = new Rect(qx + (qi % qCols) * (tileW + tileGap), qy + (qi / qCols) * (tileH + tileGap), tileW, tileH);
+                if (GUI.Button(tile, GUIContent.none, UiKit.ButtonH(tileH, UiKit.Card, 18))) AddMissingToCart(rec);
+                var pic = UiKit.DishPic(rec.id);
+                if (pic != null) GUI.DrawTexture(new Rect(tile.center.x - 27f, tile.y + 3f, 54f, 54f), pic, ScaleMode.ScaleToFit);
+                GUI.Label(new Rect(tile.x + 2f, tile.y + 55f, tile.width - 4f, 20f), rec.ShortName, nameStyle);
+                GUI.Label(new Rect(tile.x + 2f, tile.y + 74f, tile.width - 4f, 18f), GameDatabase.Peso(BatchCost(rec)), priceStyle);
             }
             if (qScroll) GUI.EndScrollView();
 
