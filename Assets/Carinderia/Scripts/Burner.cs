@@ -125,6 +125,16 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null || (State != BurnerState.Empty && Recipe == null)) return;
+            if (State != BurnerState.Empty)
+            {
+                // The dish's picture and name stay over the pot until it's taken off (players forgot what was cooking)
+                float total = Recipe.cookSeconds;
+                float progress = State == BurnerState.Cooking ? 1f - timer / Mathf.Max(0.1f, total)
+                               : State == BurnerState.Done ? timer / DoneWindow : 1f;   // done: the bar runs down to "burnt"
+                gm.PotTag(transform.position + Vector3.up * Mathf.Max(0.75f, labelHeight * 0.8f), Recipe.id, Recipe.ShortName,
+                          progress, State == BurnerState.Cooking ? 1 : State == BurnerState.Done ? 2 : 3, Mathf.CeilToInt(timer));
+                return;
+            }
             if (gm.CompactLabels)
             {
                 // Same height for every stove (the big labels are staggered so they don't overlap; chips don't need that).

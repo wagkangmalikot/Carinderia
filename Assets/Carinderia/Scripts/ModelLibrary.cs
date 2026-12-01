@@ -48,6 +48,25 @@ namespace Carinderia
             }
         }
 
+        static Material sceneryPalette;
+        static bool sceneryTried;
+
+        /// <summary>The neighbourhood models (Scn_*, Tools/Blender/build_scenery.py) use a bigger palette of their own.</summary>
+        public static Material SceneryPalette
+        {
+            get
+            {
+                if (sceneryTried) return sceneryPalette;
+                sceneryTried = true;
+                var tex = Resources.Load<Texture2D>(Folder + "palette_scenery");
+                var basePal = Palette;
+                if (tex == null || basePal == null) return basePal;
+                tex.filterMode = FilterMode.Point;
+                sceneryPalette = new Material(basePal) { name = "CarinderiaSceneryPalette (runtime)", mainTexture = tex };
+                return sceneryPalette;
+            }
+        }
+
         /// <summary>Instantiate a model. yRot 180 turns a Blender-front-facing prop toward the game camera.</summary>
         public static GameObject Spawn(string name, Transform parent, Vector3 localPos, float yRot, Vector3 scale)
         {
@@ -59,7 +78,7 @@ namespace Carinderia
             go.transform.localRotation = Quaternion.Euler(0f, yRot, 0f);
             go.transform.localScale = scale;
 
-            var mat = Palette;
+            var mat = name.StartsWith("Scn_") ? SceneryPalette : Palette;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
                 if (r.name.StartsWith("Glass")) { r.enabled = false; continue; } // keep the trays visible

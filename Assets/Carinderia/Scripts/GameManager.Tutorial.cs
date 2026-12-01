@@ -261,8 +261,8 @@ namespace Carinderia
                                    skip = () => AnyTrayFood || !inPrep(),
                                    done = () => ActiveModal != Modal.MiniGame && AnyBurnerBusy },
                 new TutorialStep { icon = "pot",
-                                   fil = "Niluluto na! Kapag may check na, tap ang KALDERO.",
-                                   en = "It's cooking! When it shows a check mark, tap the POT.",
+                                   fil = "Niluluto na! Kapag \"Luto na!\", tap ang KALDERO.",
+                                   en = "It's cooking! When it says Ready!, tap the POT.",
                                    skip = () => AnyTrayFood || !inPrep(), views = kitchen,
                                    done = () => AnyTrayFood,
                                    target = () => { var b = Burners.FirstOrDefault(x => x.State == BurnerState.Done || x.State == BurnerState.Burnt);

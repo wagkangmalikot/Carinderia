@@ -892,6 +892,41 @@ namespace Carinderia
             UiKit.Chip(p, icon, text, fill, pulse);
         }
 
+        /// <summary>What's in a pot: the dish's picture, its name and a progress bar (orange while cooking, green
+        /// "Ready!" when done, red when burnt). Shown over every busy stove in every view, so players never forget
+        /// what they're cooking. Compact (picture + bar) when zoomed out.</summary>
+        public void PotTag(Vector3 world, string recipeId, string name, float progress, int state, int secondsLeft)
+        {
+            if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return;
+            bool compact = CompactLabels;
+            float w = compact ? 78f : 132f, h = compact ? 78f : 104f;
+            float pulse = state >= 2 ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 9f) : 1f;
+            w *= pulse; h *= pulse;
+            var r = KeepClearOfHud(new Rect(p.x - w / 2f, p.y - h, w, h));
+            Color fill = state == 3 ? new Color(1f, 0.84f, 0.8f) : state == 2 ? new Color(0.85f, 0.97f, 0.8f) : UiKit.Card;
+            Color edge = state == 3 ? UiKit.Red : state == 2 ? UiKit.DarkGreen : UiKit.CardEdge;
+            GUI.Box(r, GUIContent.none, UiKit.Slice(fill, 16f, 16, edge, 3f));
+            var pic = UiKit.DishPic(recipeId);
+            float ps = compact ? 50f : 56f;
+            if (pic != null) GUI.DrawTexture(new Rect(r.center.x - ps / 2f, r.y + 2f, ps, ps), pic, ScaleMode.ScaleToFit);
+            float y = r.y + ps;
+            if (!compact)
+            {
+                string line = state == 3 ? Lang.T("SUNOG!", "BURNT!") : state == 2 ? Lang.T("Luto na!", "Ready!") : name;
+                GUI.Label(new Rect(r.x + 4f, y, r.width - 8f, 22f), line, UiKit.Label(17, state >= 2 ? edge : UiKit.Brown, TextAnchor.MiddleCenter, true));
+                y += 22f;
+            }
+            var bar = new Rect(r.x + 10f, y + 4f, r.width - 20f, 10f);
+            var oc = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.15f);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = state == 3 ? UiKit.Red : state == 2 ? UiKit.Green : UiKit.Orange;
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(progress), bar.height), Texture2D.whiteTexture);
+            GUI.color = oc;
+            if (!compact && state < 3)
+                GUI.Label(new Rect(r.xMax - 40f, r.y + 2f, 36f, 20f), secondsLeft + "s", UiKit.Label(14, UiKit.Muted, TextAnchor.MiddleRight, true));
+        }
+
         /// <summary>Zoomed into an area, only that area's labels show (no kitchen labels while in the dining view, etc.).</summary>
         bool LabelInView(Vector3 world)
         {

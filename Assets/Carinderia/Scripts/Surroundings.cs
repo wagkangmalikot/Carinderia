@@ -145,6 +145,10 @@ namespace Carinderia
         // ------------------------------------------------------------------ pieces
         static void House(Vector3 p, float w, float h, Color wall, Color roof, bool twoStorey, float yaw = 0f)
         {
+            int wi = Mathf.Max(0, System.Array.IndexOf(Walls, wall));
+            string model = twoStorey ? "Scn_House2_" + "ABC"[wi % 3] : "Scn_House1_" + "ABCD"[wi % 4];
+            float sy = twoStorey ? Mathf.Clamp((h + 1.2f) / 4.75f, 0.85f, 1.25f) : Mathf.Clamp(h / 2.9f, 0.85f, 1.25f);
+            if (Scn(model, p, yaw, new Vector3(w / 3.2f, sy, 1f))) return;
             var t = Group("House", p, yaw);
             float d = 3f;
             if (twoStorey) h += 1.2f;
@@ -180,6 +184,7 @@ namespace Carinderia
 
         static void SariSari(Vector3 p)
         {
+            if (Scn("Scn_SariSari", p, 90f, Vector3.one)) return;
             var t = Group("Sari-sari store", p, 90f);
             Box(new Vector3(0f, 1.3f, 0f), new Vector3(3f, 2.6f, 2.6f), Walls[0], t);
             Box(new Vector3(0f, 2.75f, 0f), new Vector3(3.3f, 0.12f, 2.9f), Roofs[3], t);
@@ -201,6 +206,7 @@ namespace Carinderia
 
         static void FruitStand(Vector3 p)
         {
+            if (Scn("Scn_FruitStand", p, 180f, Vector3.one)) return;
             var t = Group("Fruit stand", p, 180f);
             Box(new Vector3(0f, 0.45f, 0f), new Vector3(1.8f, 0.9f, 0.8f), new Color(0.62f, 0.44f, 0.28f), t);
             Color[] fruit = { new Color(0.98f, 0.82f, 0.2f), new Color(0.95f, 0.55f, 0.2f), new Color(0.45f, 0.7f, 0.3f), new Color(0.85f, 0.25f, 0.3f) };
@@ -218,6 +224,7 @@ namespace Carinderia
 
         static void Panaderya(Vector3 p, float w)
         {
+            if (Scn("Scn_Panaderya", p, 180f, new Vector3(w / 3.6f, 1f, 1f))) return;
             var t = Group("Panaderya", p, 180f);
             Box(new Vector3(0f, 1.35f, 0f), new Vector3(w, 2.7f, 3f), new Color(0.99f, 0.92f, 0.78f), t);
             Box(new Vector3(0f, 2.8f, 0f), new Vector3(w + 0.3f, 0.14f, 3.3f), Roofs[0], t);
@@ -231,6 +238,7 @@ namespace Carinderia
 
         static void Mango(Vector3 p, float s)
         {
+            if (Scn("Scn_MangoTree", p, p.x * 37f, Vector3.one * s)) return;
             var t = Group("Mango tree", p, 0f);
             Cyl(new Vector3(0f, 0.9f * s, 0f), new Vector3(0.28f * s, 0.9f * s, 0.28f * s), Trunk, t);
             Sphere(new Vector3(0f, 2.3f * s, 0f), new Vector3(2.2f, 1.7f, 2.2f) * s, Leaf, t);
@@ -241,6 +249,7 @@ namespace Carinderia
 
         static void Palm(Vector3 p, float lean)
         {
+            if (Scn("Scn_Palm", p, lean * 18f + 90f, Vector3.one)) return;
             var t = Group("Coconut palm", p, 0f);
             var trunk = new GameObject("Trunk").transform;
             trunk.SetParent(t, false);
@@ -260,6 +269,7 @@ namespace Carinderia
 
         static Vector3 Post(Vector3 p)
         {
+            if (Scn("Scn_Post", p, 180f, Vector3.one)) return p + new Vector3(0f, 5.02f, 0f);
             var t = Group("Electric post", p, 0f);
             Cyl(new Vector3(0f, 2.6f, 0f), new Vector3(0.2f, 2.6f, 0.2f), Concrete, t);
             Box(new Vector3(0f, 4.9f, 0f), new Vector3(1.4f, 0.1f, 0.1f), Concrete * 0.85f, t);
@@ -285,6 +295,7 @@ namespace Carinderia
 
         static void Hoop(Vector3 p, float yaw = -90f)
         {
+            if (Scn("Scn_Hoop", p, yaw, Vector3.one)) return;
             var t = Group("Basketball hoop", p, yaw);
             Cyl(new Vector3(0f, 1.5f, 0f), new Vector3(0.1f, 1.5f, 0.1f), new Color(0.3f, 0.45f, 0.75f), t);
             Box(new Vector3(0f, 3.1f, -0.25f), new Vector3(1.2f, 0.8f, 0.06f), Frame, t);
@@ -353,6 +364,7 @@ namespace Carinderia
 
         static void WaterDrum(Vector3 p)
         {
+            if (Scn("Scn_WaterDrum", p, p.z * 50f, Vector3.one * 0.9f)) return;
             var t = Group("Water drum", p, 0f);
             Cyl(new Vector3(0f, 0.45f, 0f), new Vector3(0.55f, 0.45f, 0.55f), new Color(0.25f, 0.5f, 0.85f), t);
             Cyl(new Vector3(0f, 0.92f, 0f), new Vector3(0.5f, 0.03f, 0.5f), new Color(0.2f, 0.4f, 0.72f), t);
@@ -361,6 +373,7 @@ namespace Carinderia
 
         static void Banana(Vector3 p)
         {
+            if (Scn("Scn_Banana", p, p.x * 41f, Vector3.one)) return;
             var t = Group("Banana plant", p, 0f);
             Cyl(new Vector3(0f, 0.8f, 0f), new Vector3(0.22f, 0.8f, 0.22f), new Color(0.55f, 0.65f, 0.35f), t);
             for (int k = 0; k < 6; k++)
@@ -385,6 +398,7 @@ namespace Carinderia
 
         static void Bench(Vector3 p)
         {
+            if (Scn("Scn_Bench", p, 0f, Vector3.one)) return;
             var t = Group("Bench", p, 0f);
             Box(new Vector3(0f, 0.45f, 0f), new Vector3(1.6f, 0.08f, 0.4f), new Color(0.6f, 0.42f, 0.28f), t);
             foreach (float bx in new[] { -0.65f, 0.65f })
@@ -393,6 +407,7 @@ namespace Carinderia
 
         static void Pot(Vector3 p)
         {
+            if (Scn("Scn_Pot", p, p.x * 53f, Vector3.one * 0.62f)) return;
             var t = Group("Fence plant", p, 0f);
             Cyl(new Vector3(0f, 0.18f, 0f), new Vector3(0.36f, 0.18f, 0.36f), new Color(0.78f, 0.45f, 0.3f), t);
             Sphere(new Vector3(0f, 0.55f, 0f), new Vector3(0.6f, 0.5f, 0.6f), Leaf, t);
@@ -403,6 +418,7 @@ namespace Carinderia
 
         static void ChurchTower(Vector3 p)
         {
+            if (Scn("Scn_Church", p, 0f, Vector3.one * 1.5f)) return;
             var t = Group("Church bell tower", p, 0f);
             var wall = new Color(0.94f, 0.9f, 0.8f);
             Box(new Vector3(0f, 3f, 0f), new Vector3(2.2f, 6f, 2.2f), wall, t);
@@ -426,6 +442,17 @@ namespace Carinderia
         }
 
         // ------------------------------------------------------------------ helpers
+        /// <summary>The detailed Blender model (Tools/Blender/build_scenery.py) if it's there; false = build the
+        /// simple-shapes version instead.</summary>
+        static bool Scn(string model, Vector3 pos, float yaw, Vector3 scale)
+        {
+            if (!ModelLibrary.Has(model)) return false;
+            var t = Group(model, pos, yaw);
+            var go = ModelLibrary.Spawn(model, t, Vector3.zero, 0f, scale);
+            if (go == null) return false;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            return true;
+        }
         static Transform Group(string name, Vector3 pos, float yaw)
         {
             var t = new GameObject(name).transform;
