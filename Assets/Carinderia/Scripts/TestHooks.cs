@@ -30,6 +30,7 @@ namespace Carinderia
         }
         public UnityEngine.Vector2 Test_GuiPoint(UnityEngine.Vector3 world) => WorldPoint(world) ?? new UnityEngine.Vector2(-999f, -999f);
         public void Test_CloseFeedback() => CloseFeedback();
+        public void Test_FillFeedback(int stars, string text) { feedbackStars = stars; feedbackText = text; }
         public bool Test_TutorialOnRiceReminder => TutorialActive && tutorial[TutorialIndex].en.StartsWith("No rice");
         public void Test_EndLunch() => ServiceTimeLeft = 0.01f;
         public bool Test_BuyDecor(string id) { StartNewDecor(DecorLibrary.Get(id)); return BuySelectedNew(); }

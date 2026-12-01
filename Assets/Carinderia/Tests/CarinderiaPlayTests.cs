@@ -1935,6 +1935,14 @@ namespace Carinderia.Tests
             ScreenCapture.CaptureScreenshot("TestResults/kids_0_overview.png");
             yield return new WaitForSecondsRealtime(0.5f);
 
+            // Feedback screen
+            gm.OpenFeedback();
+            gm.Test_FillFeedback(4, "Ang sarap ng adobo! Sana may halo-halo rin sa susunod.");
+            yield return new WaitForSecondsRealtime(0.6f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_0_feedback.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.Test_CloseFeedback();
+
             // Pot tags: what's cooking, ready, burnt
             gm.Burners[0].StartCooking(GameDatabase.GetRecipe("adobo"), 3);
             gm.Burners[1].StartCooking(GameDatabase.GetRecipe("sinigang"), 2);

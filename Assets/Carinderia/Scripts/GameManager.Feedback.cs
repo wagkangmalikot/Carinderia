@@ -14,8 +14,27 @@ namespace Carinderia
     {
         /// <summary>Where feedback goes. After activating, FormSubmit gives a random alias that can replace the
         /// address here so it isn't visible in the game files.</summary>
-        public const string FeedbackTo = "alfredo.deligero@gmail.com";
+        public const string FeedbackTo = "";   // FormSubmit alias goes here (never the plain email)
         const int FeedbackMax = 600;
+
+        /// <summary>The alias above; in the Unity editor only, a local file (feedback_to.local.txt next to Assets/,
+        /// never committed or built) can hold the plain address so the one-time FormSubmit activation can be done.</summary>
+        static string FeedbackAddress
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(FeedbackTo)) return FeedbackTo;
+#if UNITY_EDITOR
+                try
+                {
+                    string f = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "feedback_to.local.txt");
+                    if (System.IO.File.Exists(f)) return System.IO.File.ReadAllText(f).Trim();
+                }
+                catch { }
+#endif
+                return "";
+            }
+        }
 
         enum FeedbackState { Writing, Sending, Sent, Failed }
 
@@ -91,9 +110,9 @@ namespace Carinderia
             {
                 var sr = new Rect(sx + (i - 1) * (sw + 8f), y, sw, 60f);
                 bool on = i <= feedbackStars;
-                if (GUI.Button(sr, GUIContent.none, UiKit.ButtonFor(sr, on ? UiKit.Yellow : UiKit.Card, 18)))
+                if (GUI.Button(sr, GUIContent.none, UiKit.ButtonFor(sr, UiKit.Card, 18)))
                 { feedbackStars = feedbackStars == i ? 0 : i; Sfx.Play("tap"); }
-                UiKit.DrawIcon(new Rect(sr.center.x - 20f, sr.center.y - 20f, 40f, 40f), "star", on ? Color.white : UiKit.Muted);
+                UiKit.DrawIcon(new Rect(sr.center.x - 22f, sr.center.y - 22f, 44f, 44f), "star", on ? Color.white : new Color(0.62f, 0.55f, 0.48f, 0.45f));   // gold when picked, faded grey when not
             }
             y += 76f;
 
@@ -120,11 +139,11 @@ namespace Carinderia
             // Status + buttons
             string status = feedbackState == FeedbackState.Failed
                 ? Lang.T("Hindi naipadala. Tingnan ang internet at subukan ulit.", "Couldn't send. Check your internet and try again.")
-                : string.IsNullOrEmpty(FeedbackTo) ? Lang.T("Hindi pa naka-set ang email.", "Feedback email isn't set up yet.") : "";
+                : string.IsNullOrEmpty(FeedbackAddress) ? Lang.T("Hindi pa naka-set ang email.", "Feedback email isn't set up yet.") : "";
             if (status.Length > 0)
                 GUI.Label(new Rect(x, r.yMax - 100f, cw * 0.55f, 72f), status,
                           UiKit.Label(18, feedbackState == FeedbackState.Failed ? UiKit.Red : UiKit.Muted, TextAnchor.MiddleLeft));
-            bool canSend = !sending && feedbackText.Trim().Length >= 3 && !string.IsNullOrEmpty(FeedbackTo);
+            bool canSend = !sending && feedbackText.Trim().Length >= 3 && !string.IsNullOrEmpty(FeedbackAddress);
             GUI.enabled = canSend;
             var sendR = new Rect(r.xMax - 32f - 300f, r.yMax - 100f, 300f, 72f);
             if (GUI.Button(sendR, sending ? Lang.T("Ipinapadala...", "Sending...") : Lang.T("Ipadala", "Send"), UiKit.Button(UiKit.Green, 28)))
@@ -158,7 +177,7 @@ namespace Carinderia
                           J("game", details) + "," +
                           J("_template", "table") + "," +
                           J("_captcha", "false") + "}";
-            using (var req = new UnityWebRequest("https://formsubmit.co/ajax/" + FeedbackTo, "POST"))
+            using (var req = new UnityWebRequest("https://formsubmit.co/ajax/" + FeedbackAddress, "POST"))
             {
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
                 req.downloadHandler = new DownloadHandlerBuffer();
