@@ -478,7 +478,10 @@ namespace Carinderia
         // ---- Close early: end lunch now (customers already here are still served, then the day summary) ----
         bool closeEarlyPrompt;
         float closeEarlyPrevScale = 1f;
-        public bool CanCloseEarly => CurrentPhase == Phase.Service && ServiceTimeLeft > 0f && !TutorialBlocking;
+        /// <summary>Only when there's nothing left to do: no customers here or in line, and no food on display or on
+        /// the stoves (rice and drinks alone aren't a meal to sell).</summary>
+        public bool CanCloseEarly => CurrentPhase == Phase.Service && ServiceTimeLeft > 0f && !TutorialBlocking
+                                     && Spawner.ActiveCount == 0 && !AnyTrayFood && !AnyBurnerBusy;
         public bool CloseEarlyPromptOpen => closeEarlyPrompt;
 
         public void OpenCloseEarly()
@@ -493,6 +496,7 @@ namespace Carinderia
         public void AnswerCloseEarly(bool close)
         {
             if (!closeEarlyPrompt) return;
+            if (close && Spawner.ActiveCount > 0) close = false;   // someone walked up while the box was open
             closeEarlyPrompt = false;
             if (!quitPrompt) Time.timeScale = closeEarlyPrevScale <= 0f ? 1f : closeEarlyPrevScale;
             if (!close) return;
@@ -511,11 +515,9 @@ namespace Carinderia
             Rect r = new Rect(w / 2f - 330f, VirtualHeight / 2f - 160f, 660f, 320f);
             if (UiKit.PanelWithHeader(r, Lang.T("Magsara na?", "Close early?"), Lang.T("Tapusin ang araw ngayon", "End the day now"), UiKit.Red, "clock"))
             { AnswerCloseEarly(false); return; }
-            int left = Spawner.ActiveCount;
             GUI.Label(new Rect(r.x + 32f, r.y + 104f, r.width - 64f, 90f),
-                      left > 0 ? Lang.T("Wala nang bagong customer. Pagsilbihan muna ang " + left + " na nandito, tapos magsasara.",
-                                        "No new customers will come. Serve the " + left + " still here, then the day ends.")
-                               : Lang.T("Wala nang bagong customer at magsasara na ang tindahan.", "No more customers will come and the day ends now."),
+                      Lang.T("Ubos na ang pagkain at walang customer. Magsara na at tapusin ang araw?",
+                             "All the food is sold and no one is waiting. Close the stall and end the day?"),
                       UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, false));
             if (GUI.Button(new Rect(r.x + 28f, r.yMax - 100f, 280f, 72f), Lang.T("Huwag muna", "Keep open"), UiKit.Button(UiKit.Green, 26)))
                 AnswerCloseEarly(false);

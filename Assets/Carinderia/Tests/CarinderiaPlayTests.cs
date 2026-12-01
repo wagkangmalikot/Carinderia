@@ -2166,8 +2166,13 @@ namespace Carinderia.Tests
             Assert.AreEqual(tables, cloths, "a tablecloth on every table");
 
             gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
             yield return null;
-            Assert.IsTrue(gm.CanCloseEarly, "Close button during lunch");
+            foreach (var tray in gm.Trays.Values) tray.Clear();
+            gm.Trays["adobo"].Add(2, 3);
+            Assert.IsFalse(gm.CanCloseEarly, "food still on display: no Close button");
+            gm.Trays["adobo"].Clear();
+            Assert.IsTrue(gm.CanCloseEarly, "sold out and nobody here: Close button");
             gm.OpenCloseEarly();
             Assert.IsTrue(gm.CloseEarlyPromptOpen);
             Assert.AreEqual(0f, Time.timeScale, "paused while asking");
