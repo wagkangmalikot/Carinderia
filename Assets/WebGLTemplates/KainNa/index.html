@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Kain Na!">
   <meta name="theme-color" content="#FFF4E0">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="icon" href="icon.png">
   <title>{{{ PRODUCT_NAME }}}</title>
@@ -110,6 +111,27 @@
         showError("Sorry, the game couldn't start: " + e);
       });
     };
+    // Full screen: browsers only allow it after a tap, so the first tap (and any tap after the player leaves full
+    // screen) hides the address bar, then keeps the phone sideways. iPhone Safari has no full-screen API: there,
+    // Add to Home Screen opens it full screen (see the manifest / apple-mobile-web-app-capable).
+    function goFullscreen() {
+      var d = document, el = d.documentElement;
+      if (d.fullscreenElement || d.webkitFullscreenElement) return;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req) return;
+      try {
+        var p = req.call(el, { navigationUI: "hide" });
+        var lock = function () {
+          if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {});
+        };
+        if (p && p.then) p.then(lock).catch(function () {}); else lock();
+      } catch (e) {}
+    }
+    if ((navigator.maxTouchPoints || 0) > 0) {
+      document.addEventListener("touchend", goFullscreen, { passive: true });
+      document.addEventListener("click", goFullscreen);
+    }
+
     script.onerror = function () { showError("Couldn't download the game. Check your connection and reload."); };
     document.body.appendChild(script);
   </script>
