@@ -267,7 +267,7 @@ namespace Carinderia
             DeliverMorningOrder();
             bool canCook = UnlockedRecipes.Any(r => BatchesPossible(r) > 0);
             if (Builder.DeliveryBoxes.Count > 0)
-                Toast(Lang.T("Dumating na ang order mo kagabi! Lumapit sa kusina at tap ang kahon.", "Last night's order is here! Zoom into the kitchen and tap the box."));
+                Toast(Lang.T("Dumating na ang order mo kagabi! Tap ang Bodega at tap ang kahon.", "Last night's order is here! Tap Storage, then tap the box."));
             else if (!canCook)
                 Toast(Lang.T("Walang sangkap. Tap ang \"Umorder\" para magpa-deliver.", "No ingredients. Tap \"Order\" to get a delivery."));
             else

@@ -243,10 +243,10 @@ namespace Carinderia
                                    skip = () => !inPrep() || Builder.DeliveryBoxes.Count > 0 || InTransitCount == 0,
                                    done = () => Builder.DeliveryBoxes.Count > 0 || InTransitCount == 0 },
                 new TutorialStep { icon = "box",
-                                   fil = "Nandito na! Tap ang KAHON.",
-                                   en = "It's here! Tap the BOX.",
+                                   fil = "Nandito na sa BODEGA! Tap ang KAHON.",
+                                   en = "It's here in STORAGE! Tap the BOX.",
                                    skip = () => Builder.DeliveryBoxes.Count == 0 || !inPrep(),
-                                   done = () => Builder.DeliveryBoxes.Count == 0, views = kitchen,
+                                   done = () => Builder.DeliveryBoxes.Count == 0, views = new[] { CameraView.Storage },
                                    target = () => Builder.DeliveryBoxes.Count > 0 ? WorldPoint(Builder.DeliveryBoxes[0].transform.position + Vector3.up * 0.5f) : null },
                 new TutorialStep { icon = "pot",
                                    fil = "Tap ang isang KALAN at pumili ng ulam.",
@@ -477,7 +477,9 @@ namespace Carinderia
         {
             float pulse = 1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.05f;
             hw *= pulse; hh *= pulse;
-            var hole = new Rect(c.x - hw / 2f, c.y - hh / 2f, hw, hh);
+            // Edges snapped to whole screen pixels: the four dim pieces then meet exactly, with no bright or dark
+            // seam line where they join (the UI is scaled, so virtual units fall between pixels).
+            var hole = Rect.MinMaxRect(SnapX(c.x - hw / 2f), SnapY(c.y - hh / 2f), SnapX(c.x + hw / 2f), SnapY(c.y + hh / 2f));
             float L = -50f, T = -50f, R = w + 50f, B = VirtualHeight + 50f;
             var tex = Texture2D.whiteTexture;
             var old = GUI.color;
@@ -493,6 +495,18 @@ namespace Carinderia
             GUI.DrawTexture(new Rect(hole.xMin - t, hole.yMin, t, hole.height), tex);
             GUI.DrawTexture(new Rect(hole.xMax, hole.yMin, t, hole.height), tex);
             GUI.color = old;
+        }
+
+        static float SnapX(float x)
+        {
+            float sx = GUI.matrix.m00, ox = GUI.matrix.m03;
+            return sx > 0f ? (Mathf.Round(x * sx + ox) - ox) / sx : x;
+        }
+
+        static float SnapY(float y)
+        {
+            float sy = GUI.matrix.m11, oy = GUI.matrix.m13;
+            return sy > 0f ? (Mathf.Round(y * sy + oy) - oy) / sy : y;
         }
 
         /// <summary>A big bouncing arrow pointing at p (down from above, or right from the left side).</summary>
