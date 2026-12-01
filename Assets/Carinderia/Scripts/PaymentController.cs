@@ -34,6 +34,14 @@ namespace Carinderia
 
         CashDrawer Drawer => GameManager.Instance != null && GameManager.Instance.Builder != null ? GameManager.Instance.Builder.Drawer : null;
         Rect topPanel, bottomPanel, moneyRow;
+        static readonly System.Collections.Generic.Dictionary<int, Texture2D> moneyPics = new System.Collections.Generic.Dictionary<int, Texture2D>();
+        static Texture2D MoneyPic(int v)
+        {
+            if (!moneyPics.TryGetValue(v, out var t)) { t = Resources.Load<Texture2D>("CarinderiaUI/money_" + v); moneyPics[v] = t; }
+            return t;
+        }
+        /// <summary>Real coins differ in size (P1 23 mm, P5 25, P10 27, P20 30): the pictures keep that.</summary>
+        static float CoinSize(int v) => v == 1 ? 0.8f : v == 5 ? 0.87f : v == 10 ? 0.93f : 1f;
 
         /// <summary>True if a screen point (GUI units) is on the payment panels, so drawer taps under them are ignored.</summary>
         public bool IsOnPanel(Vector2 gui) => topPanel.Contains(gui) || bottomPanel.Contains(gui) || moneyRow.Contains(gui);
@@ -169,31 +177,33 @@ namespace Carinderia
                         : Lang.T("I-tap ang barya at pera para sa sukli.", "Tap the coins and bills to make the change.");
             GUI.Box(new Rect(bottomPanel.x + 80f, bottomPanel.y - 48f, pw - 160f, 40f), hint, UiKit.Message);
 
-            // Big, finger-sized money buttons (the 3D drawer above still works too)
-            float mh = 96f, mg = 10f;
-            float mw = (pw - mg * (SukliMoney.Length - 1)) / SukliMoney.Length;
-            moneyRow = new Rect(bottomPanel.x, bottomPanel.y - 56f - mh, pw, mh);
+            // Big, finger-sized money buttons in two rows: coins on top, bills below (the 3D drawer still works too).
+            // Pictures look like real Philippine money (New Generation colours and coin shapes), simplified.
+            const float mh = 78f, mg = 10f, rowGap = 8f;
+            int coins = 0; foreach (int v in SukliMoney) if (v < 50) coins++;
+            int perRow = Mathf.Max(coins, SukliMoney.Length - coins);
+            float mw = (pw - mg * (perRow - 1)) / perRow;
+            moneyRow = new Rect(bottomPanel.x, bottomPanel.y - 56f - 2f * mh - rowGap, pw, 2f * mh + rowGap);
+            int ci = 0, bi = 0;
             for (int i = 0; i < SukliMoney.Length; i++)
             {
                 int v = SukliMoney[i];
-                var b = new Rect(moneyRow.x + i * (mw + mg), moneyRow.y, mw, mh);
                 bool coin = v < 50;
+                int col = coin ? ci++ : bi++;
+                var b = new Rect(moneyRow.x + col * (mw + mg), moneyRow.y + (coin ? 0f : mh + rowGap), mw, mh);
                 if (GUI.Button(b, GUIContent.none, UiKit.Button(UiKit.Card, 20))) TakeFromDrawer(v);
-                if (coin)
+                var tex = MoneyPic(v);
+                const float labelW = 92f;
+                Rect pic = new Rect(b.x + 10f, b.y + 6f, b.width - labelW - 16f, b.height - 12f);
+                if (tex != null)
                 {
-                    float d = Mathf.Min(54f, mw - 20f);
-                    var face = new Rect(b.center.x - d / 2f, b.y + 8f, d, d);
-                    GUI.Box(face, GUIContent.none, UiKit.Slice(CashDrawer.CoinColor(v) * 0.82f, d / 2f, 32));
-                    GUI.Box(new Rect(face.x + 4f, face.y + 4f, d - 8f, d - 8f), GUIContent.none, UiKit.Slice(CashDrawer.CoinColor(v), d / 2f - 4f, 32));
-                    GUI.Label(face, v.ToString(), UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                    float aspect = (float)tex.width / tex.height;
+                    float ph = pic.height, pwid = ph * aspect;
+                    if (coin) { float size = ph * CoinSize(v); pwid = size; ph = size; }
+                    if (pwid > pic.width) { pwid = pic.width; ph = pwid / aspect; }
+                    GUI.DrawTexture(new Rect(pic.center.x - pwid / 2f, pic.center.y - ph / 2f, pwid, ph), tex, ScaleMode.ScaleToFit);
                 }
-                else
-                {
-                    var bill = new Rect(b.x + 8f, b.y + 12f, mw - 16f, 46f);
-                    GUI.Box(bill, GUIContent.none, UiKit.Slice(CashDrawer.BillColor(v), 8f, 12));
-                    GUI.Label(bill, v.ToString(), UiKit.Label(24, Color.white, TextAnchor.MiddleCenter, true));
-                }
-                GUI.Label(new Rect(b.x, b.yMax - 32f, b.width, 26f), GameDatabase.Peso(v), UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                GUI.Label(new Rect(b.xMax - labelW - 6f, b.y, labelW, b.height), GameDatabase.Peso(v), UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleCenter, true));
             }
             GUI.enabled = given.Count > 0;
             if (GUI.Button(new Rect(bottomPanel.x, bottomPanel.y + 8f, 200f, 72f), Lang.T("Bawas", "Undo"), UiKit.Button(UiKit.Gray, 26)))

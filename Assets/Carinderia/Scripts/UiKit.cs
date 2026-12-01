@@ -67,6 +67,15 @@ namespace Carinderia
         static readonly Dictionary<string, Texture2D> ingredientPics = new Dictionary<string, Texture2D>();
 
         /// <summary>Rendered 3D model of an ingredient (Tools/Blender/build_ingredients.py), or null.</summary>
+        static readonly Dictionary<string, Texture2D> dishPics = new Dictionary<string, Texture2D>();
+        /// <summary>Picture of a cooked dish (Resources/CarinderiaUI/dish_&lt;id&gt;.png, from Tools/Blender/build_dishes.py).</summary>
+        public static Texture2D DishPic(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (!dishPics.TryGetValue(id, out var t)) { t = Resources.Load<Texture2D>("CarinderiaUI/dish_" + id); dishPics[id] = t; }
+            return t;
+        }
+
         public static Texture2D IngredientPic(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;

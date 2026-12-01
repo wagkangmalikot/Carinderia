@@ -1129,6 +1129,7 @@ namespace Carinderia
                 if (on) visible.Add(t);
             }
             trayShownMask = TrayMask();
+            if (UsingModels && CustomerSlotX != 0f) { ArrangeTiers(visible); return; }
             // Ulam trays first, rice bowl at the end, all centred and squeezed to fit the counter.
             int slots = visible.Count + (RiceCounter != null ? 1 : 0) + (Drinks != null ? 1 : 0);
             float half = UsingModels && slots >= 7 ? 2.4f : counterMaxHalfWidth;   // a full counter uses more of its width
@@ -1165,6 +1166,69 @@ namespace Carinderia
             if (RiceCounter != null) Juice.SetRestingScale(RiceCounter, Vector3.one * fit);
             if (Drinks != null) Juice.SetRestingScale(Drinks, Vector3.one * fit);
         }
+
+        GameObject tierShelf;
+
+        /// <summary>
+        /// Counter in two tiers, kept clear of the spot where customers order. Rice and drinks sit nearest the
+        /// customer, then the dishes fill column by column away from them: a low row on the vendor's side and a
+        /// raised row behind it (on a steel step), so from the counter view both rows show and nothing stands
+        /// between you and the person ordering. Everything stays left of the side buttons in the counter view.
+        /// </summary>
+        void ArrangeTiers(System.Collections.Generic.List<DishTray> visible)
+        {
+            var items = new System.Collections.Generic.List<Component>();
+            if (RiceCounter != null) items.Add(RiceCounter);
+            if (Drinks != null) items.Add(Drinks);
+            foreach (var t in visible) items.Add(t);
+            int slots = items.Count;
+            if (slots == 0) return;
+            int cols = (slots + 1) / 2;
+
+            // Keep clear: from a little outside the ordering spots (the 2nd spot too, if bought) to the cashier.
+            var gm = GameManager.Instance;
+            int spots = gm != null && gm.Data != null ? gm.Data.ServingSpots : 1;
+            float foodStand = CustomerSlotX - 1.6f;
+            float gapEdge = foodStand - (spots - 1) * SlotSpacing - 0.62f;   // trays go from here away from the customer
+            const float farEdge = -2.25f;                                    // beyond this the counter view's side buttons cover it
+            float spacing = Mathf.Min(1.15f, (gapEdge - farEdge) / cols);
+            float fit = Mathf.Clamp(spacing / 1.15f, 0.5f, 1f) * 0.86f;      // two rows: a bit smaller so they fit front to back
+            const float zLow = -2.57f + 0.27f, zHigh = -2.57f - 0.3f, rise = 0.24f;
+            float baseY = trayOrder.Count > 0 ? trayOrder[0].transform.localPosition.y : 0.94f;
+            if (tierBaseY < 0f) tierBaseY = baseY; else baseY = tierBaseY;
+
+            for (int i = 0; i < slots; i++)
+            {
+                int col = i / 2;
+                bool high = i % 2 == 1;
+                float x = gapEdge - spacing / 2f - col * spacing;
+                var tr = items[i].transform;
+                tr.localPosition = new Vector3(x, baseY + (high ? rise : 0f), high ? zHigh : zLow);
+                Juice.SetRestingScale(items[i], Vector3.one * fit);
+                if (items[i] is DishTray d) { d.counterSpan = spacing; d.counterTagAbove = high; d.labelHeight = high ? 1.0f : 0.35f; }
+                else if (items[i] is RiceCounter rc) { rc.counterSpan = spacing; rc.counterTagAbove = high; rc.labelHeight = high ? 1.0f : 0.35f; }
+                else if (items[i] is DrinkStation ds) { ds.counterSpan = spacing; ds.counterTagAbove = high; ds.labelHeight = high ? 1.0f : 0.35f; }
+            }
+
+            // The steel step the raised row stands on
+            int highCount = slots / 2;
+            if (tierShelf == null)
+            {
+                tierShelf = Box("Counter upper tier", Vector3.zero, Vector3.one, new Color(0.78f, 0.79f, 0.82f), root);
+                var col = tierShelf.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+            }
+            tierShelf.SetActive(highCount > 0);
+            if (highCount > 0)
+            {
+                float x0 = gapEdge - spacing / 2f, x1 = gapEdge - spacing / 2f - (highCount - 1) * spacing;
+                float w = Mathf.Abs(x0 - x1) + spacing * 0.95f;
+                tierShelf.transform.localPosition = new Vector3((x0 + x1) / 2f, baseY + rise / 2f - 0.02f, zHigh);
+                tierShelf.transform.localScale = new Vector3(w, rise, 0.62f);
+            }
+        }
+
+        float tierBaseY = -1f;
 
         // ---------------------------------------------------------------------
         Burner MakeBurner(string name, Vector3 pos)

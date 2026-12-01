@@ -13,6 +13,11 @@ namespace Carinderia
         int step, hits;
         float zoneCenter, zoneWidth, speed, stepStart, masteryBonus;
         string lastResult = "";
+        // After the last tap the panel stays up to show the result, then closes by itself (or on a tap)
+        float doneAt = -1f;
+        const float ResultHold = 1.8f, ResultMinShow = 0.45f;
+        public bool ShowingResult => doneAt >= 0f;
+        public int Hits => hits;
 
         public void Begin(RecipeDef r, Burner b, int masteryCount)
         {
@@ -21,6 +26,8 @@ namespace Carinderia
             step = 0;
             hits = 0;
             lastResult = "";
+            doneAt = -1f;
+            needleFrozen = -1f;
             masteryBonus = Mathf.Min(0.12f, (masteryCount / 5) * 0.03f);
             NextStep();
             GameManager.Instance.ActiveModal = Modal.MiniGame;
@@ -34,7 +41,34 @@ namespace Carinderia
             stepStart = Time.time;
         }
 
-        float Needle => Mathf.PingPong((Time.time - stepStart) * speed, 1f);
+        float needleFrozen = -1f;
+        float Needle => needleFrozen >= 0f ? needleFrozen : Mathf.PingPong((Time.time - stepStart) * speed, 1f);
+
+        void Update()
+        {
+            if (doneAt >= 0f && recipe != null && Time.unscaledTime - doneAt >= ResultHold) Finish();
+        }
+
+        /// <summary>The TAP! press (also used by tests).</summary>
+        public void Tap()
+        {
+            if (recipe == null) return;
+            if (doneAt >= 0f) { if (Time.unscaledTime - doneAt >= ResultMinShow) Finish(); return; }
+            bool hit = Mathf.Abs(Needle - zoneCenter) <= zoneWidth / 2f;
+            if (hit) hits++;
+            Sfx.Play(hit ? "cook_good" : "cook_miss");
+            lastResult = hit ? Lang.T("Sakto!", "Perfect!") : Lang.T("Sablay!", "Missed!");
+            lastHit = hit;
+            resultTime = Time.unscaledTime;
+            step++;
+            if (step >= recipe.Steps.Length)
+            {
+                needleFrozen = Needle;      // keep the needle where it was tapped
+                doneAt = Time.unscaledTime;
+                if (StarsFor(hits) == 3) Sfx.Play("cook_perfect");
+            }
+            else NextStep();
+        }
 
         float resultTime = -10f;
         bool lastHit;
@@ -67,7 +101,7 @@ namespace Carinderia
             y += 56f;
 
             // ---- Current instruction
-            string instr = step < steps ? recipe.Steps[step] : "";
+            string instr = step < steps ? recipe.Steps[step] : Lang.T("Luto na!", "All done!");
             GUI.Label(new Rect(x, y, lw, 40f), instr, UiKit.Label(28, UiKit.Brown, TextAnchor.MiddleCenter, true));
             y += 54f;
 
@@ -89,10 +123,10 @@ namespace Carinderia
             for (int i = 0; i < 3; i++)
                 UiKit.DrawIcon(new Rect(sx0 + i * (starS + 10f), y, starS, starS), "star", i < hits ? UiKit.Gold : UiKit.CardEdge);
             float since = Time.unscaledTime - resultTime;
-            if (since < 1.2f && !string.IsNullOrEmpty(lastResult))
+            if ((since < 1.2f || ShowingResult) && !string.IsNullOrEmpty(lastResult))
             {
                 var oldc = GUI.color;
-                GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(1.4f - since));
+                GUI.color = new Color(1f, 1f, 1f, ShowingResult ? 1f : Mathf.Clamp01(1.4f - since));
                 float pop = 1f + 0.15f * Mathf.Max(0f, 1f - since * 5f);
                 float bw = 220f * pop, bh = 48f * pop;
                 var pill = new Rect(sx0 + starsW + 30f, y + (starS - bh) / 2f, bw, bh);
@@ -102,20 +136,26 @@ namespace Carinderia
             if (masteryBonus > 0f)
                 GUI.Label(new Rect(x, y + 8f, 260f, 30f), Lang.T("Bihasa: mas malapad", "Mastery: wider zone"), UiKit.Label(17, UiKit.Muted, TextAnchor.MiddleLeft));
 
-            // ---- Big TAP button
+            // ---- Big TAP button (after the last step: the result, tap or wait to continue)
             Rect tap = new Rect(x, r.yMax - 128f, lw, 100f);
-            if (GUI.Button(tap, GUIContent.none, UiKit.Button(UiKit.Orange, 34)))
+            if (ShowingResult)
             {
-                bool hit = Mathf.Abs(Needle - zoneCenter) <= zoneWidth / 2f;
-                if (hit) hits++;
-                Sfx.Play(hit ? "cook_good" : "cook_miss");
-                lastResult = hit ? Lang.T("Sakto!", "Perfect!") : Lang.T("Sablay!", "Missed!");
-                lastHit = hit;
-                resultTime = Time.unscaledTime;
-                step++;
-                if (step >= recipe.Steps.Length) Finish();
-                else NextStep();
+                int st = StarsFor(hits);
+                Color c = st == 3 ? UiKit.Green : st == 2 ? UiKit.Gold : UiKit.Red;
+                string msg = st == 3 ? Lang.T("3 bituin! Napakasarap!", "3 stars! Delicious!")
+                           : st == 2 ? Lang.T("2 bituin! Masarap!", "2 stars! Tasty!")
+                           : Lang.T("1 bituin. Kaya mo 'yan next time!", "1 star. You'll do better next time!");
+                if (GUI.Button(tap, GUIContent.none, UiKit.Button(c, 30))) Tap();
+                GUI.Label(new Rect(tap.x, tap.y + 8f, tap.width, 50f), msg, UiKit.Label(32, Color.white, TextAnchor.MiddleCenter, true));
+                float left = Mathf.Clamp01(1f - (Time.unscaledTime - doneAt) / ResultHold);
+                GUI.Label(new Rect(tap.x, tap.y + 56f, tap.width, 30f), Lang.T("Tap para ituloy", "Tap to continue"),
+                          UiKit.Label(18, new Color(1f, 1f, 1f, 0.85f), TextAnchor.MiddleCenter));
+                var oc = GUI.color; GUI.color = new Color(1f, 1f, 1f, 0.6f);
+                GUI.DrawTexture(new Rect(tap.x + 30f, tap.yMax - 10f, (tap.width - 60f) * left, 4f), Texture2D.whiteTexture);
+                GUI.color = oc;
+                return;
             }
+            if (GUI.Button(tap, GUIContent.none, UiKit.Button(UiKit.Orange, 34))) Tap();
             UiKit.DrawIcon(new Rect(tap.center.x - 92f, tap.y + 26f, 44f, 44f), "pot", Color.white);
             GUI.Label(new Rect(tap.center.x - 40f, tap.y, 160f, tap.height - 8f), "TAP!", UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
         }
@@ -125,7 +165,8 @@ namespace Carinderia
         void Finish()
         {
             int stars = StarsFor(hits);
-            if (stars == 3) Sfx.Play("cook_perfect");
+            doneAt = -1f;
+            needleFrozen = -1f;
             var r = recipe;
             recipe = null;
             GameManager.Instance.OnMiniGameFinished(r, burner, stars);

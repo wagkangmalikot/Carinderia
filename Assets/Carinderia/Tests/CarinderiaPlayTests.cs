@@ -1725,11 +1725,19 @@ namespace Carinderia.Tests
             yield return new WaitForSecondsRealtime(0.8f);   // re-lay + the food-landing pop
             var shown = gm.Trays.Values.Where(t => t.gameObject.activeInHierarchy).OrderBy(t => t.transform.position.x).ToList();
             Assert.AreEqual(6, shown.Count, "4 ulam + 2 snacks with food");
-            for (int i = 1; i < shown.Count; i++)
-            {
-                float gap = shown[i].transform.position.x - shown[i - 1].transform.position.x;
-                Assert.GreaterOrEqual(gap, 1.1f * shown[i].transform.localScale.x, "neighbouring trays don't overlap");
-            }
+            var all = shown.Select(t => t.transform).ToList();
+            all.Add(gm.Builder.RiceCounter.transform);
+            if (gm.Builder.Drinks != null) all.Add(gm.Builder.Drinks.transform);
+            for (int i = 0; i < all.Count; i++)
+                for (int j = i + 1; j < all.Count; j++)
+                {
+                    float dx = Mathf.Abs(all[i].position.x - all[j].position.x), dz = Mathf.Abs(all[i].position.z - all[j].position.z);
+                    Assert.IsTrue(dx >= 0.95f * all[i].localScale.x || dz >= 0.5f, all[i].name + " and " + all[j].name + " don't overlap (two tiers)");
+                }
+            // Nothing on the counter between the vendor and the customer ordering
+            float orderX = gm.Builder.CustomerSlotX - 1.6f;
+            foreach (var t in all) Assert.Less(t.position.x, orderX - 0.5f, t.name + " leaves the ordering spot clear");
+            Assert.IsTrue(all.Any(t => t.position.z < gm.Builder.RiceCounter.transform.position.z - 0.3f || t.position.z > gm.Builder.RiceCounter.transform.position.z + 0.3f), "two rows");
         }
 
         [UnityTest]
@@ -1904,6 +1912,31 @@ namespace Carinderia.Tests
         {
             GameManager.UiSizeSetting = GameManager.UiSize.Big;
             Directory.CreateDirectory("TestResults");
+
+            // Full two-tier counter with a customer ordering
+            gm.EndTutorial();
+            gm.Test_GoToStall();
+            gm.Data.money = 20000;
+            foreach (var rec in GameDatabase.Recipes) if (!rec.premium) gm.Test_UnlockRecipe(rec.id);
+            foreach (var tray in gm.Trays.Values) tray.Add(4, 3);
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            var shopper = gm.Spawner.Test_Spawn(new System.Collections.Generic.Dictionary<string, int> { { "adobo", 1 } });
+            gm.Rig.SetView(CameraView.Counter, true);
+            yield return new WaitForSecondsRealtime(4f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_0_counter.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            if (shopper != null)
+            {
+                gm.Payment.Open(shopper);
+                yield return new WaitForSecondsRealtime(1.5f);
+                ScreenCapture.CaptureScreenshot("TestResults/kids_0_payment.png");
+                yield return new WaitForSecondsRealtime(0.5f);
+                gm.ActiveModal = Modal.None;
+            }
+            foreach (var cust in gm.Spawner.Active.ToList()) if (cust != null) UnityEngine.Object.Destroy(cust.gameObject);
+            gm.StartTutorial();
+            gm.Test_StartDay();
             yield return new WaitForSecondsRealtime(1f);
             ScreenCapture.CaptureScreenshot("TestResults/kids_1_intro.png");
             yield return new WaitForSecondsRealtime(0.5f);
@@ -2026,6 +2059,63 @@ namespace Carinderia.Tests
             gm.NextTutorialStep();
             Assert.IsFalse(gm.TutorialActive);
             Assert.IsTrue(gm.Data.tutorialDone);
+        }
+
+        [UnityTest]
+        public IEnumerator T67_MiniGame_ShowsResultAfterLastTap()
+        {
+            gm.Test_GoToStall();
+            var r = GameDatabase.GetRecipe("adobo");
+            var b = gm.Burners[0];
+            gm.MiniGame.Begin(r, b, 0);
+            for (int i = 0; i < r.Steps.Length; i++) gm.MiniGame.Tap();
+            yield return null;
+            Assert.AreEqual(Modal.MiniGame, gm.ActiveModal, "the last tap doesn't close it straight away");
+            Assert.IsTrue(gm.MiniGame.ShowingResult, "the result (stars) is shown");
+            Assert.AreEqual(BurnerState.Empty, b.State, "not cooking yet while the result shows");
+            gm.MiniGame.Tap();   // too soon: ignored so a fast double tap doesn't skip it
+            Assert.IsTrue(gm.MiniGame.ShowingResult);
+            yield return new WaitForSecondsRealtime(2.1f);
+            Assert.AreEqual(Modal.None, gm.ActiveModal, "closes by itself");
+            Assert.AreNotEqual(BurnerState.Empty, b.State, "and the pot starts cooking");
+
+            // Tap to continue after the short minimum
+            var b2 = gm.Burners[1];
+            gm.MiniGame.Begin(r, b2, 0);
+            for (int i = 0; i < r.Steps.Length; i++) gm.MiniGame.Tap();
+            yield return new WaitForSecondsRealtime(0.6f);
+            gm.MiniGame.Tap();
+            Assert.AreEqual(Modal.None, gm.ActiveModal, "a tap continues");
+            Assert.AreNotEqual(BurnerState.Empty, b2.State);
+        }
+
+        [UnityTest]
+        public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
+        {
+            gm.Test_GoToStall();
+            gm.ReceiveIngredient(GameDatabase.SoftdrinksId, 6);
+            gm.ReceiveIngredient(GameDatabase.GulamanId, 6);
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order((GameDatabase.GulamanId, 1), ("adobo", 1)), false, x => c = x);
+            int gul = gm.GetPantry(GameDatabase.GulamanId), soda = gm.GetPantry(GameDatabase.SoftdrinksId);
+            gm.Select(GameDatabase.SoftdrinksId);
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(gul - 1, gm.GetPantry(GameDatabase.GulamanId), "gulaman handed over instead");
+            Assert.AreEqual(soda, gm.GetPantry(GameDatabase.SoftdrinksId), "softdrinks not used");
+            Assert.AreEqual(1f, c.Happiness, 0.001f, "no frown");
+
+            // Staff and decorations open as their own screens (out of the Upgrades list)
+            gm.Test_CloseDay();
+            gm.Test_FinishClosing();
+            gm.OpenStaffScreen();
+            Assert.AreEqual(Modal.Staff, gm.ActiveModal);
+            yield return null;
+            gm.ActiveModal = Modal.None;
+            gm.OpenDecorScreen();
+            Assert.AreEqual(Modal.Decor, gm.ActiveModal);
+            yield return null;
+            gm.ActiveModal = Modal.None;
         }
 
         [UnityTest]
