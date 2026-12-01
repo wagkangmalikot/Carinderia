@@ -278,7 +278,6 @@ namespace Carinderia
             orderScroll = GUI.BeginScrollView(view, orderScroll, content);
             var small = UiKit.Label(17, UiKit.Muted, TextAnchor.UpperLeft);
             var name = UiKit.Label(23, UiKit.Brown, TextAnchor.UpperLeft, true);
-            var price = UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleLeft, true);
             var count = UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleCenter, true);
             var head = UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleLeft, true);
             float gy = 0f;
@@ -306,10 +305,10 @@ namespace Carinderia
                     GUI.Box(new Rect(0, y, listW, rowH - 12f), GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.66f), 18f, 20, UiKit.Orange, 4f));
                 else UiKit.RowCard(new Rect(0, y, listW, rowH - 12f));
                 string info = drinkMissing
-                    ? Lang.T("Wala pa! Maraming bibili ng inumin.", "None yet! Customers love drinks.")
+                    ? Lang.T("Wala ka pa nito!", "You have none!")
                     : riceMissing
-                    ? Lang.T("Huwag kalimutan! Halos lahat ay may kanin.  ·  1 kilo = " + GameDatabase.RiceCupsPerKilo + " tasa",
-                             "Don't forget! Almost everyone orders rice.  ·  1 kg = " + GameDatabase.RiceCupsPerKilo + " cups")
+                    ? Lang.T("Wala ka pa!  ·  1 kilo = " + GameDatabase.RiceCupsPerKilo + " tasa",
+                             "You have none!  ·  1 kg = " + GameDatabase.RiceCupsPerKilo + " cups")
                     : (ing.perishable ? Lang.T("Nasisira magdamag  ·  ", "Spoils overnight  ·  ") : "") +
                       Lang.T("Meron ", "Have ") + GetPantry(ing.id) + (pending > 0 ? Lang.T("  ·  +" + pending + " parating", "  ·  +" + pending + " on the way") : "") +
                       (isRice ? Lang.T("  ·  1 kilo = " + GameDatabase.RiceCupsPerKilo + " tasa", "  ·  1 kg = " + GameDatabase.RiceCupsPerKilo + " cups") : "");
@@ -323,10 +322,15 @@ namespace Carinderia
                     GUI.DrawTexture(new Rect(plate.x + 2f, plate.y + 2f, plate.width - 4f, plate.height - 4f), pic, ScaleMode.ScaleToFit, true);
                     tx = plate.xMax + 12f;
                 }
-                float nameW = listW - 312 - tx;   // narrow on phones: shrink long names / notes to fit instead of cutting them
-                GUI.Label(new Rect(tx, y + 8, nameW, 32), ing.Name, FitLabel(name, ing.Name, nameW, 15));
-                GUI.Label(new Rect(tx, y + 38, nameW, 26), info, FitLabel(small, info, nameW, 12));
-                GUI.Label(new Rect(listW - 310, y, 100, rowH - 16), GameDatabase.Peso(ing.price), price);
+                // Name across the row (up to the - / + buttons); the price leads the second line. Long text
+                // shrinks to fit instead of being cut off (narrow phone screens).
+                float nameW = listW - 212 - tx;
+                GUI.Label(new Rect(tx, y + 6, nameW, 32), ing.Name, FitLabel(name, ing.Name, nameW, 15));
+                string ps = GameDatabase.Peso(ing.price);
+                var pst = UiKit.Label(19, UiKit.Brown, TextAnchor.UpperLeft, true);
+                float pw = pst.CalcSize(new GUIContent(ps)).x + 10f;
+                GUI.Label(new Rect(tx, y + 37, pw, 28), ps, pst);
+                GUI.Label(new Rect(tx + pw, y + 39, nameW - pw, 26), info, FitLabel(small, info, nameW - pw, 12));
                 int inCart = CartOf(ing.id);
                 GUI.enabled = inCart > 0;
                 if (GUI.Button(new Rect(listW - 200, y + 6, 62, 58), GUIContent.none, UiKit.ButtonH(58, UiKit.Gray, 20))) RemoveFromCart(ing);
