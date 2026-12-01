@@ -1919,6 +1919,30 @@ namespace Carinderia.Tests
             gm.Data.money = 20000;
             foreach (var rec in GameDatabase.Recipes) if (!rec.premium) gm.Test_UnlockRecipe(rec.id);
             foreach (var tray in gm.Trays.Values) tray.Add(4, 3);
+
+            // Every decoration, placed in the dining area (Blender models, tinted)
+            gm.EnterDecorMode();
+            foreach (var def in DecorLibrary.Catalog) gm.Test_BuyDecor(def.id);
+            for (int i = 0; i < gm.Data.decor.Count; i++) gm.Data.decor[i].color = i % 3;
+            gm.ExitDecorMode();
+            gm.RebuildDecor();
+            gm.Rig.SetView(CameraView.Dining, true);
+            yield return new WaitForSecondsRealtime(2f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_0_decor.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            gm.Rig.SetView(CameraView.Overview, true);
+            yield return new WaitForSecondsRealtime(2f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_0_overview.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            // Pot tags: what's cooking, ready, burnt
+            gm.Burners[0].StartCooking(GameDatabase.GetRecipe("adobo"), 3);
+            gm.Burners[1].StartCooking(GameDatabase.GetRecipe("sinigang"), 2);
+            gm.Rig.SetView(CameraView.Kitchen, true);
+            yield return new WaitForSecondsRealtime(2.5f);
+            ScreenCapture.CaptureScreenshot("TestResults/kids_0_pottags.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+
             gm.Test_OpenStall();
             gm.Spawner.Spawning = false;
             var shopper = gm.Spawner.Test_Spawn(new System.Collections.Generic.Dictionary<string, int> { { "adobo", 1 } });

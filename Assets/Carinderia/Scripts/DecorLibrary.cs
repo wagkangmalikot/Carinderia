@@ -61,6 +61,7 @@ namespace Carinderia
             if (def == null) return root;
             Color c = def.colors[Mathf.Abs(colorIndex) % def.colors.Length];
             var t = root.transform;
+            if (BuildModel(id, t, c)) return root;
             switch (id)
             {
                 case "plant":
@@ -174,6 +175,26 @@ namespace Carinderia
                     break;
             }
             return root;
+        }
+
+        static readonly Dictionary<Color, Material> tintMats = new Dictionary<Color, Material>();
+
+        /// <summary>The detailed Blender model (Tools/Blender/build_decor.py). Its "Tint_*" part takes the chosen colour.</summary>
+        static bool BuildModel(string id, Transform t, Color c)
+        {
+            var go = ModelLibrary.Spawn("Dec_" + id, t, Vector3.zero, 180f, Vector3.one);
+            if (go == null) return false;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!r.name.StartsWith("Tint") || r.sharedMaterial == null) continue;
+                if (!tintMats.TryGetValue(c, out var m) || m == null)
+                {
+                    m = new Material(r.sharedMaterial) { name = "DecorTint", color = c };
+                    tintMats[c] = m;
+                }
+                r.sharedMaterial = m;
+            }
+            return true;
         }
 
         static GameObject Prim(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Color c)

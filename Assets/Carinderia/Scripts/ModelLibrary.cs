@@ -78,7 +78,7 @@ namespace Carinderia
             go.transform.localRotation = Quaternion.Euler(0f, yRot, 0f);
             go.transform.localScale = scale;
 
-            var mat = name.StartsWith("Scn_") ? SceneryPalette : Palette;
+            var mat = name.StartsWith("Scn_") || name.StartsWith("Dec_") ? SceneryPalette : Palette;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
                 if (r.name.StartsWith("Glass")) { r.enabled = false; continue; } // keep the trays visible
