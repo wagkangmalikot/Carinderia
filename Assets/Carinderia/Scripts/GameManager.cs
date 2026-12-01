@@ -1351,7 +1351,10 @@ namespace Carinderia
 
             // lay out first (heights depend on how the chips wrap)
             var layout = new List<(RecipeDef rec, float h, List<(string label, bool ok, Rect rc)> chips)>();
-            foreach (var rec in GameDatabase.Recipes)
+            // Dishes you can cook right now (all ingredients in) first, then ones missing something, locked last.
+            int PickerRank(RecipeDef rc) => !IsUnlocked(rc.id) ? 3 : BatchesPossible(rc) <= 0 ? 2
+                                          : (lunch && (rc.merienda ? ServiceTimeLeft : MeriendaToday ? LunchSecondsLeft : ServiceTimeLeft) < SecondsToSell(rc)) ? 1 : 0;
+            foreach (var rec in GameDatabase.Recipes.OrderBy(PickerRank))
             {
                 if (!IsUnlocked(rec.id)) { layout.Add((rec, 64f, null)); continue; }
                 var chips = new List<(string, bool, Rect)>();

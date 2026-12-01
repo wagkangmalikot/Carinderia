@@ -9,7 +9,7 @@ namespace Carinderia
     public static class Ambience
     {
         static AudioSource source;
-        const float MaxVolume = 0.28f;
+        const float MaxVolume = 0.1f;   // was 0.28: a full stall got loud
 
         public static void Init(GameObject host)
         {
@@ -27,7 +27,8 @@ namespace Carinderia
         public static void Tick(int customers)
         {
             if (source == null || source.clip == null) return;
-            float target = Sfx.Muted ? 0f : Mathf.Min(MaxVolume, customers * 0.05f);
+            // grows quickly for the first few customers, then levels off so a busy lunch stays a soft murmur
+            float target = Sfx.Muted || customers <= 0 ? 0f : MaxVolume * Mathf.Clamp01(Mathf.Sqrt(customers / 8f));
             source.volume = Mathf.MoveTowards(source.volume, target, Time.unscaledDeltaTime * 0.15f);
             if (source.volume > 0.001f && !source.isPlaying) source.Play();
             else if (source.volume <= 0.001f && source.isPlaying) source.Pause();

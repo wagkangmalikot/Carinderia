@@ -202,6 +202,47 @@ namespace Carinderia
             return label;
         }
 
+        /// <summary>Order screen sections: 0 rice & drinks, 1 meat, 2 vegetables & fruit, 3 sauces & pantry.</summary>
+        static int OrderGroup(string id)
+        {
+            if (id == GameDatabase.RiceIngredientId || GameDatabase.IsDrink(id)) return 0;
+            switch (id)
+            {
+                case "baboy": case "liempo": case "buntot": return 1;
+                case "kamatis": case "sibuyas": case "bawang": case "gulay_sinigang": case "patatas_karot":
+                case "gulay_pinakbet": case "gulay_karekare": case "saba": return 2;
+                default: return 3;
+            }
+        }
+
+        static readonly Dictionary<(GUIStyle, int), GUIStyle> fitStyles = new Dictionary<(GUIStyle, int), GUIStyle>();
+
+        /// <summary>The style at the biggest size (down to min) at which text fits in width.</summary>
+        static GUIStyle FitLabel(GUIStyle style, string text, float width, int min)
+        {
+            int size = style.fontSize;
+            var gc = new GUIContent(text);
+            if (style.CalcSize(gc).x <= width) return style;
+            for (size = style.fontSize - 1; size > min; size--)
+            {
+                if (!fitStyles.TryGetValue((style, size), out var st)) { st = new GUIStyle(style) { fontSize = size, wordWrap = false, clipping = TextClipping.Clip }; fitStyles[(style, size)] = st; }
+                if (st.CalcSize(gc).x <= width) return st;
+            }
+            if (!fitStyles.TryGetValue((style, min), out var m)) { m = new GUIStyle(style) { fontSize = min, wordWrap = false, clipping = TextClipping.Clip }; fitStyles[(style, min)] = m; }
+            return m;
+        }
+
+        static string OrderGroupName(int g)
+        {
+            switch (g)
+            {
+                case 0: return Lang.T("KANIN AT INUMIN  ·  huwag kalimutan!", "RICE & DRINKS  ·  don't forget these!");
+                case 1: return Lang.T("KARNE", "MEAT");
+                case 2: return Lang.T("GULAY AT PRUTAS", "VEGETABLES & FRUIT");
+                default: return Lang.T("SARSA AT IBA PA", "SAUCES & PANTRY");
+            }
+        }
+
         void DrawOrderModal(float w)
         {
             // Dim the game and swallow taps behind the panel.
@@ -226,31 +267,47 @@ namespace Carinderia
             const float scrollLane = 24f, colGap = 28f;
             float listW = r.width - rightW - 26f - 26f - scrollLane - colGap;
             Rect view = new Rect(r.x + 26f, top, listW + scrollLane, r.yMax - top - 26f);
-            float rowH = 84f;
+            float rowH = 84f, headH = 44f;
             var items = MarketIngredients();
-            Rect content = new Rect(0, 0, listW, rowH * items.Count);
+            // Grouped: Rice & drinks first (the easy ones to forget), then meat, vegetables, sauces & pantry.
+            var groups = items.GroupBy(i => OrderGroup(i.id)).OrderBy(g => g.Key).ToList();
+            float contentH = 0f;
+            foreach (var g in groups) contentH += headH + rowH * g.Count();
+            Rect content = new Rect(0, 0, listW, contentH);
             UiKit.DragScroll(view, ref orderScroll, content.height, "order");
             orderScroll = GUI.BeginScrollView(view, orderScroll, content);
             var small = UiKit.Label(17, UiKit.Muted, TextAnchor.UpperLeft);
             var name = UiKit.Label(23, UiKit.Brown, TextAnchor.UpperLeft, true);
             var price = UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleLeft, true);
             var count = UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleCenter, true);
-            for (int i = 0; i < items.Count; i++)
+            var head = UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleLeft, true);
+            float gy = 0f;
+            foreach (var g in groups)
             {
-                var ing = items[i];
-                float y = i * rowH;
+                bool staples = g.Key == 0;
+                var hr = new Rect(0, gy + 4f, listW, headH - 10f);
+                if (staples) GUI.Box(hr, GUIContent.none, UiKit.Slice(new Color(1f, 0.86f, 0.55f), 14f, 14));
+                GUI.Label(new Rect(hr.x + 14f, hr.y, hr.width - 28f, hr.height), OrderGroupName(g.Key), staples ? UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true) : head);
+                gy += headH;
+                foreach (var ing in g)
+                {
+                float y = gy;
+                gy += rowH;
                 int pending = PendingOf(ing.id);
                 bool isRice = ing.id == GameDatabase.RiceIngredientId;
                 bool riceMissing = isRice && GetPantry(ing.id) + pending + CartOf(ing.id) == 0;
+                bool drinkMissing = GameDatabase.IsDrink(ing.id) && GetPantry(ing.id) + pending + CartOf(ing.id) == 0;
                 if (isRice)
                 {
                     float sy = view.y + y + 6f - orderScroll.y;
                     tutOrderRice = sy >= view.y - 4f && sy + 58f <= view.yMax + 4f ? new Rect(view.x + listW - 80f, sy, 62f, 58f) : Rect.zero;
                 }
-                if (riceMissing)   // no rice anywhere: make the row stand out
+                if (riceMissing || drinkMissing)   // none at all: make the row stand out
                     GUI.Box(new Rect(0, y, listW, rowH - 12f), GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.66f), 18f, 20, UiKit.Orange, 4f));
                 else UiKit.RowCard(new Rect(0, y, listW, rowH - 12f));
-                string info = riceMissing
+                string info = drinkMissing
+                    ? Lang.T("Wala pa! Maraming bibili ng inumin.", "None yet! Customers love drinks.")
+                    : riceMissing
                     ? Lang.T("Huwag kalimutan! Halos lahat ay may kanin.  ·  1 kilo = " + GameDatabase.RiceCupsPerKilo + " tasa",
                              "Don't forget! Almost everyone orders rice.  ·  1 kg = " + GameDatabase.RiceCupsPerKilo + " cups")
                     : (ing.perishable ? Lang.T("Nasisira magdamag  ·  ", "Spoils overnight  ·  ") : "") +
@@ -266,8 +323,9 @@ namespace Carinderia
                     GUI.DrawTexture(new Rect(plate.x + 2f, plate.y + 2f, plate.width - 4f, plate.height - 4f), pic, ScaleMode.ScaleToFit, true);
                     tx = plate.xMax + 12f;
                 }
-                GUI.Label(new Rect(tx, y + 8, listW - 312 - tx, 32), ing.Name, name);
-                GUI.Label(new Rect(tx, y + 38, listW - 312 - tx, 26), info, small);
+                float nameW = listW - 312 - tx;   // narrow on phones: shrink long names / notes to fit instead of cutting them
+                GUI.Label(new Rect(tx, y + 8, nameW, 32), ing.Name, FitLabel(name, ing.Name, nameW, 15));
+                GUI.Label(new Rect(tx, y + 38, nameW, 26), info, FitLabel(small, info, nameW, 12));
                 GUI.Label(new Rect(listW - 310, y, 100, rowH - 16), GameDatabase.Peso(ing.price), price);
                 int inCart = CartOf(ing.id);
                 GUI.enabled = inCart > 0;
@@ -277,6 +335,7 @@ namespace Carinderia
                 GUI.Label(new Rect(listW - 136, y, 54, rowH - 16), inCart.ToString(), count);
                 if (GUI.Button(new Rect(listW - 80, y + 6, 62, 58), GUIContent.none, UiKit.ButtonH(58, UiKit.Green, 20))) AddToCart(ing);
                 UiKit.DrawIcon(new Rect(listW - 66, y + 15, 34, 34), "plus", Color.white);
+            }
             }
             GUI.EndScrollView();
             if (!items.Exists(i => i.id == GameDatabase.RiceIngredientId)) tutOrderRice = Rect.zero;
