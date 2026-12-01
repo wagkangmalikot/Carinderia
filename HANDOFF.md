@@ -13,7 +13,7 @@ Last updated: 2026-11-30. Latest commit on `main`: `5b24fab` (all 54 play tests 
 - **Container clone (previous AI):** `/home/claude/carinderia-repo`. Files were edited there and copied to the laptop.
 
 ## Standing rules from the owner
-- **Don't deploy to the web** (gh-pages) unless he asks again. Last web deploy: 2026-12-01, with detailed chibi scenery + decorations and pot labels (main d3540aa).
+- **Don't deploy to the web** (gh-pages) unless he asks again. Last web deploy: 2026-12-01, guide box→Storage fix, seam-free spotlight, full screen on tap (main 9fdb998).
 - **Don't build an APK** unless he asks.
 - **Never touch his real save while testing in the editor.** Use Play mode only to look at things. Don't press "Done" in the Decorate or Customize-staff screens (both call `SaveGame`). Stop Play mode to leave.
 - Commit and push to `main` after each verified change. End commit messages with the attribution lines the session requires.
