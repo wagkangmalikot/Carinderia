@@ -1,0 +1,11 @@
+{
+  "name": "Kain Na! Carinderia",
+  "short_name": "Kain Na!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#FFF4E0",
+  "theme_color": "#FFF4E0",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }]
+}
