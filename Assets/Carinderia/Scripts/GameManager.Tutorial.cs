@@ -443,6 +443,8 @@ namespace Carinderia
                     if (r.width > 0f)
                     {
                         Spotlight(w, r.center, r.width + 16f, r.height + 16f);
+                        // a button up where the card sits (e.g. clean-table buttons in the dining view): card goes to the bottom
+                        targetHigh = r.yMin < M + TopH + 48f + 200f && r.center.x < w * 0.85f && r.center.x > w * 0.12f;
                         bool side = r.center.x > w * 0.78f && r.yMin < 190f;
                         Pointer(side ? new Vector2(r.xMin - 6f, r.center.y) : new Vector2(r.center.x, r.yMin - 6f), side);
                         if (repaint) tutAllow.Add(r);
