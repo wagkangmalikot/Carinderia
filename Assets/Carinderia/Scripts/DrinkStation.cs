@@ -61,7 +61,7 @@ namespace Carinderia
             if (gm.Rig != null && gm.Rig.FacingCustomers)
             {
                 gm.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), ShortName,
-                              n > 0 ? n.ToString() : Lang.T("ubos", "out"), counterSpan, sel, n <= 0, counterTagAbove);
+                              n > 0 ? n.ToString() : Lang.T("ubos", "out"), counterSpan, sel, n <= 0, counterTagAbove, GetComponentInChildren<Tappable>());
                 return;
             }
             gm.WorldLabel(transform.position + Vector3.up * labelHeight, ShortName + " " + (n > 0 ? n.ToString() : Lang.T("ubos", "out")), 130f, sel);

@@ -94,7 +94,7 @@ namespace Carinderia
             if (rig != null && rig.FacingCustomers)   // counter close-up: a compact tag on the counter front, one row
             {
                 GameManager.Instance.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), Recipe.ShortName, Servings.ToString(),
-                                                counterSpan, selected, Servings <= 0, counterTagAbove);
+                                                counterSpan, selected, Servings <= 0, counterTagAbove, GetComponent<Tappable>());
                 return;
             }
             Vector3 anchor = transform.position + Vector3.up * labelHeight;

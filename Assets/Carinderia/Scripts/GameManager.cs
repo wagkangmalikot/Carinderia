@@ -394,6 +394,14 @@ namespace Carinderia
 
             Vector2 gui = ScreenToGui(pos);
             if (TapIsOnHud(gui)) return;
+            var tagHit = Rig.FacingCustomers ? TagTapAt(gui) : null;
+            if (tagHit != null)   // tapped a food's name tag on the counter: same as tapping that food
+            {
+                var at = WorldPoint(tagHit.transform.position);
+                if (!TutorialAllows(gui) && !(at.HasValue && TutorialAllows(at.Value))) { TutorialBlockedTap(); return; }
+                tagHit.Tap();
+                return;
+            }
             if (!TutorialAllows(gui)) { TutorialBlockedTap(); return; }
 
             Ray ray = Cam.ScreenPointToRay(pos);
@@ -656,6 +664,9 @@ namespace Carinderia
         public bool TrayOnCounter(DishTray t)
         {
             if (t == null || t.Recipe == null || !IsUnlocked(t.Recipe.id)) return false;
+            // During service only what sells now is out: ulam at lunch, snacks at merienda (customers don't order the
+            // other kind, so it would just crowd the counter). The food stays in its tray for later.
+            if (CurrentPhase == Phase.Service && MeriendaToday) return t.Recipe.merienda == IsMerienda;
             if (t.Servings > 0 || t.Recipe.merienda == IsMerienda) return true;
             foreach (var b in Burners)
                 if (b != null && b.Recipe == t.Recipe && (b.State == BurnerState.Cooking || b.State == BurnerState.Done)) return true;
@@ -992,8 +1003,24 @@ namespace Carinderia
 
         /// <summary>Counter close-up name tag: short name over a big count, sized to the gap to the next item on the
         /// counter (span, in metres) so a full counter shows one tidy row. Red when empty, yellow when selected.</summary>
-        public void CounterTag(Vector3 world, string name, string count, float span, bool selected, bool empty, bool above = false)
+        // Counter name tags are tappable too (same as tapping the food): the food is small from the counter view.
+        readonly List<(Rect r, Tappable t)> tagTaps = new List<(Rect, Tappable)>(), tagTapsLast = new List<(Rect, Tappable)>();
+        int tagTapsFrame = -1;
+
+        Tappable TagTapAt(Vector2 gui)
         {
+            var list = tagTapsFrame == Time.frameCount ? tagTapsLast : tagTaps;   // the last fully drawn frame
+            foreach (var (r, t) in list) if (t != null && r.Contains(gui)) return t;
+            return null;
+        }
+
+        public void CounterTag(Vector3 world, string name, string count, float span, bool selected, bool empty, bool above = false, Tappable tap = null)
+        {
+            if (Event.current.type == EventType.Repaint && Time.frameCount != tagTapsFrame)
+            {
+                tagTapsLast.Clear(); tagTapsLast.AddRange(tagTaps); tagTaps.Clear();
+                tagTapsFrame = Time.frameCount;
+            }
             if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return;
             float w = 120f;
             if (WorldToGui(world + Vector3.right * span, out Vector2 q)) w = Mathf.Clamp(Mathf.Abs(q.x - p.x) - 6f, 60f, 120f);
@@ -1003,6 +1030,7 @@ namespace Carinderia
             GUI.Box(r, GUIContent.none, UiKit.Slice(fill, 14f, 14, empty ? UiKit.Red : UiKit.CardEdge, 2f));
             GUI.Label(new Rect(r.x + 2f, r.y + 3f, r.width - 4f, 22f), name, UiKit.Label(w < 80f ? 14 : 16, UiKit.Brown, TextAnchor.MiddleCenter, true));
             GUI.Label(new Rect(r.x + 2f, r.y + 23f, r.width - 4f, 28f), count, UiKit.Label(22, empty ? UiKit.Red : UiKit.DarkGreen, TextAnchor.MiddleCenter, true));
+            if (tap != null && Event.current.type == EventType.Repaint) tagTaps.Add((r, tap));
         }
 
         public void WorldLabel(Vector3 world, string text, float width = 150f, bool highlight = false)

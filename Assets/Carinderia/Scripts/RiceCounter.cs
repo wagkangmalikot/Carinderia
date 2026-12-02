@@ -58,7 +58,7 @@ namespace Carinderia
             if (gm.Rig != null && gm.Rig.FacingCustomers)
             {
                 gm.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), Lang.T("Kanin", "Rice"), cups.ToString(), counterSpan,
-                              gm.SelectedItem == GameDatabase.RiceId, cups <= 0, counterTagAbove);
+                              gm.SelectedItem == GameDatabase.RiceId, cups <= 0, counterTagAbove, GetComponent<Tappable>());
                 return;
             }
             gm.WorldLabel(transform.position + Vector3.up * labelHeight, text, labelWidth, gm.SelectedItem == GameDatabase.RiceId);
