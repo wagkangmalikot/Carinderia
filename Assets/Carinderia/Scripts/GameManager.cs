@@ -1098,6 +1098,7 @@ namespace Carinderia
                 RicePot.DrawLabel();
                 if (Builder.RiceCounter != null && Builder.RiceCounter.gameObject.activeInHierarchy) Builder.RiceCounter.DrawLabel();
                 if (Builder.Drinks != null && Builder.Drinks.gameObject.activeInHierarchy) Builder.Drinks.DrawLabel();
+                if (Builder.Gulaman != null && Builder.Gulaman.gameObject.activeInHierarchy) Builder.Gulaman.DrawLabel();
                 foreach (var t in Trays.Values) if (t.gameObject.activeInHierarchy) t.DrawLabel(SelectedItem == t.Recipe.id);
                 Spawner.DrawLabels();
                 Builder.DrawSeatLabels();

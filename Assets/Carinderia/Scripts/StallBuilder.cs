@@ -74,7 +74,9 @@ namespace Carinderia
         float traySpacing = 1.15f;
         float counterMaxHalfWidth = 2.1f;   // trays + rice bowl must fit on the counter
         public RiceCounter RiceCounter { get; private set; }
-        public DrinkStation Drinks { get; private set; }
+        public DrinkStation Drinks { get; private set; }      // softdrinks crate
+        public DrinkStation Gulaman { get; private set; }     // sago't gulaman jug (its own spot and label)
+        public DrinkStation DrinkFor(string id) => id == GameDatabase.GulamanId ? Gulaman : Drinks;
         readonly System.Collections.Generic.List<DishTray> trayOrder = new System.Collections.Generic.List<DishTray>();
         readonly System.Collections.Generic.List<GameObject> thirdBurnerObjects = new System.Collections.Generic.List<GameObject>();
 
@@ -101,6 +103,7 @@ namespace Carinderia
             Tables.Clear();
             RiceCounter = null;
             Drinks = null;
+            Gulaman = null;
             deliveryBoxes.Clear();
             staff.Clear();
             boxSlots.Clear();
@@ -1131,7 +1134,7 @@ namespace Carinderia
             trayShownMask = TrayMask();
             if (UsingModels && CustomerSlotX != 0f) { ArrangeTiers(visible); return; }
             // Ulam trays first, rice bowl at the end, all centred and squeezed to fit the counter.
-            int slots = visible.Count + (RiceCounter != null ? 1 : 0) + (Drinks != null ? 1 : 0);
+            int slots = visible.Count + (RiceCounter != null ? 1 : 0) + (Drinks != null ? 1 : 0) + (Gulaman != null ? 1 : 0);
             float half = UsingModels && slots >= 7 ? 2.4f : counterMaxHalfWidth;   // a full counter uses more of its width
             float spacing = slots > 1 ? Mathf.Min(traySpacing, (UsingModels ? half * 2f : 10f) / (slots - 1)) : traySpacing;
             // A full counter nudges towards the cashier end (the left of the counter view), so the last tray isn't
@@ -1146,25 +1149,28 @@ namespace Carinderia
             }
             if (RiceCounter != null)
             {
-                int i = slots - 1 - (Drinks != null ? 1 : 0);   // rice, then the drinks at the very end
+                int i = slots - 1 - (Drinks != null ? 1 : 0) - (Gulaman != null ? 1 : 0);   // rice, then the drinks at the very end
                 var p = RiceCounter.transform.localPosition;
                 RiceCounter.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
                 RiceCounter.labelHeight = UsingModels || spacing < 2f ? LabelRowHeight(i, slots) : 0.35f;
                 RiceCounter.counterSpan = spacing;
             }
-            if (Drinks != null)
+            int di = slots - (Drinks != null ? 1 : 0) - (Gulaman != null ? 1 : 0);
+            foreach (var ds in new[] { Drinks, Gulaman })
             {
-                int i = slots - 1;
-                var p = Drinks.transform.localPosition;
-                Drinks.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
-                Drinks.labelHeight = UsingModels || spacing < 2f ? LabelRowHeight(i, slots) : 0.35f;
-                Drinks.counterSpan = spacing;
+                if (ds == null) continue;
+                int i = di++;
+                var p = ds.transform.localPosition;
+                ds.transform.localPosition = new Vector3(shift + (i - (slots - 1) / 2f) * spacing, p.y, p.z);
+                ds.labelHeight = UsingModels || spacing < 2f ? LabelRowHeight(i, slots) : 0.35f;
+                ds.counterSpan = spacing;
             }
             // Crowded counter (many dishes unlocked): shrink everything a little so the trays don't overlap.
             float fit = UsingModels ? Mathf.Clamp(spacing / 1.15f, 0.5f, 1f) : 1f;   // always a gap between neighbours
             foreach (var t in visible) Juice.SetRestingScale(t, Vector3.one * fit);
             if (RiceCounter != null) Juice.SetRestingScale(RiceCounter, Vector3.one * fit);
             if (Drinks != null) Juice.SetRestingScale(Drinks, Vector3.one * fit);
+            if (Gulaman != null) Juice.SetRestingScale(Gulaman, Vector3.one * fit);
         }
 
         GameObject tierShelf;
@@ -1180,6 +1186,7 @@ namespace Carinderia
             var items = new System.Collections.Generic.List<Component>();
             if (RiceCounter != null) items.Add(RiceCounter);
             if (Drinks != null) items.Add(Drinks);
+            if (Gulaman != null) items.Add(Gulaman);
             foreach (var t in visible) items.Add(t);
             int slots = items.Count;
             if (slots == 0) return;
@@ -1341,16 +1348,16 @@ namespace Carinderia
             return g;
         }
 
-        /// <summary>Drinks slot on the counter: a red crate of softdrink bottles and a jug of sago't gulaman.</summary>
+        /// <summary>Drinks on the counter, two separate spots: a red crate of softdrink bottles and a jug of sago't gulaman
+        /// (the counter layout places each one like a tray).</summary>
         void BuildDrinkStation(Vector3 localPos, float k)
         {
-            var go = new GameObject("Drinks on counter");
-            go.transform.SetParent(root, false);
-            go.transform.localPosition = localPos;
-
+            // each spot: a root the counter layout moves and scales, with the model inside at size k
+            var sodaRoot = new GameObject("Softdrinks on counter").transform;
+            sodaRoot.SetParent(root, false);
+            sodaRoot.localPosition = localPos + new Vector3(-0.3f * k, 0f, 0f);
             var soda = new GameObject("Softdrinks").transform;
-            soda.SetParent(go.transform, false);
-            soda.localPosition = new Vector3(-0.24f * k, 0f, 0f);
+            soda.SetParent(sodaRoot, false);
             soda.localScale = Vector3.one * k;
             NoCollider(Box("Crate", Vector3.zero, Vector3.one, new Color(0.85f, 0.2f, 0.18f), soda), new Vector3(0f, 0.07f, 0f), new Vector3(0.4f, 0.14f, 0.3f));
             NoCollider(Box("Crate rim", Vector3.zero, Vector3.one, new Color(0.95f, 0.95f, 0.9f), soda), new Vector3(0f, 0.145f, -0.151f), new Vector3(0.4f, 0.025f, 0.01f));
@@ -1367,9 +1374,11 @@ namespace Carinderia
             var sc = soda.gameObject.AddComponent<BoxCollider>();
             sc.center = new Vector3(0f, 0.17f, 0f); sc.size = new Vector3(0.46f, 0.4f, 0.4f);
 
+            var jugRoot = new GameObject("Gulaman on counter").transform;
+            jugRoot.SetParent(root, false);
+            jugRoot.localPosition = localPos + new Vector3(0.3f * k, 0f, 0f);
             var jug = new GameObject("Gulaman").transform;
-            jug.SetParent(go.transform, false);
-            jug.localPosition = new Vector3(0.24f * k, 0f, 0f);
+            jug.SetParent(jugRoot, false);
             jug.localScale = Vector3.one * k;
             var body = Cylinder("Jug (empty)", jug, new Vector3(0f, 0.16f, 0f), new Vector3(0.22f, 0.16f, 0.22f), new Color(0.82f, 0.88f, 0.9f));
             Destroy(body.GetComponent<Collider>());
@@ -1392,8 +1401,10 @@ namespace Carinderia
             var jc = jug.gameObject.AddComponent<BoxCollider>();
             jc.center = new Vector3(0f, 0.17f, 0f); jc.size = new Vector3(0.36f, 0.4f, 0.4f);
 
-            Drinks = go.AddComponent<DrinkStation>();
-            Drinks.Init(soda, bottles, jug, drink);
+            Drinks = sodaRoot.gameObject.AddComponent<DrinkStation>();
+            Drinks.Init(GameDatabase.SoftdrinksId, bottles, soda);
+            Gulaman = jugRoot.gameObject.AddComponent<DrinkStation>();
+            Gulaman.Init(GameDatabase.GulamanId, drink, jug);
         }
 
         GameObject NoCollider(GameObject g, Vector3 localPos, Vector3 scale)

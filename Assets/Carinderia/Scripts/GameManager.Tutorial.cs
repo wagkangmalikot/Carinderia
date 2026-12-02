@@ -217,7 +217,7 @@ namespace Carinderia
         Vector3? StationOf(string id)
         {
             if (id == GameDatabase.RiceId) return Builder.RiceCounter != null ? Builder.RiceCounter.transform.position : (Vector3?)null;
-            if (GameDatabase.IsDrink(id)) return Builder.Drinks != null ? Builder.Drinks.transform.position : (Vector3?)null;
+            if (GameDatabase.IsDrink(id)) { var ds = Builder.DrinkFor(id); return ds != null ? ds.transform.position : (Vector3?)null; }
             return Trays.TryGetValue(id, out var t) && t.gameObject.activeInHierarchy ? t.transform.position : (Vector3?)null;
         }
 

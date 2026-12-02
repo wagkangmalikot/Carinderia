@@ -1728,6 +1728,7 @@ namespace Carinderia.Tests
             var all = shown.Select(t => t.transform).ToList();
             all.Add(gm.Builder.RiceCounter.transform);
             if (gm.Builder.Drinks != null) all.Add(gm.Builder.Drinks.transform);
+            if (gm.Builder.Gulaman != null) all.Add(gm.Builder.Gulaman.transform);
             for (int i = 0; i < all.Count; i++)
                 for (int j = i + 1; j < all.Count; j++)
                 {

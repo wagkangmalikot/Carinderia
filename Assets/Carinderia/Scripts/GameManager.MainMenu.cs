@@ -70,7 +70,11 @@ namespace Carinderia
             // soft dark band behind the menu so it reads over the busy street
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.18f, 0.12f, 0.08f, 0.35f), 2f, 2));
             if (menuLogo == null) menuLogo = Resources.Load<Texture2D>("CarinderiaUI/menu_logo");
-            float lw = Mathf.Min(760f, w * 0.6f), lh = lw * 0.5f;
+            // The logo gives way so the buttons always fit above the version line (Big text makes the screen shorter).
+            float buttonsH = menuSettings ? 3f * 78f : 86f + 16f + 78f + 16f + 68f;
+            float lh = Mathf.Min(Mathf.Min(760f, w * 0.6f) * 0.5f, VirtualHeight - 44f - 28f - buttonsH);
+            lh = Mathf.Max(lh, 90f);
+            float lw = lh * 2f;
             if (menuLogo != null)
                 GUI.DrawTexture(new Rect(w / 2f - lw / 2f, 20f, lw, lh), menuLogo, ScaleMode.ScaleToFit, true);
             else
@@ -108,20 +112,19 @@ namespace Carinderia
 
         void DrawMenuSettings(float w, float x, float y, float bw)
         {
-            float bh = 66f, gap = 12f;
-            if (GUI.Button(new Rect(x, y, bw, bh), Sfx.Muted ? Lang.T("Tunog: OFF", "Sound: OFF") : Lang.T("Tunog: ON", "Sound: ON"),
+            // two columns so all of it fits on a short (Big text) screen
+            float bh = 66f, gap = 12f, cw = bw, left = w / 2f - cw - gap / 2f, right = w / 2f + gap / 2f;
+            if (GUI.Button(new Rect(left, y, cw, bh), Sfx.Muted ? Lang.T("Tunog: OFF", "Sound: OFF") : Lang.T("Tunog: ON", "Sound: ON"),
                            UiKit.Button(Sfx.Muted ? UiKit.Gray : UiKit.Green, 24))) { Sfx.Muted = !Sfx.Muted; Sfx.Play("tap"); }
-            y += bh + gap;
-            if (GUI.Button(new Rect(x, y, bw, bh), Music.Off ? Lang.T("Musika: OFF", "Music: OFF") : Lang.T("Musika: ON", "Music: ON"),
+            if (GUI.Button(new Rect(right, y, cw, bh), Music.Off ? Lang.T("Musika: OFF", "Music: OFF") : Lang.T("Musika: ON", "Music: ON"),
                            UiKit.Button(Music.Off ? UiKit.Gray : UiKit.Purple, 24))) { Music.Off = !Music.Off; Sfx.Play("tap"); }
             y += bh + gap;
-            if (GUI.Button(new Rect(x, y, bw, bh), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
+            if (GUI.Button(new Rect(left, y, cw, bh), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
                 Lang.English = !Lang.English;
-            y += bh + gap;
-            if (GUI.Button(new Rect(x, y, bw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
+            if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
                 OpenFeedback();
             y += bh + gap;
-            if (GUI.Button(new Rect(x, y, bw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
+            if (GUI.Button(new Rect(w / 2f - cw / 2f, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
                 menuSettings = false;
         }
 

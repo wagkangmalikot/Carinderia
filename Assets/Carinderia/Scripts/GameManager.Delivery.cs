@@ -322,6 +322,16 @@ namespace Carinderia
                     GUI.DrawTexture(new Rect(plate.x + 2f, plate.y + 2f, plate.width - 4f, plate.height - 4f), pic, ScaleMode.ScaleToFit, true);
                     tx = plate.xMax + 12f;
                 }
+                // How many you already have, as a badge on the picture (green = some, red = none), so it reads at a glance
+                {
+                    int have = GetPantry(ing.id);
+                    string hs = have.ToString();
+                    var hst = UiKit.Label(17, Color.white, TextAnchor.MiddleCenter, true);
+                    float bw = Mathf.Max(34f, hst.CalcSize(new GUIContent(hs)).x + 16f);
+                    var br = new Rect(12f + (rowH - 20f) - bw * 0.6f, y + 0f, bw, 30f);
+                    GUI.Box(br, GUIContent.none, UiKit.Slice(have > 0 ? UiKit.DarkGreen : UiKit.Red, 15f, 15));
+                    GUI.Label(br, hs, hst);
+                }
                 // Name across the row (up to the - / + buttons); the price leads the second line. Long text
                 // shrinks to fit instead of being cut off (narrow phone screens).
                 float nameW = listW - 212 - tx;
