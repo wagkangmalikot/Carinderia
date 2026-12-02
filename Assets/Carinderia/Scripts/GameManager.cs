@@ -257,6 +257,7 @@ namespace Carinderia
             lenderShortToday = false;
             PickDailyGoal();
             SetupDayEvent();
+            ApplyMorningProgress();   // finished construction opens today; approved permits announced
             loanSceneOn = false; rajArrived = false; sukiCheckAfterLender = false; storyLines = null;
             // Not enough money to cook? Mang Kanor (5-6) rides in and offers a loan (the suki vendor still steps in
             // if the player says no). The guide day and an unpaid 5-6 loan skip the scene.
@@ -347,6 +348,7 @@ namespace Carinderia
             // Spills left on the floor at closing hurt the stall's reputation.
             messLeftToday = Builder.LitterCount;
             if (messLeftToday > 0) ChangeReputation(-0.05f * messLeftToday);
+            Data.cleanDays = messLeftToday > 0 ? 0 : Data.cleanDays + 1;   // for the sanitary permit
             PayWages();
             Builder.ResetSeats();
             ActiveModal = Modal.None;
@@ -367,6 +369,7 @@ namespace Carinderia
             foreach (var ing in GameDatabase.Ingredients)
                 if (ing.perishable) pantry[ing.id] = 0;
 
+            AdvancePermitsAndBuilding();   // permits approved overnight, builders keep working
             Data.day++;
             CurrentPhase = Phase.Upgrades;
             SaveGame();
@@ -707,6 +710,7 @@ namespace Carinderia
             dayEarnings += moneyIn;
             dayTips += tip;
             served++;
+            Data.totalServed++;
             paymentsTotal++;
             if (correctFirstTry) paymentsCorrect++;
             Sfx.Play(moneyIn > 0 ? "register" : "coin");
@@ -862,7 +866,15 @@ namespace Carinderia
             }
             Data = loaded;
             GameDatabase.PriceMultiplier = Data.renovated ? RenovationPriceMultiplier : 1f;
-            // Future: migrate old saves here when saveVersion changes.
+            // Saves from before permits: credit what the player already earned so nobody is set back.
+            if (Data.saveVersion < 2)
+            {
+                if (Data.totalServed == 0 && Data.day > 1) Data.totalServed = (Data.day - 1) * 15;
+                if (Data.AnyExtension && !Data.permits.Contains("barangay")) Data.permits.Add("barangay");
+                if (Data.renovated) foreach (var id in new[] { "barangay", "business", "dti" }) if (!Data.permits.Contains(id)) Data.permits.Add(id);
+                if (Data.restaurant) foreach (var id in new[] { "sanitary", "fire" }) if (!Data.permits.Contains(id)) Data.permits.Add(id);
+                Data.saveVersion = 2;
+            }
 
             pantry.Clear();
             foreach (var e in Data.pantry) pantry[e.id] = e.value;

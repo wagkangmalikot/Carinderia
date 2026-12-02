@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -12,7 +13,7 @@ namespace Carinderia
     /// </summary>
     public partial class GameManager
     {
-        int upgradeTab;   // 0 = Stall, 1 = Recipes
+        int upgradeTab;   // 0 = Stall, 1 = Recipes, 2 = Permits
 
         // ------------------------------------------------------------------ prep bar layout (shared with the guide)
         const int PrepButtons = 5;   // Upgrades, Staff, Order, Loan, Decorate
@@ -31,9 +32,11 @@ namespace Carinderia
         void DrawUpgradeRows(Rect area)
         {
             // Tabs
-            float tw = (area.width - 12f) / 2f;
-            string[] tabs = { Lang.T("Tindahan", "Stall"), Lang.T("Mga Recipe", "Recipes") };
-            for (int i = 0; i < 2; i++)
+            string[] tabs = RealisticProgress ? new[] { Lang.T("Tindahan", "Stall"), Lang.T("Mga Recipe", "Recipes"), Lang.T("Permit", "Permits") }
+                                              : new[] { Lang.T("Tindahan", "Stall"), Lang.T("Mga Recipe", "Recipes") };
+            if (upgradeTab >= tabs.Length) upgradeTab = 0;
+            float tw = (area.width - 12f * (tabs.Length - 1)) / tabs.Length;
+            for (int i = 0; i < tabs.Length; i++)
             {
                 bool on = upgradeTab == i;
                 if (GUI.Button(new Rect(area.x + i * (tw + 12f), area.y, tw, 52f), tabs[i],
@@ -47,15 +50,22 @@ namespace Carinderia
             area = new Rect(area.x, area.y + 64f, area.width, area.height - 64f);
 
             float lw = area.width - 24f;
-            float contentH = upgradeTab == 0 ? StallTabHeight : RecipesTabHeight;
+            float contentH = upgradeTab == 0 ? StallTabHeight : upgradeTab == 1 ? RecipesTabHeight : PermitsTabHeight;
             upgradeArea = area;
             UiKit.DragScroll(area, ref upgradeScroll, contentH, "upgrades");
             upgradeScroll = GUI.BeginScrollView(area, upgradeScroll, new Rect(0, 0, lw, contentH));
-            if (upgradeTab == 0) DrawStallTab(lw); else DrawRecipesTab(lw);
+            if (upgradeTab == 0) DrawStallTab(lw); else if (upgradeTab == 1) DrawRecipesTab(lw); else DrawPermitsTab(lw);
             GUI.EndScrollView();
         }
 
-        float StallTabHeight => 5 * 80f + (Data.renovated ? 72f : 0f) + 76f;
+        float StallTabHeight => 5 * 80f + (Data.renovated ? 72f : 0f) + 76f + (Building ? ChecklistHeight(0) : NextBigUpgradeReqs() is List<Req> r ? ChecklistHeight(r.Count) : 0f);
+
+        /// <summary>Checklist shown under the Store row for the next big step (realistic progress only).</summary>
+        List<Req> NextBigUpgradeReqs()
+        {
+            if (!RealisticProgress || Data.restaurant || Building) return null;
+            return Data.renovated ? RestaurantReqs() : RenovationReqs();
+        }
         float RecipesTabHeight => GameDatabase.Recipes.Count(rc => rc.unlockCost > 0) * 72f + 3 * 40f;
 
         void DrawStallTab(float lw)
@@ -65,13 +75,15 @@ namespace Carinderia
             // Kitchen: 2 burners → 3rd burner → kitchen extension (4th and 5th)
             int kLv = Data.kitchenExt ? 2 : Data.burners >= 3 ? 1 : 0;
             if (kLv == 0) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("Ikatlong kalan", "3rd stove burner"), 1500, () => Data.burners = 3);
-            else if (kLv == 1) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("Dagdag na kusina: ika-4 at ika-5 na kalan", "Kitchen extension: 4th and 5th burners"), KitchenExtCost, null, BuyKitchenExt);
+            else if (kLv == 1) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("Dagdag na kusina: ika-4 at ika-5 na kalan", "Kitchen extension: 4th and 5th burners"), KitchenExtCost, BuyKitchenExt,
+                                         null, ProgressBlocker("kitchenExt") != null, ProgressBlocker("kitchenExt"));
             else y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("5 kalan", "5 burners"), 0, null);
 
             // Dining: extra table → dining extension
             int dLv = Data.diningExt ? 2 : Data.extraTable ? 1 : 0;
             if (dLv == 0) y = TrackRow(x, y, lw, Lang.T("Kainan", "Dining"), dLv, 2, Lang.T("Dagdag na mesa (+3 upuan)", "Extra table (+3 seats)"), 900, () => Data.extraTable = true);
-            else if (dLv == 1) y = TrackRow(x, y, lw, Lang.T("Kainan", "Dining"), dLv, 2, Lang.T("Dagdag na kainan: 2 mesa (+6 upuan)", "Dining extension: 2 tables (+6 seats)"), DiningExtCost, null, BuyDiningExt);
+            else if (dLv == 1) y = TrackRow(x, y, lw, Lang.T("Kainan", "Dining"), dLv, 2, Lang.T("Dagdag na kainan: 2 mesa (+6 upuan)", "Dining extension: 2 tables (+6 seats)"), DiningExtCost, BuyDiningExt,
+                                         null, ProgressBlocker("diningExt") != null, ProgressBlocker("diningExt"));
             else y = TrackRow(x, y, lw, Lang.T("Kainan", "Dining"), dLv, 2, Lang.T("Malaking kainan", "Big dining area"), 0, null);
 
             // Counter: a 2nd serving spot
@@ -84,11 +96,17 @@ namespace Carinderia
             int sLv = Data.restaurant ? 2 : Data.renovated ? 1 : 0;
             if (sLv == 0)
                 y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 2, Lang.T("Renobasyon (+20% presyo, Cozy +2)", "Renovation (+20% prices, Cozy +2)"),
-                             RenovationCost, null, BuyRenovation, !CanRenovate, RenovationLockText);
+                             RenovationCost, BuyRenovation, null, !CanRenovate, RenovationLockText);
             else if (sLv == 1)
                 y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 2, Lang.T("Restaurant: order sa mesa, may tip, weyter", "Restaurant: table service, tips, a waiter"),
-                             RestaurantCost, null, BuyRestaurant, !CanBecomeRestaurant, RestaurantLockText);
+                             RestaurantCost, BuyRestaurant, null, !CanBecomeRestaurant, RestaurantLockText);
             else y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 2, Lang.T("Restaurant na!", "A restaurant!"), 0, null);
+            if (Building)
+                y = DrawChecklist(x, y - 4f, lw, Lang.T("Ginagawa: " + (Data.building == "restaurant" ? "restaurant" : "renobasyon") + " — " + Data.buildDaysLeft + " araw pa",
+                                                       "Under construction: " + Data.building + " — " + Data.buildDaysLeft + (Data.buildDaysLeft == 1 ? " day left" : " days left")),
+                                  new List<Req>());
+            else if (NextBigUpgradeReqs() is List<Req> reqs)
+                y = DrawChecklist(x, y - 4f, lw, Data.renovated ? Lang.T("Para maging restaurant:", "To become a restaurant:") : Lang.T("Para sa renobasyon:", "For the renovation:"), reqs);
             if (Data.renovated) y = StoreNameRow(x, y - 8f, lw);
 
             // Customers: fan (they wait longer) → tarp sign (more of them)

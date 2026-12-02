@@ -30,7 +30,8 @@ namespace Carinderia.Tests
             GameManager.ShowMainMenuOnStart = false;   // tests start straight in day 1 (T46 checks the title screen)
             GameManager.SoldOutSwaps = false;          // tests give set orders without stocking trays (T47 checks it)
             GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
-            GameManager.LoanScenes = false;            // Mang Kanor's scenes would pause money tests; T64 plays them
+            GameManager.LoanScenes = false;
+            GameManager.RealisticProgress = false;            // Mang Kanor's scenes would pause money tests; T64 plays them
             GameManager.GuideBlocksInput = false;      // tests drive the game directly; T66 checks the guided input
             PlayerPrefs.DeleteKey("ui_size");          // Auto text size (Normal in the editor); T65 changes it
             GameManager.SaveFileName = "carinderia_test_save.json";
@@ -2187,6 +2188,36 @@ namespace Carinderia.Tests
             Assert.AreEqual(0f, gm.ServiceTimeLeft, "lunch ends now");
             Assert.IsFalse(gm.Spawner.Spawning, "no new customers");
             yield return WaitFor(() => gm.CurrentPhase != Phase.Service, 15f, "day to close once the stall is empty");
+        }
+
+        [UnityTest]
+        public IEnumerator T71_Permits_TakeDays_AndGateUpgrades()
+        {
+            GameManager.RealisticProgress = true;
+            gm.Test_GoToStall();
+            gm.Data.money = 50000;
+            yield return null;
+            Assert.IsNotNull(gm.Test_ProgressBlocker("kitchenExt"), "no barangay clearance yet: extension locked");
+            Assert.IsFalse(gm.ApplyForPermit("business"), "Mayor's permit needs the barangay clearance first");
+            Assert.IsTrue(gm.ApplyForPermit("barangay"));
+            Assert.IsFalse(gm.HasPermit("barangay"), "still processing");
+            gm.Test_Overnight();
+            Assert.IsTrue(gm.HasPermit("barangay"), "approved after a day");
+            Assert.IsFalse(gm.ApplyForPermit("fire"), "fire safety needs the business permit (and an extinguisher)");
+            Assert.IsTrue(gm.ApplyForPermit("business"));
+            gm.Test_Overnight();
+            Assert.IsFalse(gm.HasPermit("business"), "the Mayor's permit takes 2 days");
+            gm.Test_Overnight();
+            Assert.IsTrue(gm.HasPermit("business"));
+            Assert.IsFalse(gm.ApplyForPermit("fire"), "no extinguisher yet");
+            Assert.IsTrue(gm.BuyExtinguisher());
+            Assert.IsTrue(gm.ApplyForPermit("fire"));
+            gm.Data.day = 10;
+            gm.Data.totalServed = 0;
+            Assert.IsNotNull(gm.Test_ProgressBlocker("diningExt"), "needs 60 customers served");
+            gm.Data.totalServed = 60;
+            Assert.IsNull(gm.Test_ProgressBlocker("diningExt"));
+            GameManager.RealisticProgress = false;
         }
 
         [UnityTest]

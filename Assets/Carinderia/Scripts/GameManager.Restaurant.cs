@@ -18,15 +18,23 @@ namespace Carinderia
         /// <summary>Share of dine-in customers who go straight to a table once you're a restaurant.</summary>
         public const float TableServiceShare = 0.5f;
 
-        public bool CanBecomeRestaurant => !Data.restaurant && Data.renovated && Data.diningExt && Data.reputation >= RestaurantRepNeeded;
+        public bool CanBecomeRestaurant => !Data.restaurant && Data.renovated && Data.diningExt && Data.reputation >= RestaurantRepNeeded
+                                           && ProgressBlocker("restaurant") == null;
 
-        string RestaurantLockText => !Data.renovated ? Lang.T("Renobasyon muna", "Renovate first")
+        string RestaurantLockText => ProgressBlocker("restaurant") ?? (!Data.renovated ? Lang.T("Renobasyon muna", "Renovate first")
                                    : !Data.diningExt ? Lang.T("Dagdag na kainan muna", "Dining extension first")
-                                   : Lang.T("Kailangan ng 4.5 na bituin", "Needs 4.5 stars");
+                                   : Lang.T("Kailangan ng 4.5 na bituin", "Needs 4.5 stars"));
 
         void BuyRestaurant()
         {
-            if (Data.restaurant || !Data.renovated || !Data.diningExt || Data.reputation < RestaurantRepNeeded) return;
+            if (!CanBecomeRestaurant) return;
+            if (RealisticProgress) StartConstruction("restaurant");
+            else BuyRestaurantNow();
+        }
+
+        void BuyRestaurantNow()
+        {
+            if (Data.restaurant) return;
             Data.restaurant = true;
             Toast(Lang.T("Restaurant na tayo! May uupo na diretso sa mesa: kunin ang order, tapos ihain.",
                          "We're a restaurant! Some diners now sit right down: take their order, then serve them."));
@@ -180,6 +188,7 @@ namespace Carinderia
             dayEarnings += bill;
             dayTips += tip;
             served++;
+            Data.totalServed++;
             ChangeReputation(c.Happiness > 0.6f ? 0.05f : -0.05f);
             Vector3 head = c.transform.position + Vector3.up * 1.75f;
             FloatText(head, "+" + GameDatabase.Peso(bill), UiKit.DarkGreen, "coin");

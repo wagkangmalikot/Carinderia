@@ -119,7 +119,7 @@ namespace Carinderia
             if (View == CameraView.Overview) SetView(AreaOf(worldPoint));
         }
 
-        public bool Settled => cam == null || Mathf.Abs(cam.orthographicSize - target.size) < 0.01f;
+        public bool Settled => cam == null || (Mathf.Abs(cam.orthographicSize - target.size) < 0.01f && perspBlend == (target.persp ? 1f : 0f));
 
         void LateUpdate()
         {
@@ -138,7 +138,7 @@ namespace Carinderia
 
             float goal = target.persp ? 1f : 0f;
             perspBlend = k >= 1f ? goal : Mathf.Lerp(perspBlend, goal, k);
-            if (Mathf.Abs(perspBlend - goal) < 0.002f) perspBlend = goal;
+            if (Mathf.Abs(perspBlend - goal) < 0.01f) perspBlend = goal;
             if (perspBlend <= 0f || perspBlend >= 1f)
             {
                 bool ortho = perspBlend <= 0f;

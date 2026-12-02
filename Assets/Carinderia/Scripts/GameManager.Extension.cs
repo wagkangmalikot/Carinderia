@@ -16,19 +16,27 @@ namespace Carinderia
         public const float RenovationRepNeeded = 4f;
         public const float RenovationPriceMultiplier = 1.2f;
 
-        public bool CanRenovate => !Data.renovated && Data.AnyExtension && Data.reputation >= RenovationRepNeeded;
+        public bool CanRenovate => !Data.renovated && Data.AnyExtension && Data.reputation >= RenovationRepNeeded && ProgressBlocker("renovation") == null;
 
+        /// <summary>Paid for the renovation: with realistic progress the builders take a few days first.</summary>
         void BuyRenovation()
         {
-            if (Data.renovated || !Data.AnyExtension || Data.reputation < RenovationRepNeeded) return;
+            if (!CanRenovate) return;
+            if (RealisticProgress) StartConstruction("renovation");
+            else BuyRenovationNow();
+        }
+
+        void BuyRenovationNow()
+        {
+            if (Data.renovated) return;
             Data.renovated = true;
             GameDatabase.PriceMultiplier = RenovationPriceMultiplier;
             Toast(Lang.T("Bagong-bago ang tindahan! +20% sa presyo, Cozy +2. Pangalanan ito: \"Palitan ang pangalan\" sa Upgrades.",
                          "The store looks brand new! Prices +20%, Cozy +2. Name it with \"Rename store\" in Upgrades."));
         }
 
-        string RenovationLockText => !Data.AnyExtension ? Lang.T("Extension muna", "Build an extension first")
-                                   : Lang.T("Kailangan ng 4 na bituin", "Needs 4 stars");
+        string RenovationLockText => ProgressBlocker("renovation") ?? (!Data.AnyExtension ? Lang.T("Extension muna", "Build an extension first")
+                                   : Lang.T("Kailangan ng 4 na bituin", "Needs 4 stars"));
 
         void BuyKitchenExt()
         {

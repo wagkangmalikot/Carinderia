@@ -233,7 +233,7 @@ namespace Carinderia
     [Serializable]
     public class SaveData
     {
-        public int saveVersion = 1;
+        public int saveVersion = 2;   // 2: permits & milestones
         public int day = 1;
         public int money = 1000;
         public float reputation = 3f;
@@ -275,5 +275,13 @@ namespace Carinderia
         /// <summary>How each staff member looks (Customize staff).</summary>
         public List<StaffLookData> staffLooks = new List<StaffLookData>();
         public List<IntEntry> regularVisits = new List<IntEntry>();   // times each regular has been served
+        // ---- realistic growth (GameManager.Permits.cs) ----
+        public List<string> permits = new List<string>();             // approved: barangay, business, dti, sanitary, fire
+        public List<IntEntry> permitApps = new List<IntEntry>();      // filed: id -> day it is approved
+        public int totalServed;                                       // customers served, all days
+        public int cleanDays;                                         // closings in a row with a clean floor
+        public bool hasExtinguisher;
+        public string building = "";                                  // "renovation" / "restaurant" while builders work
+        public int buildDaysLeft;
     }
 }
