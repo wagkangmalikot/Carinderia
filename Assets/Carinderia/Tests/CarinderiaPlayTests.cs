@@ -597,8 +597,11 @@ namespace Carinderia.Tests
             gm.Rig.SetView(CameraView.Kitchen);
             yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom into the kitchen");
             Assert.Less(gm.Cam.orthographicSize, overview * 0.7f, "kitchen close-up is zoomed in");
-            Vector3 aim = gm.Cam.transform.position + gm.Cam.transform.forward * 20f;   // rig sits 20 m back along its view
-            Assert.Less(Vector3.Distance(aim, gm.Builder.KitchenFocus), 0.5f, "camera is aimed at the kitchen");
+            // the kitchen focus sits on the camera's line of sight (close-ups are perspective now, any distance back)
+            var camRay = new Ray(gm.Cam.transform.position, gm.Cam.transform.forward);
+            float off = Vector3.Cross(camRay.direction, gm.Builder.KitchenFocus - camRay.origin).magnitude;
+            Assert.Less(off, 0.5f, "camera is aimed at the kitchen");
+            Assert.IsFalse(gm.Cam.orthographic, "close-ups use the 3D (perspective) lens");
 
             gm.Rig.SetView(CameraView.Counter);
             yield return WaitFor(() => gm.Rig.Settled, 5f, "camera to zoom to the counter");
