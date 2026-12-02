@@ -107,7 +107,14 @@ namespace Carinderia
                 Application.Quit();
 #endif
 
-            GUI.Label(new Rect(0, VirtualHeight - 40f, w, 30f), "v" + Application.version, UiKit.Label(16, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter));
+            // Hidden tester tool: tap the version number 7 times -> max out the store (for trying the restaurant).
+            var vr = new Rect(w / 2f - 80f, VirtualHeight - 44f, 160f, 38f);
+            if (GUI.Button(vr, "v" + Application.version, UiKit.Label(16, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter)))
+            {
+                versionTaps = Time.unscaledTime - versionTapAt > 2f ? 1 : versionTaps + 1;
+                versionTapAt = Time.unscaledTime;
+                if (versionTaps >= 7) { versionTaps = 0; MaxOutStoreForTesting(); }
+            }
         }
 
         void DrawMenuSettings(float w, float x, float y, float bw)
@@ -126,6 +133,37 @@ namespace Carinderia
             y += bh + gap;
             if (GUI.Button(new Rect(w / 2f - cw / 2f, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
                 menuSettings = false;
+        }
+
+        int versionTaps;
+        float versionTapAt;
+
+        /// <summary>Tester shortcut (version number x7 on the title screen): every upgrade, permit, staff and recipe.</summary>
+        public void MaxOutStoreForTesting()
+        {
+            var d = Data;
+            d.burners = 3; d.kitchenExt = true;
+            d.extraTable = true; d.diningExt = true;
+            d.counterSlots = 4; d.hasFan = true; d.hasSignage = true;
+            d.renovated = true; d.restaurant = true; d.building = ""; d.buildDaysLeft = 0;
+            d.staffCleaner = d.staffStocker = d.staffCook = d.staffWaiter = true;
+            d.decorPlants = d.decorTv = d.decorLights = true;
+            d.hasExtinguisher = true;
+            foreach (var id in new[] { "barangay", "business", "dti", "sanitary", "fire" }) if (!d.permits.Contains(id)) d.permits.Add(id);
+            d.permitApps.Clear();
+            foreach (var r in GameDatabase.Recipes) if (!d.unlockedRecipes.Contains(r.id)) d.unlockedRecipes.Add(r.id);
+            d.money = Mathf.Max(d.money, 0) + 50000;
+            d.reputation = Mathf.Max(d.reputation, 4.8f);
+            d.totalServed = Mathf.Max(d.totalServed, 500);
+            d.tutorialDone = true;
+            if (d.day < 2) d.day = 2;
+            GameDatabase.PriceMultiplier = RenovationPriceMultiplier;
+            SaveGame();
+            Sfx.Play("unlock");
+            Toast(Lang.T("Test mode: kumpleto na ang lahat ng upgrade!", "Test mode: everything is upgraded! Tap Continue."));
+            // rebuild the stall with everything on
+            Builder.ApplyUpgrades(Data);
+            InitCameraViews();
         }
 
         void DrawNewGameConfirm(float w)
