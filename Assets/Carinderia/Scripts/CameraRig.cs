@@ -30,7 +30,7 @@ namespace Carinderia
         /// <summary>You can only cook, serve or clean in the area you are zoomed into.</summary>
         public bool CanInteract(Vector3 p) => View != CameraView.Overview && AreaOf(p) == (View == CameraView.Cashier ? CameraView.Counter : View);
 
-        struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; public bool persp; }
+        struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; public bool persp; public Vector3 focus; public float pitch, yaw, clip; }
 
         // Close-ups use a perspective lens from an angle (things look solid and 3D); the whole-stall overview stays a
         // flat map. Between the two the projection blends, so the zoom is smooth.
@@ -87,7 +87,8 @@ namespace Carinderia
             Vector3 forward = rot * Vector3.forward;
             float d = size / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
             float near = clipBehindFocus > 0f ? Mathf.Max(0.3f, d - clipBehindFocus) : 0.3f;
-            return new Shot { pos = focus - forward * d, rot = rot, size = size, near = near, persp = true };
+            return new Shot { pos = focus - forward * d, rot = rot, size = size, near = near, persp = true,
+                              focus = focus, pitch = pitch, yaw = yaw, clip = clipBehindFocus };
         }
 
         static Shot Aim(Vector3 focus, float pitch, float size, float yaw = 0f, float near = 0.3f)
@@ -105,9 +106,95 @@ namespace Carinderia
             if (cam == null) return;
             if (v != View) Sfx.Play("tap", 0.5f);
             View = v;
+            panOffset = Vector3.zero; yawOffset = 0f; zoomMul = 1f;
             target = v == CameraView.Kitchen ? kitchen : v == CameraView.Dining ? dining : v == CameraView.Counter ? counter
                    : v == CameraView.Storage ? storage : v == CameraView.Cashier ? (hasCashier ? cashier : counter) : overview;
+            baseShot = target;
             if (instant) Apply(1f);
+        }
+
+        // ---- Free look in the close-ups: drag to move around, two fingers (or right mouse) to turn, pinch / wheel to zoom.
+        Shot baseShot;
+        Vector3 panOffset;
+        float yawOffset, zoomMul = 1f;
+        Vector2 lastPointer, lastTouch0, lastTouch1;
+        bool dragging, twoFinger;
+        float dragMoved;
+        public const float PanRadius = 2.6f, MaxYaw = 55f;
+        public bool FreeLookOn => cam != null && baseShot.persp && View != CameraView.Cashier;
+        /// <summary>True while (or just after) the player dragged the view, so the release isn't a tap.</summary>
+        public bool WasDrag => dragMoved > 14f;
+
+        /// <summary>Called each frame by the game; canStart = the press began over the 3D world (not a button).</summary>
+        public void UpdateFreeLook(bool canStart)
+        {
+            if (Input.GetMouseButtonDown(0) || (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Began)) dragMoved = 0f;
+            if (!FreeLookOn) { dragging = false; return; }
+            float scale = 1f / Mathf.Max(1f, Screen.height / 720f);
+            // two fingers: turn + pinch (phones)
+            if (Input.touchCount >= 2)
+            {
+                Vector2 a = Input.GetTouch(0).position, b = Input.GetTouch(1).position;
+                if (!twoFinger) { twoFinger = true; lastTouch0 = a; lastTouch1 = b; dragMoved = 999f; }
+                else
+                {
+                    Vector2 d0 = lastTouch1 - lastTouch0, d1 = b - a;
+                    yawOffset = Mathf.Clamp(yawOffset - Vector2.SignedAngle(d0, d1), -MaxYaw, MaxYaw);
+                    if (d0.magnitude > 10f) zoomMul = Mathf.Clamp(zoomMul * d0.magnitude / Mathf.Max(10f, d1.magnitude), 0.6f, 1.5f);
+                    lastTouch0 = a; lastTouch1 = b;
+                }
+                dragging = false;
+                Rebuild();
+                return;
+            }
+            twoFinger = false;
+            // mouse wheel zoom, right-drag turn (editor / PC)
+            float wheel = Input.mouseScrollDelta.y;
+            if (Mathf.Abs(wheel) > 0.01f && canStart) { zoomMul = Mathf.Clamp(zoomMul * (1f - wheel * 0.1f), 0.6f, 1.5f); Rebuild(); }
+            if (Input.GetMouseButton(1) && Input.touchCount == 0)
+            {
+                if (Input.GetMouseButtonDown(1)) lastPointer = Input.mousePosition;
+                Vector2 m = Input.mousePosition;
+                yawOffset = Mathf.Clamp(yawOffset + (m.x - lastPointer.x) * 0.25f, -MaxYaw, MaxYaw);
+                lastPointer = m;
+                Rebuild();
+                return;
+            }
+            // one finger / left mouse: drag the ground under the finger
+            if (!TapInput.Pointer(out Vector2 pos, out bool down, out bool held, out bool up)) return;
+            if (down) { dragging = canStart; lastPointer = pos; dragMoved = 0f; }
+            else if (held && dragging)
+            {
+                dragMoved += (pos - lastPointer).magnitude * scale;
+                if (dragMoved > 14f && GroundPoint(lastPointer, out Vector3 g0) && GroundPoint(pos, out Vector3 g1))
+                {
+                    var delta = g0 - g1; delta.y = 0f;
+                    panOffset = Vector3.ClampMagnitude(panOffset + delta, PanRadius * zoomMul);
+                    Rebuild();
+                }
+                lastPointer = pos;
+            }
+            if (up) dragging = false;
+        }
+
+        bool GroundPoint(Vector2 screen, out Vector3 p)
+        {
+            var ray = cam.ScreenPointToRay(screen);
+            if (new Plane(Vector3.up, new Vector3(0f, baseShot.focus.y, 0f)).Raycast(ray, out float t)) { p = ray.GetPoint(t); return true; }
+            p = default; return false;
+        }
+
+        void Rebuild()
+        {
+            var b = baseShot;
+            Quaternion rot = Quaternion.Euler(b.pitch, b.yaw + yawOffset, 0f);
+            Vector3 forward = rot * Vector3.forward;
+            float size = b.size * zoomMul;
+            float d = size / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
+            Vector3 focus = b.focus + panOffset;
+            float near = b.clip > 0f ? Mathf.Max(0.3f, d - b.clip) : 0.3f;
+            target = new Shot { pos = focus - forward * d, rot = rot, size = size, near = near, persp = true,
+                                focus = b.focus, pitch = b.pitch, yaw = b.yaw, clip = b.clip };
         }
 
         /// <summary>
@@ -124,7 +211,7 @@ namespace Carinderia
         void LateUpdate()
         {
             if (cam == null) return;
-            Apply(1f - Mathf.Exp(-Smooth * Time.unscaledDeltaTime));
+            Apply(1f - Mathf.Exp(-(dragging || twoFinger ? 20f : Smooth) * Time.unscaledDeltaTime));
         }
 
         void Apply(float k)

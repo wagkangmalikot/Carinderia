@@ -175,7 +175,14 @@ namespace Carinderia
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
             {
                 if (DecorMode) UpdateDecor();
-                else HandleWorldTap();
+                else
+                {
+                    // free look in the close-ups: a drag that starts over the 3D world moves the camera
+                    bool overWorld = ActiveModal == Modal.None && !TutorialBlocking && !feedbackOpen && !closeEarlyPrompt
+                                     && TapInput.Pointer(out Vector2 pp, out _, out _, out _) && !TapIsOnHud(ScreenToGui(pp));
+                    Rig.UpdateFreeLook(overWorld);
+                    HandleWorldTap();
+                }
                 UpdateDeliveries();
             }
 
@@ -388,11 +395,21 @@ namespace Carinderia
             if (item != null) Payment.TakeFromDrawer(item.value);
         }
 
+        Vector2 worldPressAt;
+        float worldPressTime;
+        bool worldPressValid;
+
         void HandleWorldTap()
         {
             if (ActiveModal == Modal.Payment) { HandleDrawerTap(); return; }
             if (ActiveModal != Modal.None) return;
-            if (!TapInput.GetTapDown(out Vector2 pos)) return;
+            // A world tap happens when the finger lifts without having dragged (drags move the camera instead).
+            if (!TapInput.Pointer(out Vector2 pos, out bool pDown, out _, out bool pUp)) return;
+            if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = true; }
+            if (!pUp || !worldPressValid) return;
+            worldPressValid = false;
+            if (Rig.WasDrag || (pos - worldPressAt).magnitude > 20f * Mathf.Max(1f, Screen.height / 720f)) return;
+            pos = worldPressAt;
             if (Time.unscaledTime - menuLeftAt < 0.5f) return;   // the tap that pressed Continue isn't a world tap
 
             Vector2 gui = ScreenToGui(pos);
