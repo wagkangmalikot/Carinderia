@@ -30,7 +30,12 @@ namespace Carinderia
         /// <summary>You can only cook, serve or clean in the area you are zoomed into.</summary>
         public bool CanInteract(Vector3 p) => View != CameraView.Overview && AreaOf(p) == (View == CameraView.Cashier ? CameraView.Counter : View);
 
-        struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; }
+        struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; public bool persp; }
+
+        // Close-ups use a perspective lens from an angle (things look solid and 3D); the whole-stall overview stays a
+        // flat map. Between the two the projection blends, so the zoom is smooth.
+        const float Fov = 34f;
+        float perspBlend;   // 0 = orthographic, 1 = perspective
 
         Camera cam;
         Shot overview, kitchen, dining, counter, storage, cashier, target;
@@ -42,7 +47,7 @@ namespace Carinderia
         /// <summary>Close-up looking down at the cash drawer (with the customer just behind it), used while paying.</summary>
         public void SetCashierShot(Vector3 focus, float size)
         {
-            cashier = Aim(focus, 52f, size, 180f, Distance - 1.2f);
+            cashier = AimPersp(focus, 50f, size, 180f, 1.2f);
             hasCashier = true;
         }
 
@@ -61,16 +66,28 @@ namespace Carinderia
             if (!hasOverviewAngle) { overviewRot = cam.transform.rotation; overviewNear = cam.nearClipPlane; hasOverviewAngle = true; }
             overview = new Shot { pos = overviewPos ?? cam.transform.position, rot = overviewRot,
                                   size = overviewSize > 0f ? overviewSize : cam.orthographicSize, near = overviewNear };
-            kitchen = Aim(kitchenFocus, 48f, kitchenSize);   // steeper: look down into the pots
-            dining = Aim(diningFocus, 55f, diningSize);      // top-down-ish: see plates, table tops and the floor
+            // Close-ups from a lower, turned angle (not straight down) so the stall reads as 3D.
+            kitchen = AimPersp(kitchenFocus, 40f, kitchenSize, -18f);   // into the pots, from the side a little
+            dining = AimPersp(diningFocus, 42f, diningSize, 22f);       // across the tables: chairs and table tops in 3D
             // Counter: the vendor's view. Camera behind the counter looking out to the street, so you see
             // the food trays up close and the customers' faces. The near plane starts just behind the
             // counter so the kitchen, dining tables and back wall don't block the shot.
             // Customers order at the cashier beside the display case, so a low angle sees their faces head-on.
-            counter = Aim(counterFocus, 22f, counterSize, 180f, Distance - 1.7f);
-            storage = Aim(storageFocus, 58f, storageSize);   // look down into the bodega over its low front wall
+            counter = AimPersp(counterFocus, 22f, counterSize, 180f, 1.7f);
+            storage = AimPersp(storageFocus, 48f, storageSize, 20f);   // into the bodega over its low front wall
             View = CameraView.Overview;
             target = overview;
+        }
+
+        /// <summary>Perspective close-up framed like an orthographic one of this size (same height at the focus).
+        /// clipBehindFocus &gt; 0: the near plane sits that far in front of the focus (hides what's behind the counter).</summary>
+        static Shot AimPersp(Vector3 focus, float pitch, float size, float yaw = 0f, float clipBehindFocus = 0f)
+        {
+            Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 forward = rot * Vector3.forward;
+            float d = size / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
+            float near = clipBehindFocus > 0f ? Mathf.Max(0.3f, d - clipBehindFocus) : 0.3f;
+            return new Shot { pos = focus - forward * d, rot = rot, size = size, near = near, persp = true };
         }
 
         static Shot Aim(Vector3 focus, float pitch, float size, float yaw = 0f, float near = 0.3f)
@@ -117,6 +134,29 @@ namespace Carinderia
             t.rotation = Quaternion.Slerp(t.rotation, target.rot, k);
             cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, target.size, k);
             cam.nearClipPlane = Mathf.Lerp(cam.nearClipPlane, target.near, k);
+            cam.fieldOfView = Fov;
+
+            float goal = target.persp ? 1f : 0f;
+            perspBlend = k >= 1f ? goal : Mathf.Lerp(perspBlend, goal, k);
+            if (Mathf.Abs(perspBlend - goal) < 0.002f) perspBlend = goal;
+            if (perspBlend <= 0f || perspBlend >= 1f)
+            {
+                bool ortho = perspBlend <= 0f;
+                if (cam.orthographic != ortho) cam.orthographic = ortho;
+                cam.ResetProjectionMatrix();
+                return;
+            }
+            // mid-zoom: blend the two lenses so the change from map to 3D close-up is smooth
+            float aspect = cam.aspect, size = cam.orthographicSize, n = cam.nearClipPlane, f = cam.farClipPlane;
+            Matrix4x4 o = Matrix4x4.Ortho(-size * aspect, size * aspect, -size, size, n, f);
+            Matrix4x4 p = Matrix4x4.Perspective(Fov, aspect, n, f);
+            Matrix4x4 m = new Matrix4x4();
+            float b = perspBlend * perspBlend * (3f - 2f * perspBlend);
+            for (int i = 0; i < 16; i++) m[i] = Mathf.Lerp(o[i], p[i], b);
+            cam.projectionMatrix = m;
         }
+
+        /// <summary>True when the camera is drawing a 3D (perspective) close-up.</summary>
+        public bool Perspective => cam != null && !cam.orthographic;
     }
 }
