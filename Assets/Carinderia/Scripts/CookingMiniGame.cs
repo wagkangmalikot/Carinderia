@@ -5,8 +5,11 @@ namespace Carinderia
     /// <summary>
     /// Timing mini-game: one step per recipe step. A needle sweeps the bar; tap when it is in the green zone.
     /// 3 hits = 3 stars, 2 hits = 2 stars, otherwise 1 star. Recipe mastery widens the green zone.
+    /// Each step is acted out above the bar (CookingMiniGame.Stage.cs): the knife chops on the board, the kawali
+    /// tosses, the sandok stirs, the pot bubbles, ingredients drop in.
+    /// With realistic prep, the first step is washing and chopping the ingredients.
     /// </summary>
-    public class CookingMiniGame : MonoBehaviour
+    public partial class CookingMiniGame : MonoBehaviour
     {
         RecipeDef recipe;
         Burner burner;
@@ -19,9 +22,17 @@ namespace Carinderia
         public bool ShowingResult => doneAt >= 0f;
         public int Hits => hits;
 
-        public void Begin(RecipeDef r, Burner b, int masteryCount)
+        string[] steps = new string[0];
+        public int StepCount => steps.Length;
+        public string CurrentStep => step < steps.Length ? steps[step] : "";
+
+        public void Begin(RecipeDef r, Burner b, int masteryCount, bool withPrep = false)
         {
             recipe = r;
+            var list = new System.Collections.Generic.List<string>();
+            if (withPrep) list.Add(Lang.T("Hugasan at hiwain ang mga sangkap", "Wash and chop the ingredients"));
+            list.AddRange(r.Steps);
+            steps = list.ToArray();
             burner = b;
             step = 0;
             hits = 0;
@@ -61,11 +72,11 @@ namespace Carinderia
             lastHit = hit;
             resultTime = Time.unscaledTime;
             step++;
-            if (step >= recipe.Steps.Length)
+            if (step >= steps.Length)
             {
                 needleFrozen = Needle;      // keep the needle where it was tapped
                 doneAt = Time.unscaledTime;
-                if (StarsFor(hits) == 3) Sfx.Play("cook_perfect");
+                if (StarsFor(hits, steps.Length) == 3) Sfx.Play("cook_perfect");
             }
             else NextStep();
         }
@@ -78,8 +89,8 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (recipe == null) { gm.ActiveModal = Modal.None; return; }
 
-            int steps = recipe.Steps.Length;
-            float pw = Mathf.Min(980f, w - 60f), ph = 600f;
+            int steps = this.steps.Length;
+            float pw = Mathf.Min(980f, w - 60f), ph = 770f;
             Rect r = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight / 2f - ph / 2f + 24f, pw, ph);
             UiKit.PanelWithHeader(r, Lang.T("Nagluluto: ", "Cooking: ") + recipe.name,
                                   Lang.T("Hakbang ", "Step ") + Mathf.Min(step + 1, steps) + Lang.T(" ng ", " of ") + steps,
@@ -101,9 +112,13 @@ namespace Carinderia
             y += 56f;
 
             // ---- Current instruction
-            string instr = step < steps ? recipe.Steps[step] : Lang.T("Luto na!", "All done!");
+            string instr = step < steps ? this.steps[step] : Lang.T("Luto na!", "All done!");
             GUI.Label(new Rect(x, y, lw, 40f), instr, UiKit.Label(28, UiKit.Brown, TextAnchor.MiddleCenter, true));
-            y += 54f;
+            y += 48f;
+
+            // ---- The step, acted out (chop / fry / stir / boil / add)
+            DrawStage(new Rect(x, y, lw, 170f), step < steps ? this.steps[step] : null);
+            y += 182f;
 
             // ---- Timing bar: rounded track, green zone with a "perfect" centre, needle marker
             Rect bar = new Rect(x + 10f, y + 12f, lw - 20f, 54f);
@@ -140,7 +155,7 @@ namespace Carinderia
             Rect tap = new Rect(x, r.yMax - 128f, lw, 100f);
             if (ShowingResult)
             {
-                int st = StarsFor(hits);
+                int st = StarsFor(hits, steps);
                 Color c = st == 3 ? UiKit.Green : st == 2 ? UiKit.Gold : UiKit.Red;
                 string msg = st == 3 ? Lang.T("3 bituin! Napakasarap!", "3 stars! Delicious!")
                            : st == 2 ? Lang.T("2 bituin! Masarap!", "2 stars! Tasty!")
@@ -162,9 +177,17 @@ namespace Carinderia
 
         public static int StarsFor(int hits) => hits >= 3 ? 3 : hits == 2 ? 2 : 1;
 
+        /// <summary>With more than 3 steps (prep added): no misses = 3 stars, one miss = 2, more = 1.</summary>
+        public static int StarsFor(int hits, int total)
+        {
+            if (total <= 3) return StarsFor(hits);
+            int miss = total - hits;
+            return miss <= 0 ? 3 : miss == 1 ? 2 : 1;
+        }
+
         void Finish()
         {
-            int stars = StarsFor(hits);
+            int stars = StarsFor(hits, steps.Length);
             doneAt = -1f;
             needleFrozen = -1f;
             var r = recipe;

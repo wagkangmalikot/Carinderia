@@ -16,12 +16,34 @@ namespace Carinderia
         RenderTexture previewTex;
         StaffRole previewRoleBuilt = (StaffRole)(-1);
 
-        static readonly StaffRole[] AllRoles = { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook, StaffRole.Waiter };
-        bool Hired(StaffRole r) => r == StaffRole.Cleaner ? Data.staffCleaner : r == StaffRole.Stocker ? Data.staffStocker
-                                 : r == StaffRole.Waiter ? Data.staffWaiter : Data.staffCook;
-        static string RoleName(StaffRole r) => r == StaffRole.Cleaner ? Lang.T("Tagalinis", "Cleaner")
-                                             : r == StaffRole.Stocker ? Lang.T("Taga-bodega", "Stocker")
-                                             : r == StaffRole.Waiter ? Lang.T("Weyter", "Waiter") : Lang.T("Tagasaing", "Rice cook");
+        static readonly StaffRole[] AllRoles = { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook, StaffRole.Waiter,
+                                                 StaffRole.Server, StaffRole.Cashier, StaffRole.HeadCook };
+        bool Hired(StaffRole r)
+        {
+            switch (r)
+            {
+                case StaffRole.Cleaner: return Data.staffCleaner;
+                case StaffRole.Stocker: return Data.staffStocker;
+                case StaffRole.Waiter: return Data.staffWaiter;
+                case StaffRole.Server: return Data.staffServer;
+                case StaffRole.Cashier: return Data.staffCashier;
+                case StaffRole.HeadCook: return Data.staffHeadCook;
+                default: return Data.staffCook;
+            }
+        }
+        static string RoleName(StaffRole r)
+        {
+            switch (r)
+            {
+                case StaffRole.Cleaner: return Lang.T("Tagalinis", "Cleaner");
+                case StaffRole.Stocker: return Lang.T("Taga-bodega", "Stocker");
+                case StaffRole.Waiter: return Lang.T("Weyter", "Waiter");
+                case StaffRole.Server: return Lang.T("Taga-hain", "Server");
+                case StaffRole.Cashier: return Lang.T("Kahera", "Cashier");
+                case StaffRole.HeadCook: return Lang.T("Kusinero", "Head cook");
+                default: return Lang.T("Tagasaing", "Rice cook");
+            }
+        }
 
         public void OpenStaffLook()
         {
@@ -100,14 +122,16 @@ namespace Carinderia
             float px = r.x + 24f, py = r.y + 100f, pwid = 300f, ph = pwid * 1.25f;
             if (previewTex != null) GUI.DrawTexture(new Rect(px, py, pwid, ph), previewTex, ScaleMode.ScaleToFit);
             float ty = py + ph + 12f;
+            int col = 0;   // two columns of tabs (up to 7 staff)
             foreach (var role in AllRoles)
             {
                 if (!Hired(role)) continue;
                 bool on = role == lookRole;
-                var rr = new Rect(px, ty, pwid, 46f);
-                if (GUI.Button(rr, RoleName(role), UiKit.ButtonFor(rr, on ? UiKit.Teal : UiKit.Gray, 20)) && !on)
+                float tw = (pwid - 8f) / 2f;
+                var rr = new Rect(px + col * (tw + 8f), ty, tw, 46f);
+                if (GUI.Button(rr, RoleName(role), UiKit.ButtonFor(rr, on ? UiKit.Teal : UiKit.Gray, 18)) && !on)
                 { lookRole = role; BuildPreviewModel(); Sfx.Play("tap"); }
-                ty += 52f;
+                if (++col == 2) { col = 0; ty += 52f; }
             }
 
             // right: options
@@ -115,7 +139,7 @@ namespace Carinderia
             float ox = px + pwid + 30f, ow = r.xMax - 24f - ox, oy = r.y + 100f;
             bool changed = false;
             changed |= SwatchRow(ref oy, ox, ow, Lang.T("Damit", "Shirt"), StaffLook.Uniform, ref d.shirt);
-            bool waiter = lookRole == StaffRole.Waiter;   // the waiter's "cap" is a bow tie and the "apron" a vest
+            bool waiter = StaffLook.ModelRole(lookRole) == StaffRole.Waiter;   // the waiter's "cap" is a bow tie and the "apron" a vest
             changed |= SwatchRow(ref oy, ox, ow, waiter ? Lang.T("Bow tie", "Bow tie") : Lang.T("Sombrero", "Cap"), StaffLook.Uniform, ref d.cap);
             changed |= SwatchRow(ref oy, ox, ow, waiter ? Lang.T("Tsaleko", "Vest") : Lang.T("Apron", "Apron"), StaffLook.Uniform, ref d.apron);
             changed |= SwatchRow(ref oy, ox, ow, Lang.T("Balat", "Skin"), StaffLook.Skin, ref d.skin);

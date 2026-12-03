@@ -64,6 +64,9 @@ namespace Carinderia
         public const int StockerHire = 500, StockerWage = 40;
         public const int CookHire = 400, CookWage = 40;
         public const int WaiterHire = 1200, WaiterWage = 90;   // restaurant only
+        public const int ServerHire = 900, ServerWage = 70;     // serves at the counter
+        public const int CashierHire = 1100, CashierWage = 80;  // takes payment and gives change
+        public const int HeadCookHire = 2000, HeadCookWage = 120;   // cooks the ulam
         public const int SukiLoanAmount = 250;
         /// <summary>"5-6": borrow 5, pay back 6 — 20% interest, collected daily over LenderDays closings.</summary>
         public const float LenderInterest = 0.20f;
@@ -259,6 +262,7 @@ namespace Carinderia
         public List<IntEntry> morningDelivery = new List<IntEntry>(); // ordered after closing, arrives next morning
         public bool staffCleaner, staffStocker, staffCook;            // hired helpers (each does one job)
         public bool staffWaiter;                                      // restaurant: takes orders and serves tables
+        public bool staffServer, staffCashier, staffHeadCook;         // counter server, cashier, head cook (GameManager.Staff2.cs)
         public bool restaurant;                                       // stage 3: table service
         public bool tutorialDone;                                     // first-day guide finished or skipped
         public bool extraTable;                                       // 3rd dining table (3 more seats)

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum StaffRole { Cleaner, Stocker, Cook, Waiter }
+    public enum StaffRole { Cleaner, Stocker, Cook, Waiter, Server, Cashier, HeadCook }
 
     /// <summary>
     /// A hired helper who does exactly one kind of job, during prep and the lunch rush:
@@ -30,6 +30,9 @@ namespace Carinderia
         Func<bool> stillNeeded;
         float workLeft;
         CharacterAnimator anim;
+        string workClip = "Work";
+        float workTime = WorkTime;
+        Vector3 faceAt = new Vector3(float.NaN, 0f, 0f);
 
         public void Init(StaffRole role, Vector3 homePos, Transform visualRoot)
         {
@@ -60,11 +63,12 @@ namespace Carinderia
 
                 case State.Walking:
                     if (!stillNeeded()) { state = State.Returning; break; }
-                    if (Go(target, dt)) { state = State.Working; workLeft = WorkTime; }
+                    if (Go(target, dt)) { state = State.Working; workLeft = workTime; }
                     break;
 
                 case State.Working:
                     if (!stillNeeded()) { state = State.Returning; break; }
+                    if (!float.IsNaN(faceAt.x)) Face(faceAt - transform.position);
                     if ((workLeft -= dt) > 0f) break;
                     job();
                     state = State.Returning;   // picks up the next job right away if there is one
@@ -73,7 +77,9 @@ namespace Carinderia
 
             bool walking = (state == State.Walking || state == State.Returning) && (transform.position - (state == State.Walking ? target : home)).sqrMagnitude > 0.001f;
             if (anim != null)
-                anim.Play(state == State.Working ? "Work" : walking ? "Walk" : "Idle");
+            {
+                if (state != State.Working || !anim.Play(workClip)) anim.Play(state == State.Working ? "Work" : walking ? "Walk" : "Idle");
+            }
             else if (visual != null)
             {
                 visual.localPosition = new Vector3(0f, walking ? Mathf.Abs(Mathf.Sin(Time.time * 12f)) * 0.06f : 0f, 0f);
@@ -88,6 +94,9 @@ namespace Carinderia
                 case StaffRole.Cleaner: return FindCleaningJob(gm);
                 case StaffRole.Stocker: return FindBox(gm);
                 case StaffRole.Waiter: return FindTableJob(gm);
+                case StaffRole.Server: return FindCounterJob(gm);
+                case StaffRole.Cashier: return FindPaymentJob(gm);
+                case StaffRole.HeadCook: return FindCookingJob(gm);
                 default: return FindRiceJob(gm);
             }
         }
@@ -116,6 +125,16 @@ namespace Carinderia
                 best = d; found = true;
                 var t = table;
                 Set(StandNear(t.center, 0.75f), () => gm.WipeTable(t), () => t.stained && t.DirtyPlates == 0);
+            }
+            // Dishes in the lababo: wash them (after the tables, since a table nearby usually wins on distance)
+            if (gm.SinkPlates > 0 && gm.Builder.HasPrepStations)
+            {
+                float d = (gm.Builder.SinkSpot - here).sqrMagnitude + 4f;
+                if (d < best)
+                {
+                    best = d; found = true;
+                    Set(gm.Builder.SinkSpot, () => gm.WashPlates(true), () => gm.SinkPlates > 0, "Wash", 2.5f, gm.Builder.SinkPos);
+                }
             }
             foreach (var item in gm.Builder.LitterItems)
             {
@@ -152,6 +171,61 @@ namespace Carinderia
             return found;
         }
 
+        /// <summary>Server: hand the next ready item to a customer waiting at the counter.</summary>
+        bool FindCounterJob(GameManager gm)
+        {
+            if (gm.Spawner == null || gm.CurrentPhase != Phase.Service) return false;
+            foreach (var c in gm.Spawner.Active)
+            {
+                if (c == null || c.State != CustomerState.Waiting || c.TableService) continue;
+                foreach (var id in c.NeededItems)
+                {
+                    if (!gm.StaffItemReady(id)) continue;
+                    var cust = c; var item = id;
+                    Set(home, () => gm.StaffServe(cust, item), () => cust != null && cust.State == CustomerState.Waiting && cust.Needs(item) && gm.StaffItemReady(item),
+                        "Place", 0.9f, cust.transform.position);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Cashier: take the payment of whoever is at the front of the cashier line.</summary>
+        bool FindPaymentJob(GameManager gm)
+        {
+            if (gm.Spawner == null || gm.CurrentPhase != Phase.Service) return false;
+            var c = gm.Spawner.PayFront;
+            if (c == null || !c.AtCashier || c.State != CustomerState.ToPay || gm.ActiveModal == Modal.Payment) return false;
+            Set(home, () => gm.StaffTakePayment(c), () => c != null && gm.Spawner.PayFront == c && c.AtCashier && c.State == CustomerState.ToPay,
+                "Place", 2.2f, c.transform.position);
+            return true;
+        }
+
+        /// <summary>Head cook: finished pots to the trays first, then start a dish that's running low on an empty stove.</summary>
+        bool FindCookingJob(GameManager gm)
+        {
+            foreach (var b in gm.Burners)
+            {
+                if (b == null || !b.gameObject.activeInHierarchy) continue;
+                if (b.State != BurnerState.Done && b.State != BurnerState.Burnt) continue;
+                var bb = b;
+                Set(StandNear(b.transform.position, 0.75f), () => gm.StaffCollect(bb), () => bb.State == BurnerState.Done || bb.State == BurnerState.Burnt,
+                    "Work", 0.8f, b.transform.position);
+                return true;
+            }
+            var r = gm.HeadCookPick();
+            if (r == null) return false;
+            foreach (var b in gm.Burners)
+            {
+                if (b == null || !b.gameObject.activeInHierarchy || b.State != BurnerState.Empty) continue;
+                var bb = b;
+                Set(StandNear(b.transform.position, 0.75f), () => gm.StaffCook(bb, r), () => bb.State == BurnerState.Empty && gm.HeadCookPick() == r,
+                    "Chop", 2f, b.transform.position);
+                return true;
+            }
+            return false;
+        }
+
         bool FindBox(GameManager gm)
         {
             float best = float.MaxValue;
@@ -170,16 +244,24 @@ namespace Carinderia
         bool FindRiceJob(GameManager gm)
         {
             var pot = gm.RicePot;
+            if ((pot == null || !pot.StaffShouldCook) && gm.PrepRequests > 0 && gm.Builder.HasPrepStations)
+            {   // the cook washes and chops for each pot you start
+                Set(gm.Builder.BoardSpot, () => gm.PrepRequests--, () => gm.PrepRequests > 0, "Chop", 2f, gm.Builder.BoardPos);
+                return true;
+            }
             if (pot == null || !pot.StaffShouldCook) return false;
             Set(home, () => pot.TryStartCooking(), () => pot.StaffShouldCook);
             return true;
         }
 
-        void Set(Vector3 standAt, Action doIt, Func<bool> needed)
+        void Set(Vector3 standAt, Action doIt, Func<bool> needed, string clip = "Work", float seconds = WorkTime, Vector3? face = null)
         {
             target = standAt;
             job = doIt;
             stillNeeded = needed;
+            workClip = clip;
+            workTime = seconds;
+            faceAt = face ?? new Vector3(float.NaN, 0f, 0f);
         }
 
         /// <summary>A spot on the floor a little way from the job, on the side the worker is coming from.</summary>
@@ -193,7 +275,7 @@ namespace Carinderia
             return p;
         }
 
-        Vector3 IdleFacing() => Role == StaffRole.Cook ? Vector3.forward : Vector3.back;
+        Vector3 IdleFacing() => Role == StaffRole.Cook || Role == StaffRole.HeadCook ? Vector3.forward : Vector3.back;
 
         // Corners to walk through first (around the stall wall to the dining extension), for routeTo.
         readonly System.Collections.Generic.List<Vector3> route = new System.Collections.Generic.List<Vector3>();
@@ -240,9 +322,13 @@ namespace Carinderia
             if (state != State.Working) return;
             var gm = GameManager.Instance;
             if (gm.CompactLabels) return;   // zoomed out: you can see them working
-            string text = Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
+            string text = workClip == "Wash" ? Lang.T("Naghuhugas...", "Washing...")
+                        : workClip == "Chop" ? Lang.T("Naghihiwa...", "Chopping...")
+                        : Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
                         : Role == StaffRole.Stocker ? Lang.T("Nagtatabi...", "Unpacking...")
-                        : Role == StaffRole.Waiter ? Lang.T("Nagsisilbi...", "Serving...")
+                        : Role == StaffRole.Waiter || Role == StaffRole.Server ? Lang.T("Nagsisilbi...", "Serving...")
+                        : Role == StaffRole.Cashier ? Lang.T("Nagsusukli...", "Giving change...")
+                        : Role == StaffRole.HeadCook ? Lang.T("Nagluluto...", "Cooking...")
                         : Lang.T("Nagsasaing...", "Cooking rice...");
             gm.WorldLabel(transform.position + Vector3.up * 1.75f, text, 130f);
         }

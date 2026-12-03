@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -250,6 +250,7 @@ namespace Carinderia
         {
             CurrentPhase = Phase.Prep;
             ActiveModal = Modal.None;
+            ResetOpeningChecklist();
             Rig.SetView(CameraView.Overview, true);
             cart.Clear();
             MenuToday.Clear();
@@ -592,7 +593,7 @@ namespace Carinderia
             {
                 c.Frown();
                 Sfx.Play("wrong");
-                Toast(Lang.T("\"Hindi po " + GameDatabase.DisplayName(SelectedItem) + " ang order ko!\"", "\"I didn't order " + GameDatabase.DisplayName(SelectedItem) + "!\""));
+                Toast(Lang.T("\"Hindi po " + GameDatabase.DisplayName(SelectedItem) + " ang order ko!\"", "\"I didn't order " + GameDatabase.DisplayName(SelectedItem) + "!\""), c);
                 return;
             }
 
@@ -636,6 +637,7 @@ namespace Carinderia
             if (c.State == CustomerState.ToPay)
             {
                 if (CurrentPhase != Phase.Service || ActiveModal != Modal.None) return;
+                if (Data.staffCashier) { Toast(Lang.T("Ang kahera na ang bahala sa bayad.", "Your cashier takes care of payments.")); return; }
                 if (Spawner.PayFront == c && c.AtCashier) { Payment.Open(c); return; }
                 Toast(Lang.T("Nakapila pa sa kahera. Unahin ang nasa harap.", "Still in line for the cashier. Take the one in front first."));
                 return;
@@ -665,16 +667,17 @@ namespace Carinderia
 
         void StartCooking(RecipeDef r)
         {
-            if (NeedsPrep(r)) { BeginPrep(r); return; }   // wash and chop first (GameManager.Realism.cs)
-            StartCookingNow(r);
+            bool prep = NeedsPrep(r);   // realistic: washing and chopping is the first step (GameManager.Realism.cs)
+            if (!prep && RealisticProgress && Data.staffCook) PrepRequests++;   // the hired cook chops at the sangkalan
+            StartCookingNow(r, prep);
         }
 
-        void StartCookingNow(RecipeDef r)
+        void StartCookingNow(RecipeDef r, bool prep = false)
         {
             if (!UseGasForBatch()) { ActiveModal = Modal.None; return; }   // no gas: the stove won't light
             foreach (var kv in r.ingredients) AddPantry(kv.Key, -kv.Value);
             MenuToday.Add(r.id);
-            MiniGame.Begin(r, pickerBurner, GetMastery(r.id));
+            MiniGame.Begin(r, pickerBurner, GetMastery(r.id), prep);
         }
 
         public void OnMiniGameFinished(RecipeDef r, Burner b, int stars)
@@ -762,7 +765,7 @@ namespace Carinderia
             {
                 ChangeReputation(-0.03f);
                 c.Leave(true);
-                Toast(Lang.T("Walang malinis na pinggan! Take-out na lang. (Hugasan ang mga pinggan)", "No clean plates! They took it to go. (Wash the plates)") + UseTakeoutPack());
+                Toast(Lang.T("Walang malinis na pinggan! Take-out na lang. (Hugasan ang mga pinggan)", "No clean plates! They took it to go. (Wash the plates)") + UseTakeoutPack(), c);
                 return;
             }
             if (c.WantsDineIn && Builder.Seats.Count > 0)
@@ -776,7 +779,7 @@ namespace Carinderia
                         ChangeReputation(-0.03f);
                         message += Lang.T("  \"Ang kalat ng sahig!\"", "  \"The floor is so messy!\"");
                     }
-                    Toast(message + Lang.T("  (Dito kakain)", "  (Eating here)"));
+                    Toast(message + Lang.T("  (Dito kakain)", "  (Eating here)"), c);
                     return;
                 }
                 if (Builder.AnySeatOnlyDirty())
@@ -787,7 +790,7 @@ namespace Carinderia
                 else message = Lang.T("Walang bakanteng upuan - take-out na lang.", "No free seats - taking it to go.");
             }
             c.Leave(true);
-            Toast(message + UseTakeoutPack());
+            Toast(message + UseTakeoutPack(), c);
         }
 
         // ---- Dining cleanup: plates -> wipe table -> sweep floor ----------------------------------
@@ -975,6 +978,23 @@ namespace Carinderia
         {
             toast = msg;
             toastUntil = Time.time + 2.5f;
+        }
+
+        static readonly System.Text.RegularExpressions.Regex Quoted = new System.Text.RegularExpressions.Regex("\"([^\"]+)\"");
+
+        /// <summary>A message with what a customer says in "quotes": the words go in a speech bubble over that
+        /// customer's head; anything else (tips, notes) still shows in the message strip.</summary>
+        public void Toast(string msg, Customer speaker)
+        {
+            if (speaker == null || string.IsNullOrEmpty(msg)) { Toast(msg); return; }
+            var said = Quoted.Matches(msg);
+            if (said.Count == 0) { Toast(msg); return; }
+            var words = new System.Text.StringBuilder();
+            foreach (System.Text.RegularExpressions.Match m in said) words.Append(words.Length > 0 ? " " : "").Append(m.Groups[1].Value);
+            speaker.Say(words.ToString());
+            string rest = Quoted.Replace(msg, " ");
+            rest = System.Text.RegularExpressions.Regex.Replace(rest, "\\s+", " ").Trim(' ', '.', ',');
+            if (rest.Length > 0) Toast(rest);
         }
 
         public Vector2 ScreenToGui(Vector2 screen)
@@ -1224,8 +1244,9 @@ namespace Carinderia
 
             // Tall fixed-size panels shrink a little to fit on the Big / Bigger text sizes.
             if (ActiveModal == Modal.RecipePicker) { var m = BeginFit(w, 640f); DrawRecipePicker(w); EndFit(m); }
-            else if (ActiveModal == Modal.MiniGame) { var m = BeginFit(w, 660f); MiniGame.DrawModal(w); EndFit(m); }
-            else if (ActiveModal == Modal.Prep) { var m = BeginFit(w, 560f); DrawPrepModal(w); EndFit(m); }
+            else if (ActiveModal == Modal.MiniGame) { var m = BeginFit(w, 830f); MiniGame.DrawModal(w); EndFit(m); }
+            else if (ActiveModal == Modal.Wash) { var m = BeginFit(w, 660f); DrawWashScreen(w); EndFit(m); }
+            else if (ActiveModal == Modal.OpenChecklist) { var m = BeginFit(w, 112f + 6 * 76f + 130f); DrawOpenChecklist(w); EndFit(m); }
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);   // not scaled: its panels are hit-tested against raw taps
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
             else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);
@@ -1383,7 +1404,7 @@ namespace Carinderia
                 OpenLender();
             if (UiKit.IconButton(PrepButtonRect(4), Lang.T("Disenyo", "Decorate"), UiKit.Pink, "star", fontSize: 21)) OpenDecorScreen();
 
-            if (GUI.Button(orr, GUIContent.none, st)) OpenStall();
+            if (GUI.Button(orr, GUIContent.none, st)) TryOpenStall();   // the opening checklist first (GameManager.Staff2.cs)
             UiKit.DrawIcon(new Rect(orr.x + 30f, orr.y + (bh - 7f - 52f) / 2f, 52f, 52f), "store", Color.white);
             GUI.Label(new Rect(orr.x + 94f, orr.y, orr.width - 100f, bh - 7f), open, UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
 
@@ -1704,7 +1725,10 @@ namespace Carinderia
             (Data.staffCleaner ? GameDatabase.CleanerWage : 0) +
             (Data.staffStocker ? GameDatabase.StockerWage : 0) +
             (Data.staffCook ? GameDatabase.CookWage : 0) +
-            (Data.staffWaiter ? GameDatabase.WaiterWage : 0);
+            (Data.staffWaiter ? GameDatabase.WaiterWage : 0) +
+            (Data.staffServer ? GameDatabase.ServerWage : 0) +
+            (Data.staffCashier ? GameDatabase.CashierWage : 0) +
+            (Data.staffHeadCook ? GameDatabase.HeadCookWage : 0);
 
         void PayWages()
         {
@@ -1719,6 +1743,9 @@ namespace Carinderia
                 case StaffRole.Cleaner: return !Data.staffCleaner && TryBuyUpgrade(GameDatabase.CleanerHire, () => Data.staffCleaner = true);
                 case StaffRole.Stocker: return !Data.staffStocker && TryBuyUpgrade(GameDatabase.StockerHire, () => Data.staffStocker = true);
                 case StaffRole.Waiter: return Data.restaurant && !Data.staffWaiter && TryBuyUpgrade(GameDatabase.WaiterHire, () => Data.staffWaiter = true);
+                case StaffRole.Server: return HireBlocker(role) == null && !Data.staffServer && TryBuyUpgrade(GameDatabase.ServerHire, () => Data.staffServer = true);
+                case StaffRole.Cashier: return HireBlocker(role) == null && !Data.staffCashier && TryBuyUpgrade(GameDatabase.CashierHire, () => Data.staffCashier = true);
+                case StaffRole.HeadCook: return HireBlocker(role) == null && !Data.staffHeadCook && TryBuyUpgrade(GameDatabase.HeadCookHire, () => Data.staffHeadCook = true);
                 default: return !Data.staffCook && TryBuyUpgrade(GameDatabase.CookHire, () => Data.staffCook = true);
             }
         }

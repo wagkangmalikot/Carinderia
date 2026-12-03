@@ -62,10 +62,14 @@ namespace Carinderia
         public static Color Highlight(Color hair) => Color.Lerp(hair, new Color(1f, 0.97f, 0.93f), hair.grayscale < 0.2f ? 0.28f : 0.4f);
         /// <summary>FBX for a role. The waiter (vest, bow tie, serving tray) shares the cleaner's skin / hair / iris
         /// swatches (see the *Sw mappings below); their shirt / bow tie / vest use the shirt / cap / apron swatches.</summary>
-        public static string ModelFor(StaffRole r) => "Staff_" + r;
-        static int SkinSw(StaffRole r) => r == StaffRole.Cleaner || r == StaffRole.Waiter ? 33 : r == StaffRole.Stocker ? 34 : 32;
-        static int HairSw(StaffRole r) => r == StaffRole.Cleaner || r == StaffRole.Waiter ? 67 : r == StaffRole.Stocker ? 35 : 64;
-        static int IrisSw(StaffRole r) => r == StaffRole.Cleaner || r == StaffRole.Waiter ? 69 : r == StaffRole.Stocker ? 68 : 70;
+        public static string ModelFor(StaffRole r) => "Staff_" + ModelRole(r);
+        /// <summary>The newer staff wear one of the four uniforms (in their own colours): the counter server the
+        /// waiter's vest and tray, the cashier the stocker's look with a clipboard (the ledger), the head cook the toque.</summary>
+        public static StaffRole ModelRole(StaffRole r) => r == StaffRole.Server ? StaffRole.Waiter : r == StaffRole.Cashier ? StaffRole.Stocker
+                                                        : r == StaffRole.HeadCook ? StaffRole.Cook : r;
+        static int SkinSw(StaffRole r) { r = ModelRole(r); return r == StaffRole.Cleaner || r == StaffRole.Waiter ? 33 : r == StaffRole.Stocker ? 34 : 32; }
+        static int HairSw(StaffRole r) { r = ModelRole(r); return r == StaffRole.Cleaner || r == StaffRole.Waiter ? 67 : r == StaffRole.Stocker ? 35 : 64; }
+        static int IrisSw(StaffRole r) { r = ModelRole(r); return r == StaffRole.Cleaner || r == StaffRole.Waiter ? 69 : r == StaffRole.Stocker ? 68 : 70; }
 
         static Color C(float r, float g, float b) => new Color(r, g, b, 1f);
 
@@ -77,6 +81,9 @@ namespace Carinderia
                 case StaffRole.Cleaner: return new StaffLookData { role = role.ToString(), shirt = 0, cap = 6, apron = 12, skin = 2, hair = 2, iris = 1, eyes = "happy" };
                 case StaffRole.Stocker: return new StaffLookData { role = role.ToString(), shirt = 1, cap = 4, apron = 12, skin = 4, hair = 0, iris = 0, eyes = "bead" };
                 case StaffRole.Waiter:  return new StaffLookData { role = role.ToString(), shirt = 2, cap = 3, apron = 11, skin = 3, hair = 1, iris = 0, eyes = "sparkle" };
+                case StaffRole.Server:  return new StaffLookData { role = role.ToString(), shirt = 6, cap = 5, apron = 8, skin = 1, hair = 0, iris = 0, eyes = "round" };
+                case StaffRole.Cashier: return new StaffLookData { role = role.ToString(), shirt = 7, cap = 10, apron = 12, skin = 2, hair = 1, iris = 4, eyes = "lashes" };
+                case StaffRole.HeadCook: return new StaffLookData { role = role.ToString(), shirt = 12, cap = 12, apron = 11, skin = 3, hair = 0, iris = 0, eyes = "bead" };
                 default:                return new StaffLookData { role = role.ToString(), shirt = 3, cap = 2, apron = 12, skin = 1, hair = 3, iris = 2, eyes = "sparkle" };
             }
         }

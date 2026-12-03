@@ -109,7 +109,8 @@ namespace Carinderia
             }
             c.ServeAtTable();
             Sfx.Play("serve");
-            if (!byWaiter) Toast(Lang.T("Inihain! \"Salamat po!\"", "Served! \"Thank you!\""));
+            if (!byWaiter) Toast(Lang.T("Inihain! \"Salamat po!\"", "Served! \"Thank you!\""), c);
+            else c.Say(Lang.T("Salamat po!", "Thank you!"));
             return true;
         }
 
@@ -164,7 +165,7 @@ namespace Carinderia
             }
             int servedNow = 0;
             foreach (var c in diners) if (CanServeTable(c) && TryServeTable(c, true)) servedNow++;
-            if (servedNow > 0) { Toast(Lang.T("Inihain! \"Salamat po!\"", "Served! \"Thank you!\"")); return; }
+            if (servedNow > 0) { Toast(Lang.T("Inihain!", "Served!")); return; }   // each diner says thanks in a bubble
             var need = diners.SelectMany(MissingForTable).Distinct().Select(GameDatabase.DisplayName);
             Sfx.Play("wrong");
             Toast(Lang.T("Kulang pa: ", "Not ready yet: ") + string.Join(", ", need));

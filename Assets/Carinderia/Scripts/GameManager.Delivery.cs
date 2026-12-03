@@ -202,10 +202,19 @@ namespace Carinderia
             return label;
         }
 
-        /// <summary>Order screen sections: 0 rice & drinks, 1 meat, 2 vegetables & fruit, 3 sauces & pantry.</summary>
-        static int OrderGroup(string id)
+        /// <summary>Order screen sections: 0 rice, drinks & supplies, 1 for lunch (ulam), 2 for merienda, 3 used by both.
+        /// Inside a section: meat, then vegetables & fruit, then sauces & pantry.</summary>
+        int OrderGroup(string id)
         {
             if (id == GameDatabase.RiceIngredientId || GameDatabase.IsDrink(id) || id == LpgId || id == PackId) return 0;
+            bool lunch = false, merienda = false;
+            foreach (var r in UnlockedRecipes)
+                if (r.ingredients.ContainsKey(id)) { if (r.merienda) merienda = true; else lunch = true; }
+            return lunch && merienda ? 3 : merienda ? 2 : 1;
+        }
+
+        static int OrderKind(string id)
+        {
             switch (id)
             {
                 case "baboy": case "liempo": case "buntot": return 1;
@@ -236,10 +245,10 @@ namespace Carinderia
         {
             switch (g)
             {
-                case 0: return Lang.T("KANIN, INUMIN AT GAS  ·  huwag kalimutan!", "RICE, DRINKS & GAS  ·  don't forget these!");
-                case 1: return Lang.T("KARNE", "MEAT");
-                case 2: return Lang.T("GULAY AT PRUTAS", "VEGETABLES & FRUIT");
-                default: return Lang.T("SARSA AT IBA PA", "SAUCES & PANTRY");
+                case 0: return Lang.T("KANIN, INUMIN AT GAMIT  ·  huwag kalimutan!", "RICE, DRINKS & SUPPLIES  ·  don't forget these!");
+                case 1: return Lang.T("PANG-TANGHALIAN (ULAM)", "FOR LUNCH (ULAM)");
+                case 2: return Lang.T("PANG-MERIENDA", "FOR MERIENDA");
+                default: return Lang.T("PAREHO (TANGHALIAN AT MERIENDA)", "FOR BOTH (LUNCH & MERIENDA)");
             }
         }
 
@@ -269,10 +278,11 @@ namespace Carinderia
             Rect view = new Rect(r.x + 26f, top, listW + scrollLane, r.yMax - top - 26f);
             float rowH = 84f, headH = 44f;
             var items = MarketIngredients();
-            // Grouped: Rice & drinks first (the easy ones to forget), then meat, vegetables, sauces & pantry.
-            var groups = items.GroupBy(i => OrderGroup(i.id)).OrderBy(g => g.Key).ToList();
+            // Grouped: rice & drinks first (the easy ones to forget), then lunch, merienda, and what both use.
+            var groups = items.GroupBy(i => OrderGroup(i.id)).OrderBy(g => g.Key)
+                              .Select(g => (key: g.Key, items: g.OrderBy(i => g.Key == 0 ? 0 : OrderKind(i.id)).ToList())).ToList();
             float contentH = 0f;
-            foreach (var g in groups) contentH += headH + rowH * g.Count();
+            foreach (var g in groups) contentH += headH + rowH * g.items.Count;
             Rect content = new Rect(0, 0, listW, contentH);
             UiKit.DragScroll(view, ref orderScroll, content.height, "order");
             orderScroll = GUI.BeginScrollView(view, orderScroll, content);
@@ -283,12 +293,12 @@ namespace Carinderia
             float gy = 0f;
             foreach (var g in groups)
             {
-                bool staples = g.Key == 0;
+                bool staples = g.key == 0;
                 var hr = new Rect(0, gy + 4f, listW, headH - 10f);
                 if (staples) GUI.Box(hr, GUIContent.none, UiKit.Slice(new Color(1f, 0.86f, 0.55f), 14f, 14));
-                GUI.Label(new Rect(hr.x + 14f, hr.y, hr.width - 28f, hr.height), OrderGroupName(g.Key), staples ? UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true) : head);
+                GUI.Label(new Rect(hr.x + 14f, hr.y, hr.width - 28f, hr.height), OrderGroupName(g.key), staples ? UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true) : head);
                 gy += headH;
-                foreach (var ing in g)
+                foreach (var ing in g.items)
                 {
                 float y = gy;
                 gy += rowH;

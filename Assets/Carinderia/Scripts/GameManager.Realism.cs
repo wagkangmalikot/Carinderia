@@ -13,7 +13,7 @@ namespace Carinderia
     ///  - Palengke prices: ingredient prices change every day (cheap pork today, pricey vegetables tomorrow).
     ///  - Rice timing: a kilo takes longer to saing, and rice on the display cools down. Cook it in time.
     ///  - Portions: tipid (more servings, smaller) / tama / busog (fewer servings, happier customers).
-    ///  - Prep: ingredients are washed and chopped before cooking (the hired cook does it for you).
+    ///  - Prep: washing and chopping is the first cooking step (the hired cook does it for you).
     /// </summary>
     public partial class GameManager
     {
@@ -28,24 +28,39 @@ namespace Carinderia
         int PlatesOnTables => Builder == null ? 0 : Builder.Seats.Count(s => s.occupant != null || s.dirty);
         public int CleanPlates => Mathf.Max(0, PlatesOwned - PlatesOnTables - sinkPlates);
         public int SinkPlates => sinkPlates;
-        bool ShowWashButton => RealisticProgress && CurrentPhase == Phase.Service && sinkPlates > 0;
+        bool ShowWashButton => RealisticProgress && CurrentPhase == Phase.Service && sinkPlates > 0 && !Washing && !Data.staffCleaner;   // a cleaner washes for you
 
         /// <summary>A cleared plate goes to the sink.</summary>
         void PlateToSink() { if (RealisticProgress) sinkPlates++; }
 
-        public void WashPlates()
+        /// <summary>Pots the hired cook still has to wash and chop for (just for show: the food is already cooking).</summary>
+        public int PrepRequests { get; set; }
+        /// <summary>The washing screen is open (GameManager.Wash.cs).</summary>
+        public bool Washing => ActiveModal == Modal.Wash;
+
+        /// <summary>Wash the dishes in the lababo: opens the washing screen (scrub each plate).
+        /// instant = all done right away (the cleaner already spent the time at the sink, and tests).</summary>
+        public void WashPlates(bool instant = false)
         {
-            if (sinkPlates <= 0) return;
+            if (sinkPlates <= 0 || Washing) return;
+            if (instant) { FinishWashing(); return; }
+            OpenWashScreen();
+        }
+
+        void FinishWashing()
+        {
             int n = sinkPlates;
             sinkPlates = 0;
+            if (n <= 0) return;
             Sfx.Play("clean");
             Toast(Lang.T("Nahugasan ang " + n + " pinggan.", "Washed " + n + (n == 1 ? " plate." : " plates.")));
         }
 
-        /// <summary>The cleaner washes a plate every few seconds.</summary>
+        /// <summary>Without a sink model, a hired cleaner washes a plate every few seconds.</summary>
         void UpdateAutoWash()
         {
             if (!RealisticProgress || !Data.staffCleaner || sinkPlates <= 0 || CurrentPhase != Phase.Service) return;
+            if (Builder != null && Builder.HasPrepStations) return;   // the cleaner walks to the lababo instead (StaffWorker)
             if (Time.time < autoWashAt) return;
             autoWashAt = Time.time + 3f;
             sinkPlates--;
@@ -171,65 +186,8 @@ namespace Carinderia
         }
 
         // ------------------------------------------------------------------ prep: wash and chop
-        public const int PrepChops = 5;
-        RecipeDef prepRecipe;
-        int prepChops;
-        public RecipeDef PrepRecipe => prepRecipe;
-
+        /// <summary>Realistic: you wash and chop before cooking — the first step of the cooking mini-game.
+        /// A hired cook does it for you (and is shown chopping at the sangkalan).</summary>
         bool NeedsPrep(RecipeDef r) => RealisticProgress && !Data.staffCook && !TutorialActive && r != null;
-
-        bool GasAvailable => !RealisticProgress || Data.gas >= GasPerBatch || GetPantry(LpgId) > 0;
-
-        void BeginPrep(RecipeDef r)
-        {
-            if (!GasAvailable) { UseGasForBatch(); ActiveModal = Modal.None; return; }   // shows the out-of-gas message
-            prepRecipe = r;
-            prepChops = 0;
-            ActiveModal = Modal.Prep;
-        }
-
-        /// <summary>One chop. After enough, the ingredients go in and cooking starts.</summary>
-        public void PrepChop()
-        {
-            if (prepRecipe == null) return;
-            prepChops++;
-            Sfx.Play(prepChops >= PrepChops ? "cook_good" : "tap");
-            if (prepChops < PrepChops) return;
-            var r = prepRecipe;
-            prepRecipe = null;
-            ActiveModal = Modal.None;
-            StartCookingNow(r);
-        }
-
-        void DrawPrepModal(float w)
-        {
-            if (prepRecipe == null) { ActiveModal = Modal.None; return; }
-            float pw = Mathf.Min(760f, w - 40f), ph = 520f;
-            Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
-            if (UiKit.PanelWithHeader(r, Lang.T("Maghanda", "Prep"), prepRecipe.name, UiKit.Red, "pot"))
-            { prepRecipe = null; ActiveModal = Modal.None; return; }
-            float x = r.x + 30f, lw = pw - 60f, y = r.y + 90f;
-            GUI.Label(new Rect(x, y, lw, 34f), Lang.T("Hugasan at hiwain muna ang mga sangkap.", "Wash and chop the ingredients first."),
-                      UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true));
-            y += 46f;
-            var ids = prepRecipe.ingredients.Keys.ToList();
-            float tile = Mathf.Min(96f, (lw - (ids.Count - 1) * 10f) / Mathf.Max(1, ids.Count));
-            float sx = x + (lw - (ids.Count * tile + (ids.Count - 1) * 10f)) / 2f;
-            for (int i = 0; i < ids.Count; i++)
-            {
-                var tex = UiKit.IngredientPic(ids[i]);
-                if (tex != null) GUI.DrawTexture(new Rect(sx + i * (tile + 10f), y, tile, tile), tex, ScaleMode.ScaleToFit);
-            }
-            y += tile + 20f;
-            float pct = (float)prepChops / PrepChops;
-            var bar = new Rect(x + 40f, y, lw - 80f, 26f);
-            GUI.Box(bar, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 13f, 13));
-            if (pct > 0f) GUI.Box(new Rect(bar.x, bar.y, bar.width * pct, bar.height), GUIContent.none, UiKit.Slice(UiKit.Green, 13f, 13));
-            y += 44f;
-            var btn = new Rect(x + lw / 2f - 160f, r.yMax - 110f, 320f, 84f);
-            if (GUI.Button(btn, Lang.T("Hiwa! (", "Chop! (") + (PrepChops - prepChops) + ")", UiKit.Button(UiKit.Orange, 32))) PrepChop();
-            GUI.Label(new Rect(x, btn.y - 34f, lw, 28f), Lang.T("Tip: ang kusinero (staff) ang maghahanda para sa iyo.", "Tip: a hired cook does the prep for you."),
-                      UiKit.Label(16, UiKit.Muted, TextAnchor.MiddleCenter));
-        }
     }
 }

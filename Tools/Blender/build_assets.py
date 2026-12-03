@@ -679,6 +679,50 @@ def build_work_table(mat, coll):
     return p.to_object("WorkTable", mat, coll=coll)
 
 
+def build_cutting_board(mat, coll):
+    """Sangkalan on the work table: wooden board, a knife, and vegetables half chopped."""
+    p = Part()
+    p.box((0.46, 0.30, 0.035), (0, 0, 0.018), C["wood"], rnd=0.01)                     # board
+    p.box((0.40, 0.012, 0.004), (0, -0.13, 0.037), C["wood_dark"])                       # wear line
+    p.box((0.20, 0.035, 0.006), (0.05, 0.05, 0.04), C["steel"], rot=(0, 0, 0.35))        # knife blade
+    p.box((0.10, 0.03, 0.022), (-0.1, 0.0, 0.046), C["black"], rot=(0, 0, 0.35), rnd=0.008)   # knife handle
+    p.sphere(0.045, (-0.12, -0.06, 0.07), C["tomato"], seg=14, rings=8)                    # tomato
+    for i in range(4):                                                                     # onion slices
+        p.cyl(0.03, 0.012, (0.08 + i * 0.03, -0.07, 0.042), C["cream_white"], seg=12)
+    p.box((0.05, 0.03, 0.03), (0.15, 0.09, 0.05), C["carrot"], rnd=0.008)                  # carrot bits
+    p.box((0.04, 0.03, 0.03), (0.19, 0.06, 0.05), C["carrot"], rnd=0.008)
+    return p.to_object("CuttingBoard", mat, coll=coll)
+
+
+def build_sink(mat, coll):
+    """Lababo: a steel sink on legs with a faucet, a basin of soapy water and a plate rack."""
+    p = Part()
+    w, d, h = 0.9, 0.55, 0.82
+    p.box((w, d, 0.05), (0, 0, h), C["steel"])                                             # top
+    p.box((0.5, 0.4, 0.02), (-0.12, 0, h + 0.012), C["steel_dark"])                        # basin floor (look)
+    p.box((0.52, 0.02, 0.1), (-0.12, -0.2, h + 0.05), C["steel"])                          # basin walls
+    p.box((0.52, 0.02, 0.1), (-0.12, 0.2, h + 0.05), C["steel"])
+    p.box((0.02, 0.4, 0.1), (-0.38, 0, h + 0.05), C["steel"])
+    p.box((0.02, 0.4, 0.1), (0.14, 0, h + 0.05), C["steel"])
+    p.box((0.48, 0.36, 0.02), (-0.12, 0, h + 0.07), C["glass"])                            # soapy water
+    for i, (bx, by) in enumerate([(-0.25, -0.08), (-0.05, 0.06), (0.02, -0.1)]):          # suds
+        p.sphere(0.035, (bx, by, h + 0.085), C["white"], scale=(1, 1, 0.6), seg=10, rings=6)
+    p.cyl(0.015, 0.25, (-0.12, 0.25, h + 0.15), C["steel"], seg=8)                         # faucet post
+    p.box((0.03, 0.14, 0.03), (-0.12, 0.19, h + 0.27), C["steel"], rnd=0.01)               # spout
+    p.box((0.05, 0.02, 0.02), (-0.07, 0.25, h + 0.22), C["red"], rnd=0.005)                # tap handle
+    for x in (-w / 2 + 0.04, w / 2 - 0.04):                                                # legs
+        for y in (-d / 2 + 0.04, d / 2 - 0.04):
+            p.box((0.04, 0.04, h), (x, y, h / 2), C["steel_dark"])
+    p.box((w - 0.1, d - 0.1, 0.02), (0, 0, 0.2), C["wood_dark"])                           # low shelf
+    p.box((0.26, 0.3, 0.015), (0.28, 0, h + 0.033), C["steel_dark"])                       # plate rack base
+    for i in range(5):                                                                      # rack wires + plates
+        x = 0.18 + i * 0.05
+        p.box((0.008, 0.3, 0.08), (x, 0, h + 0.07), C["steel"])
+        if i < 4:
+            p.cyl(0.11, 0.012, (x + 0.025, 0, h + 0.13), C["white"], seg=18, rot=(0, math.pi / 2, 0))
+    return p.to_object("Sink", mat, coll=coll)
+
+
 def build_kariton(mat, coll):
     p = Part()
     p.box((1.4, 0.8, 0.5), (0, 0, 0.75), C["wood"])
@@ -1696,6 +1740,22 @@ def build_actions(coll):
         (16, {"Spine": 10, "Arm.L": 75, "Arm.R": 40}, -0.01),
         (31, {"Spine": 10, "Arm.L": 40, "Arm.R": 75}, 0.0),
     ])
+    chop = {"Spine": 12, "Head": 18, "Arm.L": 52}
+    clip("Chop", [                                 # knife hand up, down on the board; the other hand holds the food
+        (1,  merge(chop, {"Arm.R": 88}), 0.0),
+        (4,  merge(chop, {"Arm.R": 52, "Spine": 14}), -0.008),
+        (7,  merge(chop, {"Arm.R": 88}), 0.0),
+        (10, merge(chop, {"Arm.R": 52, "Spine": 14}), -0.008),
+        (13, merge(chop, {"Arm.R": 88}), 0.0),
+    ])
+    wash = {"Head": 20}
+    clip("Wash", [                                 # hands in the sink, scrubbing a plate round and round
+        (1,  merge(wash, {"Spine": (14, 6), "Arm.L": 58, "Arm.R": 46}), 0.0),
+        (8,  merge(wash, {"Spine": (16, 0), "Arm.L": 50, "Arm.R": 56}), -0.006),
+        (15, merge(wash, {"Spine": (14, -6), "Arm.L": 46, "Arm.R": 60}), 0.0),
+        (22, merge(wash, {"Spine": (16, 0), "Arm.L": 56, "Arm.R": 50}), -0.006),
+        (29, merge(wash, {"Spine": (14, 6), "Arm.L": 58, "Arm.R": 46}), 0.0),
+    ])
     bpy.data.objects.remove(tmpl)   # the clips stay (fake user)
 
 
@@ -1937,6 +1997,7 @@ def main():
         lambda m, c: build_tray(m, c, "pinakbet", 4),
         build_plate, build_monobloc_chair, build_monobloc_table, build_gas_stove,
         build_lpg_tank, build_electric_fan, build_display_counter, build_work_table, build_kariton, build_stall,
+        build_cutting_board, build_sink,
         build_customer_worker, build_customer_student, build_customer_tita, build_customer_office, build_customer_vlogger,
         lambda m, c: build_customer_worker(m, c, True), lambda m, c: build_customer_student(m, c, True),
         lambda m, c: build_customer_tita(m, c, True), lambda m, c: build_customer_office(m, c, True),

@@ -2272,9 +2272,19 @@ namespace Carinderia.Tests
             gm.OnPaymentDone(c, 50, 0, true, "ok");
             Assert.AreEqual(CustomerState.Leaving, c.State, "no plate: take-out instead of sitting");
             Assert.AreEqual(1, gm.GetPantry(GameManager.PackId), "a take-out pack was used");
-            gm.WashPlates();
+            gm.WashPlates(true);
             Assert.AreEqual(0, gm.SinkPlates);
             Assert.AreEqual(owned, gm.CleanPlates);
+            // by hand: the washing screen, 3 scrubs a plate
+            gm.Test_FillSink(2);
+            gm.WashPlates();
+            Assert.AreEqual(Modal.Wash, gm.ActiveModal);
+            for (int i = 0; i < GameManager.ScrubsPerPlate; i++) gm.Scrub();
+            Assert.AreEqual(1, gm.SinkPlates, "one plate clean");
+            yield return null;   // draws the sink once
+            for (int i = 0; i < GameManager.ScrubsPerPlate; i++) gm.Scrub();
+            Assert.AreEqual(0, gm.SinkPlates);
+            gm.ActiveModal = Modal.None;
 
             // utang: a suki asks "pa-lista", says yes; next visit they pay it back with the new order
             PaymentController.ForceUtangAsk = 1f;
@@ -2340,19 +2350,62 @@ namespace Carinderia.Tests
             gm.Data.portion = 1;
             Assert.AreEqual(adobo.servingsPerBatch, gm.ServingsPerBatch(adobo));
 
-            // prep: picking a dish first asks to wash and chop; then the mini-game starts
+            // prep: washing and chopping is the first cooking step (4 steps: no misses = 3 stars, one miss = 2)
             gm.Data.staffCook = false;
             gm.Data.gas = 100f;
             gm.Test_BuyFor("adobo");
             gm.Test_PickRecipe("adobo", 0);
-            Assert.AreEqual(Modal.Prep, gm.ActiveModal, "prep first");
-            for (int i = 0; i < GameManager.PrepChops; i++) gm.PrepChop();
-            Assert.AreEqual(Modal.MiniGame, gm.ActiveModal, "then cooking");
+            Assert.AreEqual(Modal.MiniGame, gm.ActiveModal);
+            Assert.AreEqual(adobo.Steps.Length + 1, gm.MiniGame.StepCount, "chopping comes first");
+            StringAssert.Contains(Lang.English ? "chop" : "hiwain", gm.MiniGame.CurrentStep);
+            Assert.AreEqual(3, CookingMiniGame.StarsFor(4, 4));
+            Assert.AreEqual(2, CookingMiniGame.StarsFor(3, 4));
+            Assert.AreEqual(1, CookingMiniGame.StarsFor(2, 4));
+            yield return null;   // draws the animated stage once
             gm.ActiveModal = Modal.None;
 
             // rice timing: cooked rice is hot, and served a star lower once cold
             Assert.AreEqual(RicePot.CookTimeRealistic, RicePot.CookSeconds);
             gm.RicePot.Heat = 0f;
+            GameManager.RealisticProgress = false;
+        }
+
+        [UnityTest]
+        public IEnumerator T75_Server_Cashier_HeadCook_OpeningChecklist()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_OpenStall();
+            gm.Data.staffCashier = true;   // payments go to the cashier line, not the sukli screen
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            int before = gm.Trays["adobo"].Servings;
+            Assert.IsTrue(gm.StaffServe(c, "adobo"), "the server hands over the adobo");
+            Assert.AreEqual(before - 1, gm.Trays["adobo"].Servings);
+            Assert.AreEqual(CustomerState.ToPay, c.State, "order complete: off to the cashier");
+            Time.timeScale = 5f;
+            yield return WaitFor(() => c.AtCashier, 10f, "customer to reach the cashier");
+            Time.timeScale = 1f;
+            int money = gm.Data.money;
+            Assert.IsTrue(gm.StaffTakePayment(c), "the cashier takes the payment");
+            Assert.GreaterOrEqual(gm.Data.money, money + 50, "paid in full");
+
+            // head cook: picks a dish that's running low, and cooks it on an empty stove
+            gm.Test_BuyFor("sinigang");
+            var pick = gm.HeadCookPick();
+            Assert.IsNotNull(pick, "something to cook");
+            var b = gm.Burners.First(x => x.gameObject.activeInHierarchy && x.State == BurnerState.Empty);
+            Assert.IsTrue(gm.StaffCook(b, pick));
+            Assert.AreEqual(BurnerState.Cooking, b.State);
+
+            // opening checklist (realistic, day 2+): staff do their part, you do the rest
+            GameManager.RealisticProgress = true;
+            gm.Data.day = 2;
+            gm.Data.staffCleaner = true;
+            Assert.IsTrue(gm.NeedsOpeningChecklist || gm.TutorialActive);
+            Assert.IsFalse(gm.ChecklistComplete, "the sign and the rest are still yours");
+            gm.Test_FinishChecklist();
+            Assert.IsTrue(gm.ChecklistComplete);
             GameManager.RealisticProgress = false;
         }
 

@@ -22,6 +22,14 @@ namespace Carinderia
         // Camera close-ups (used by CameraRig). Edge Z values decide which half of the stall a tap zooms.
         public Vector3 KitchenFocus { get; private set; }
         public Vector3 LpgTankPos { get; private set; }
+        /// <summary>The sangkalan (cutting board) and the lababo (sink), and where a person stands to use them.</summary>
+        public Vector3 BoardPos { get; private set; }
+        public Vector3 BoardSpot { get; private set; }
+        public Vector3 SinkPos { get; private set; }
+        public Vector3 SinkSpot { get; private set; }
+        public bool HasPrepStations { get; private set; }
+        /// <summary>You, shown chopping or washing while you do it by hand.</summary>
+        public OwnerActor Owner { get; private set; }
         public Vector3 CounterFocus { get; private set; }
         public float KitchenHalfWidth { get; private set; }
         public float CounterHalfWidth { get; private set; }
@@ -267,6 +275,16 @@ namespace Carinderia
             var stoveB = ModelLibrary.Spawn("GasStove", root, new Vector3(0.95f, tableTop, 2.2f), 180f, kScale);
             ModelLibrary.Spawn("LPGTank", root, new Vector3(3.5f, floor, 2.4f), 180f, Vector3.one * 1.3f);
             LpgTankPos = root.TransformPoint(new Vector3(3.5f, floor, 2.4f));
+
+            // Prep and dishes: the sangkalan between stove B and the rice pot, the lababo between the two tables
+            var board = ModelLibrary.Spawn("CuttingBoard", root, new Vector3(1.85f, tableTop, 2.15f), 180f, Vector3.one * 1.3f);
+            var sink = ModelLibrary.Spawn("Sink", root, new Vector3(-0.25f, floor, 2.35f), 180f, Vector3.one);
+            BoardPos = root.TransformPoint(new Vector3(1.85f, tableTop, 2.15f));
+            BoardSpot = root.TransformPoint(new Vector3(1.85f, floor, 1.55f));
+            SinkPos = root.TransformPoint(new Vector3(-0.25f, floor + 0.85f, 2.35f));
+            SinkSpot = root.TransformPoint(new Vector3(-0.25f, floor, 1.75f));
+            HasPrepStations = board != null && sink != null;
+            Owner = OwnerActor.Create(root);
 
             gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(-2.6f, potY, 2.24f), 0.65f));
             gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(-1.6f, potY, 2.24f), 0.65f));
@@ -1043,6 +1061,9 @@ namespace Carinderia
             SetStaff(StaffRole.Stocker, d.staffStocker);
             SetStaff(StaffRole.Cook, d.staffCook);
             SetStaff(StaffRole.Waiter, d.staffWaiter);
+            SetStaff(StaffRole.Server, d.staffServer);
+            SetStaff(StaffRole.Cashier, d.staffCashier);
+            SetStaff(StaffRole.HeadCook, d.staffHeadCook);
         }
 
         void SetStaff(StaffRole role, bool hired)
@@ -1086,6 +1107,12 @@ namespace Carinderia
                     return UsingModels ? new Vector3(3.1f, floorY, -0.6f) : new Vector3(5.2f, 0f, -0.8f);
                 case StaffRole.Waiter:    // by the dining entrance, ready to go to the tables
                     return UsingModels ? new Vector3(-2.9f, floorY, -1.5f) : new Vector3(-4.5f, 0f, -0.8f);
+                case StaffRole.Server:    // behind the display case, by the trays
+                    return UsingModels ? new Vector3(1.2f, floorY, -1.75f) : new Vector3(0.6f, 0f, -1.2f);
+                case StaffRole.Cashier:   // behind the cashier table
+                    return UsingModels ? new Vector3(CashierSpot.x, floorY, CashierSpot.z + 0.7f) : new Vector3(3.2f, 0f, -1.2f);
+                case StaffRole.HeadCook:  // in front of the stoves
+                    return UsingModels ? new Vector3(-1.0f, floorY, 1.45f) : new Vector3(-2.0f, 0f, 0.8f);
                 case StaffRole.Stocker:   // just inside the bodega door
                     return new Vector3((StorageMinX + StorageMaxX) / 2f + 0.75f, UsingModels ? floorY : 0f, StorageMinZ + 0.55f);
                 default:                  // in front of the rice pot

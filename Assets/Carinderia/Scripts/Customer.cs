@@ -523,10 +523,53 @@ namespace Carinderia
             transform.rotation = Quaternion.Slerp(transform.rotation, want, Time.deltaTime * 10f);
         }
 
+        // ---- Speech bubble: what this customer says ("Salamat po!", "Kulang po ang sukli ko!") floats over their head
+        string sayText;
+        float sayAt, sayUntil;
+        public string Saying => !string.IsNullOrEmpty(sayText) && Time.time < sayUntil ? sayText : null;
+
+        /// <summary>Say something: a speech bubble over the head for a few seconds (longer for longer lines).</summary>
+        public void Say(string text, float seconds = 0f)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            sayText = text;
+            sayAt = Time.time;
+            sayUntil = Time.time + (seconds > 0f ? seconds : Mathf.Clamp(1.6f + text.Length * 0.06f, 2.2f, 5f));
+        }
+
+        void DrawSpeech(GameManager gm)
+        {
+            Vector3 head = new Vector3(transform.position.x, HeadTopY() + 0.15f, transform.position.z);
+            if (!gm.WorldToGui(head, out Vector2 p)) return;
+            var style = UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleCenter, true);
+            style.wordWrap = true;
+            float w = Mathf.Clamp(style.CalcSize(new GUIContent(sayText)).x + 28f, 90f, 280f);
+            float h = style.CalcHeight(new GUIContent(sayText), w - 24f) + 20f;
+            float pop = Mathf.Clamp01((Time.time - sayAt) / 0.15f);   // pops in
+            float k = 0.6f + 0.4f * pop;
+            var box = new Rect(p.x - w * k / 2f, p.y - (h + 14f) * k, w * k, h * k);
+            box.y = Mathf.Max(box.y, 80f);   // below the top bar
+            box = gm.KeepClearOfHud(box);
+            var oldColor = GUI.color;
+            float fade = Mathf.Clamp01((sayUntil - Time.time) / 0.3f);
+            GUI.color = new Color(1f, 1f, 1f, fade);
+            // the tail: a small turned square under the bubble, pointing at the speaker
+            var tail = new Rect(box.center.x - 8f, box.yMax - 10f, 16f, 16f);
+            var m = GUI.matrix;
+            var pc = new Vector3(tail.center.x, tail.center.y, 0f);
+            GUI.matrix = m * Matrix4x4.Translate(pc) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, 45f)) * Matrix4x4.Translate(-pc);
+            GUI.Box(tail, GUIContent.none, UiKit.Slice(Color.white, 3f, 3, UiKit.CardEdge, 2f));
+            GUI.matrix = m;
+            GUI.Box(box, GUIContent.none, UiKit.Slice(Color.white, 16f, 18, UiKit.CardEdge, 2f));
+            if (pop > 0.7f) GUI.Label(new Rect(box.x + 12f, box.y + 6f, box.width - 24f, box.height - 12f), sayText, style);
+            GUI.color = oldColor;
+        }
+
         public void DrawLabel()
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
+            if (Saying != null) { DrawSpeech(gm); return; }   // talking: the bubble shows what they say
             if (State == CustomerState.AtTable) { DrawTableLabel(gm); return; }
             if (State == CustomerState.Eating)
             {

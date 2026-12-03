@@ -28,6 +28,7 @@ namespace Carinderia
             paid = ChoosePayment(total);
             attempts = 0;
             given.Clear();
+            if (utangNote != "") c.Say(utangNote.Trim('"'));
             feedback = utangNote != "" ? utangNote : paid == total ? Lang.T("Sakto ang bayad - walang sukli.", "Exact payment - no change needed.") : "";
             gm.ActiveModal = Modal.Payment;
             Drawer?.ShowChange(given);
@@ -112,6 +113,7 @@ namespace Carinderia
             }
             customer.Frown();
             feedback = Lang.T("\"Sige po, cash na lang.\"", "\"Okay, I'll pay cash then.\"");
+            customer.Say(Lang.T("Sige po, cash na lang.", "Okay, I'll pay cash then."));
         }
 
         void DrawUtangAsk(float w)
@@ -288,6 +290,7 @@ namespace Carinderia
             if (g < correct)
             {
                 feedback = Lang.T("\"Kulang po ang sukli ko!\"", "\"My change is short!\"");
+                customer.Say(Lang.T("Kulang po ang sukli ko!", "My change is short!"));
                 customer.Frown();
                 Sfx.Play("wrong");
                 return; // fix it and try again

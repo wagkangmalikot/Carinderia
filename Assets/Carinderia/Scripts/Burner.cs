@@ -75,6 +75,12 @@ namespace Carinderia
             }
         }
 
+        /// <summary>Staff: a finished pot goes to the tray; a burnt one is thrown out.</summary>
+        public void CollectToTray()
+        {
+            if (State == BurnerState.Done || State == BurnerState.Burnt) OnTapped();
+        }
+
         public void StartCooking(RecipeDef r, int stars)
         {
             Recipe = r;

@@ -41,7 +41,7 @@ namespace Carinderia
             {
                 c.Frown();
                 Sfx.Play("wrong");
-                Toast(Lang.T("\"" + GameDatabase.DisplayName(c.ExtraWant) + " po ang hiningi ko!\"", "\"I asked for " + GameDatabase.DisplayName(c.ExtraWant) + "!\""));
+                Toast(Lang.T("\"" + GameDatabase.DisplayName(c.ExtraWant) + " po ang hiningi ko!\"", "\"I asked for " + GameDatabase.DisplayName(c.ExtraWant) + "!\""), c);
                 return;
             }
             if (SelectedItem == GameDatabase.RiceId)
@@ -63,7 +63,7 @@ namespace Carinderia
             c.GiveExtra();
             Sfx.Play("register");
             FloatText(c.transform.position + Vector3.up * 1.6f, "+" + GameDatabase.Peso(price), UiKit.DarkGreen, "coin");
-            Toast(Lang.T("\"Salamat!\" Dagdag na benta: ", "\"Thanks!\" Extra sale: ") + GameDatabase.Peso(price));
+            Toast(Lang.T("\"Salamat!\" Dagdag na benta: ", "\"Thanks!\" Extra sale: ") + GameDatabase.Peso(price), c);
         }
 
         /// <summary>Hand out one drink from the pantry (cooler / jug). False (with a toast) when out.</summary>
