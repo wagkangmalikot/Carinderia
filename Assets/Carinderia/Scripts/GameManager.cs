@@ -1052,12 +1052,16 @@ namespace Carinderia
             }
             if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return;
             float w = 120f;
-            if (WorldToGui(world + Vector3.right * span, out Vector2 q)) w = Mathf.Clamp(Mathf.Abs(q.x - p.x) - 6f, 60f, 120f);
+            if (WorldToGui(world + Vector3.right * span, out Vector2 q)) w = Mathf.Clamp(Mathf.Abs(q.x - p.x) - 6f, 70f, 124f);
             const float h = 54f;
-            var r = KeepClearOfHud(new Rect(p.x - w / 2f, above ? p.y - h : p.y, w, h));
+            var o = new Rect(p.x - w / 2f, above ? p.y - h : p.y, w, h);
+            var r = KeepClearOfHud(o);
+            // pushed left by the side buttons? keep its left edge and get narrower instead, so it doesn't cover its neighbour
+            if (r.x < o.x - 0.5f && Mathf.Abs(r.y - o.y) < 0.5f) r = new Rect(o.x, o.y, Mathf.Max(56f, r.xMax - o.x), h);
             Color fill = selected ? UiKit.Yellow : empty ? new Color(1f, 0.86f, 0.82f) : UiKit.Card;
             GUI.Box(r, GUIContent.none, UiKit.Slice(fill, 14f, 14, empty ? UiKit.Red : UiKit.CardEdge, 2f));
-            GUI.Label(new Rect(r.x + 2f, r.y + 3f, r.width - 4f, 22f), name, UiKit.Label(w < 80f ? 14 : 16, UiKit.Brown, TextAnchor.MiddleCenter, true));
+            // one line, shrunk to fit if the name is long (no "Softdrin / ks" wrapping)
+            GUI.Label(new Rect(r.x + 4f, r.y + 3f, r.width - 8f, 22f), name, FitLabel(UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter, true), name, r.width - 8f, 12));
             GUI.Label(new Rect(r.x + 2f, r.y + 23f, r.width - 4f, 28f), count, UiKit.Label(22, empty ? UiKit.Red : UiKit.DarkGreen, TextAnchor.MiddleCenter, true));
             if (tap != null && Event.current.type == EventType.Repaint) tagTaps.Add((r, tap));
         }
