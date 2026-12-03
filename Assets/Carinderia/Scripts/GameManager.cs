@@ -171,6 +171,7 @@ namespace Carinderia
             UpdateTutorial();
             UpdateLoanScene();
             UpdateAutoWash();
+            UpdateOpenTask();   // opening checklist: a task being acted out
             CheckSoldOutOrders();
             if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
@@ -593,7 +594,15 @@ namespace Carinderia
             {
                 c.Frown();
                 Sfx.Play("wrong");
-                Toast(Lang.T("\"Hindi po " + GameDatabase.DisplayName(SelectedItem) + " ang order ko!\"", "\"I didn't order " + GameDatabase.DisplayName(SelectedItem) + "!\""), c);
+                string item = GameDatabase.DisplayName(SelectedItem);
+                string missing = c.MissingText();
+                string say = c.Ordered(SelectedItem)
+                    // they did order it, and already have it: say so, and what's still missing
+                    ? Lang.T("Meron na po akong " + item + "!" + (missing != "" ? " " + missing + " na lang po." : ""),
+                             "I already have my " + item + "!" + (missing != "" ? " Just " + missing + " now." : ""))
+                    : Lang.T("Hindi po " + item + " ang order ko!" + (missing != "" ? " " + missing + " po ang kulang." : ""),
+                             "I didn't order " + item + "!" + (missing != "" ? " I still need " + missing + "." : ""));
+                Toast("\"" + say + "\"", c);
                 return;
             }
 
@@ -1195,6 +1204,12 @@ namespace Carinderia
         // =====================================================================
         void OnGUI()
         {
+            OnGUIMain();
+            if (Data != null && Cam != null && DayTransitionActive) DrawDayTransition(VW);   // over everything
+        }
+
+        void OnGUIMain()
+        {
             if (Data == null || Cam == null) return;
             EnsureStyles();
             ApplyUiSize();    // follows the Text size setting (and the phone turning / the browser resizing)
@@ -1268,6 +1283,7 @@ namespace Carinderia
             DrawTutorial(w);
             if (settingsOpen && hudOn) DrawSettings();
             if (closeEarlyPrompt && !quitPrompt) DrawCloseEarlyPrompt(w);
+            if (ActiveModal == Modal.None) DrawOpenTaskBanner(w);
             if (quitPrompt) DrawQuitPrompt(w);
         }
 
@@ -1600,6 +1616,7 @@ namespace Carinderia
                 notes.Add(Lang.T("Hulog sa 5-6: ", "5-6 payment: ") + GameDatabase.Peso(lenderPaidToday) + Lang.T(" (utang pa ", " (owed ") + GameDatabase.Peso(Data.lenderOwed) + ")"
                           + (lenderShortToday ? Lang.T(" — kulang! +multa", " — short! +late fee") : ""));
             if (wagesPaidToday > 0) notes.Add(Lang.T("Sahod ng staff: -", "Staff wages: -") + GameDatabase.Peso(wagesPaidToday));
+            if (UtangTotal > 0) notes.Add(Lang.T("Listahan: ", "Tab list: ") + ListahanText());
             if (messLeftToday > 0)
                 notes.Add(Lang.T("Kalat na hindi nawalis: ", "Spills left: ") + messLeftToday + " (-" + (0.05f * messLeftToday).ToString("0.00") + " rep)");
             string tomorrow = TomorrowEventText();
@@ -1705,7 +1722,7 @@ namespace Carinderia
             if (GUI.Button(new Rect(x + 214, by, 270, 72), orderLabel, UiKit.Button(UiKit.Orange, 21))) OpenOrderScreen();
             tutNextDayRect = new Rect(r.xMax - 388, by, 360, 72);
             if (GUI.Button(new Rect(r.xMax - 388, by, 360, 72), Lang.T("Susunod na araw (", "Next day (") + Data.day + ") >", UiKit.Button(UiKit.Green, 26)))
-                StartDay();
+                BeginNextDay();   // night, then sunrise (GameManager.Transitions.cs)
             GUI.enabled = true;
         }
 

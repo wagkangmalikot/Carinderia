@@ -2322,6 +2322,18 @@ namespace Carinderia.Tests
             Assert.AreEqual(orderTotal + owed, gm.Payment.Test_Total, "pays the old utang too");
             Assert.AreEqual(0, gm.UtangOf("test_suki"));
             gm.ActiveModal = Modal.None;
+
+            // listahan: who owes, since when; putting it off twice at most, the third visit pays it all
+            gm.Data.utang.Clear();
+            gm.AddUtang("nena", 40);
+            StringAssert.Contains("Aling Nena", gm.ListahanText());
+            Assert.AreEqual(gm.Data.day, gm.UtangSinceDay("nena"));
+            Assert.AreEqual(0, gm.UtangOnVisit("nena", 1f, out _), "first visit: sa susunod");
+            Assert.AreEqual(0, gm.UtangOnVisit("nena", 1f, out _), "second visit: sa susunod ulit");
+            Assert.AreEqual(40, gm.UtangOnVisit("nena", 1f, out string sorry), "third visit: pays in full");
+            StringAssert.Contains(Lang.English ? "Sorry" : "Pasensya", sorry);
+            Assert.AreEqual(0, gm.UtangTotal);
+            Assert.AreEqual(0, gm.UtangSkips("nena"), "the slate is clean");
             PaymentController.ForceUtangAsk = null;
             PaymentController.ForceUtangPayBack = null;
             GameManager.RealisticProgress = false;

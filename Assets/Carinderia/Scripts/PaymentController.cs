@@ -84,17 +84,11 @@ namespace Carinderia
         string UtangAtPayment(GameManager gm, Customer c)
         {
             if (!GameManager.RealisticProgress || string.IsNullOrEmpty(c.RegularId)) return "";
-            int owed = gm.UtangOf(c.RegularId);
-            if (owed > 0)
+            if (gm.UtangOf(c.RegularId) > 0)
             {
-                if (Random.value < (ForceUtangPayBack ?? GameManager.UtangPayBackChance))
-                {
-                    total += owed;
-                    gm.ClearUtang(c.RegularId);
-                    return Lang.T("\"Kasama na po ang utang ko na " + GameDatabase.Peso(owed) + ". Salamat!\"",
-                                  "\"This includes my " + GameDatabase.Peso(owed) + " from last time. Thanks!\"");
-                }
-                return Lang.T("\"Sa susunod na po ang utang ko, ha?\"", "\"I'll pay what I owe next time, okay?\"");
+                float roll = ForceUtangPayBack.HasValue ? (ForceUtangPayBack.Value >= 1f ? 0f : 1f) : Random.value;
+                total += gm.UtangOnVisit(c.RegularId, roll, out string say);
+                return "\"" + say + "\"";
             }
             if (Random.value < (ForceUtangAsk ?? GameManager.UtangAskChance)) askingUtang = true;
             return "";
@@ -130,8 +124,11 @@ namespace Carinderia
                                                      "\"Can you put " + GameDatabase.Peso(total) + " on my tab? I'll pay next time.\""),
                       UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleCenter, true));
             y += 84f;
-            GUI.Label(new Rect(x, y, lw, 40f), Lang.T("Suki siya. Kadalasan nagbabayad, minsan hindi.", "A regular. Most pay it back, a few forget."),
-                      UiKit.Label(19, UiKit.Muted, TextAnchor.MiddleCenter));
+            string lent = gm.UtangTotal > 0
+                ? Lang.T("  Nakalista na: " + GameDatabase.Peso(gm.UtangTotal) + " (" + gm.Data.utang.Count + " suki)", "  On the tab already: " + GameDatabase.Peso(gm.UtangTotal) + " (" + gm.Data.utang.Count + " suki)")
+                : "";
+            string info = Lang.T("Suki siya. Babayaran sa susunod na punta.", "A regular. They pay on a later visit.") + lent;
+            GUI.Label(new Rect(x, y, lw, 40f), info, GameManager.FitLabelPublic(UiKit.Label(19, UiKit.Muted, TextAnchor.MiddleCenter), info, lw, 13));
             float bw = (lw - 20f) / 2f, by = r.yMax - 88f;
             if (GUI.Button(new Rect(x, by, bw, 70f), Lang.T("Cash po muna", "Cash only"), UiKit.Button(UiKit.Gray, 26))) AnswerUtang(false);
             if (GUI.Button(new Rect(x + bw + 20f, by, bw, 70f), Lang.T("Ilista", "Put on tab"), UiKit.Button(UiKit.Green, 26))) AnswerUtang(true);

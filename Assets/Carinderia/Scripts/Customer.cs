@@ -180,6 +180,17 @@ namespace Carinderia
         public float AvgStars => starCount > 0 ? starSum / starCount : 2f;
 
         public int NeededOf(string id) => needed.TryGetValue(id, out int n) ? Mathf.Max(0, n) : 0;
+        /// <summary>Was this on the order at all (even if already handed over)?</summary>
+        public bool Ordered(string id) => ordered.ContainsKey(id);
+        /// <summary>What's still missing, in words: "1 kanin" / "Sinigang at 1 kanin".</summary>
+        public string MissingText()
+        {
+            var parts = needed.Where(kv => kv.Value > 0)
+                              .Select(kv => (kv.Value > 1 ? kv.Value + " " : "") + GameDatabase.DisplayName(kv.Key)).ToList();
+            if (parts.Count == 0) return "";
+            if (parts.Count == 1) return parts[0];
+            return string.Join(", ", parts.Take(parts.Count - 1)) + Lang.T(" at ", " and ") + parts[parts.Count - 1];
+        }
         public IEnumerable<string> NeededItems => needed.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToList();
         public bool GotAnything => ordered.Any(kv => kv.Value - NeededOf(kv.Key) > 0);
 
@@ -537,6 +548,23 @@ namespace Carinderia
             sayUntil = Time.time + (seconds > 0f ? seconds : Mathf.Clamp(1.6f + text.Length * 0.06f, 2.2f, 5f));
         }
 
+        /// <summary>A suki who still owes you: a small red "May utang ₱65" tag over their head on the way in.</summary>
+        void DrawUtangTag(GameManager gm)
+        {
+            if (string.IsNullOrEmpty(RegularId) || !GameManager.RealisticProgress) return;
+            if (State != CustomerState.Walking && State != CustomerState.Waiting && State != CustomerState.Queued && State != CustomerState.ToPay) return;
+            int owed = gm.UtangOf(RegularId);
+            if (owed <= 0) return;
+            Vector3 head = new Vector3(transform.position.x, HeadTopY() + 0.95f, transform.position.z);
+            if (!gm.WorldToGui(head, out Vector2 p)) return;
+            string text = Lang.T("May utang ", "Owes ") + GameDatabase.Peso(owed);
+            var style = UiKit.Label(16, Color.white, TextAnchor.MiddleCenter, true);
+            float w = style.CalcSize(new GUIContent(text)).x + 22f;
+            var r = gm.KeepClearOfHud(new Rect(p.x - w / 2f, Mathf.Max(80f, p.y - 30f), w, 28f));
+            GUI.Box(r, GUIContent.none, UiKit.Slice(UiKit.Red, 12f, 12));
+            GUI.Label(r, text, style);
+        }
+
         void DrawSpeech(GameManager gm)
         {
             Vector3 head = new Vector3(transform.position.x, HeadTopY() + 0.15f, transform.position.z);
@@ -570,6 +598,7 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (gm == null) return;
             if (Saying != null) { DrawSpeech(gm); return; }   // talking: the bubble shows what they say
+            DrawUtangTag(gm);
             if (State == CustomerState.AtTable) { DrawTableLabel(gm); return; }
             if (State == CustomerState.Eating)
             {

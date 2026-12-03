@@ -58,7 +58,7 @@ namespace Carinderia
             GUI.EndScrollView();
         }
 
-        float StallTabHeight => (RealisticProgress ? 7 : 5) * 80f + (Data.renovated ? 72f : 0f) + 76f + (Building ? ChecklistHeight(0) : NextBigUpgradeReqs() is List<Req> r ? ChecklistHeight(r.Count) : 0f);
+        float StallTabHeight => ((RealisticProgress ? 7 : 5) + (RealisticProgress && UtangTotal > 0 ? 1 : 0)) * 80f + (Data.renovated ? 72f : 0f) + 76f + (Building ? ChecklistHeight(0) : NextBigUpgradeReqs() is List<Req> r ? ChecklistHeight(r.Count) : 0f);
 
         /// <summary>Checklist shown under the Store row for the next big step (realistic progress only).</summary>
         List<Req> NextBigUpgradeReqs()
@@ -111,6 +111,7 @@ namespace Carinderia
 
             if (RealisticProgress) y = ToolsRow(x, y, lw);   // steamer → fridge → big LPG tank
             if (RealisticProgress) y = PortionRow(x, y, lw);   // serving size: tipid / tama / busog
+            if (RealisticProgress) y = ListahanRow(x, y, lw);   // who still owes you (pa-lista)
 
             // Customers: fan (they wait longer) → tarp sign (more of them)
             int aLv = (Data.hasFan ? 1 : 0) + (Data.hasSignage ? 1 : 0);

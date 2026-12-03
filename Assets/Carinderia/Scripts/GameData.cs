@@ -298,5 +298,7 @@ namespace Carinderia
         public int portion = 1;                                       // serving size: 0 tipid (small), 1 tama, 2 busog (big)
         public bool dishRack;                                         // +8 plates
         public List<IntEntry> utang = new List<IntEntry>();           // suki who said "pa-lista": regular id -> amount owed
+        public List<IntEntry> utangSince = new List<IntEntry>();      // regular id -> the day they first owed
+        public List<IntEntry> utangSkips = new List<IntEntry>();      // regular id -> visits they put off paying
     }
 }

@@ -90,8 +90,8 @@ namespace Carinderia
                 || ActiveModal == Modal.Payment) return false;
             int total = c.Total;
             string extra = "";
-            int owed = RealisticProgress ? UtangOf(c.RegularId) : 0;
-            if (owed > 0) { total += owed; ClearUtang(c.RegularId); extra = Lang.T(" (kasama ang utang)", " (with the old utang)"); }
+            int owed = RealisticProgress ? UtangOnVisit(c.RegularId, 0f, out _) : 0;   // the cashier collects it in full
+            if (owed > 0) { total += owed; extra = Lang.T(" (kasama ang utang)", " (with the old utang)"); }
             int tip = Mathf.RoundToInt(c.Happiness * Mathf.Max(0f, c.AvgStars - 1f) * 5f * (1f + 0.1f * Data.Cozy) * EventTipBonus);
             OnPaymentDone(c, total, tip, true, Lang.T("Kahera: tamang sukli" + extra + ". \"Salamat po!\"", "Cashier: right change" + extra + ". \"Thank you!\"")
                                                + (tip > 0 ? " Tip +" + GameDatabase.Peso(tip) : ""));
@@ -183,36 +183,106 @@ namespace Carinderia
             OpenStall();
         }
 
+        // Acting a task out: the checklist steps aside, the camera goes to the spot, and you (the owner) do the job there.
+        const float OpenTaskActSeconds = 2.4f;
+        bool openTaskActing;          // shown in the stall (not just a bar in the list)
+        float openTaskSfxAt;
+
+        /// <summary>Where each task happens: the camera view, where you stand, what you face, and how you move.</summary>
+        bool OpenTaskStage(string id, out CameraView view, out Vector3 stand, out Vector3 face, out string clip)
+        {
+            view = CameraView.Overview; stand = face = Vector3.zero; clip = "Work";
+            if (Builder == null || Builder.Owner == null || !Builder.HasPrepStations) return false;
+            float fy = Builder.SinkSpot.y;   // floor height
+            switch (id)
+            {
+                case "sweep":   // out front, where the customers stand
+                    view = CameraView.Counter; stand = new Vector3(-0.8f, fy, -4.3f); face = stand + new Vector3(1f, 0f, -0.4f); clip = "Work"; break;
+                case "wipe":    // the display counter, from behind
+                    view = CameraView.Counter; stand = new Vector3(-0.4f, fy, -1.85f); face = new Vector3(-0.4f, fy, -2.6f); clip = "Wash"; break;
+                case "trays":   // trays and sandok onto the display
+                    view = CameraView.Counter; stand = new Vector3(1.0f, fy, -1.85f); face = new Vector3(1.0f, fy, -2.6f); clip = "Place"; break;
+                case "gas":     // the LPG tank in the kitchen
+                    view = CameraView.Kitchen; face = Builder.LpgTankPos; stand = new Vector3(face.x - 0.1f, fy, face.z - 0.65f); clip = "Work"; break;
+                case "float":   // coins into the cash drawer
+                    view = CameraView.Cashier; face = Builder.CashierSpot; stand = new Vector3(face.x, fy, face.z + 0.65f); face.y = fy; clip = "Place"; break;
+                default:        // the "BUKAS" sign at the front
+                    view = CameraView.Overview; stand = new Vector3(2.0f, fy, -3.95f); face = stand + Vector3.forward; clip = "Place"; break;
+            }
+            return true;
+        }
+
         public void DoOpenTask(string id)
         {
             if (OpenTaskDone(id) || openTaskDoing != null) return;
             openTaskDoing = id;
-            openTaskEnds = Time.unscaledTime + OpenTaskSeconds;
-            Sfx.Play(id == "sweep" || id == "wipe" ? "clean" : id == "float" ? "coin" : id == "gas" ? "tap" : "tap", 0.7f);
+            openTaskActing = OpenTaskStage(id, out var view, out var stand, out var face, out var clip);
+            if (openTaskActing)
+            {
+                ActiveModal = Modal.None;   // the list steps aside so you can watch
+                if (Rig != null) Rig.SetView(view);
+                Builder.Owner.Show(stand, face, clip, OpenTaskActSeconds + 0.3f);
+                openTaskEnds = Time.unscaledTime + OpenTaskActSeconds;
+                openTaskSfxAt = 0f;
+            }
+            else openTaskEnds = Time.unscaledTime + OpenTaskSeconds;
+            Sfx.Play(id == "sweep" || id == "wipe" ? "clean" : id == "float" ? "coin" : "tap", 0.7f);
         }
 
         void UpdateOpenTask()
         {
-            if (openTaskDoing == null || Time.unscaledTime < openTaskEnds) return;
-            openTasksDone.Add(openTaskDoing);
+            if (openTaskDoing == null) return;
+            if (openTaskActing && Time.unscaledTime >= openTaskSfxAt)   // little sounds while working
+            {
+                openTaskSfxAt = Time.unscaledTime + 0.6f;
+                string id = openTaskDoing;
+                Sfx.Play(id == "sweep" || id == "wipe" ? "clean" : id == "float" ? "coin" : id == "gas" ? "pour" : "tap", 0.45f);
+            }
+            if (Time.unscaledTime < openTaskEnds) return;
+            string done = openTaskDoing;
+            openTasksDone.Add(done);
             openTaskDoing = null;
             Sfx.Play(ChecklistComplete ? "unlock" : "serve", 0.6f);
+            if (openTaskActing)
+            {
+                openTaskActing = false;
+                if (OpenTaskStage(done, out _, out var stand, out _, out _))
+                    FloatText(stand + Vector3.up * 2f, Lang.T("Tapos!", "Done!"), UiKit.DarkGreen, "check");
+                if (Builder.Owner != null) Builder.Owner.Hide();
+                if (Rig != null) Rig.SetView(CameraView.Overview);
+                if (CurrentPhase == Phase.Prep && ActiveModal == Modal.None) ActiveModal = Modal.OpenChecklist;   // back to the list
+            }
+        }
+
+        /// <summary>While you act a task out: what you're doing, and how far along.</summary>
+        void DrawOpenTaskBanner(float w)
+        {
+            if (openTaskDoing == null || !openTaskActing) return;
+            float bw = Mathf.Min(720f, w - 40f);
+            var r = new Rect(w / 2f - bw / 2f, 96f, bw, 86f);
+            GUI.Box(r, GUIContent.none, UiKit.Panel);
+            UiKit.DrawIcon(new Rect(r.x + 18f, r.y + 18f, 50f, 50f), OpenTaskIcon(openTaskDoing), UiKit.Orange);
+            GUI.Label(new Rect(r.x + 84f, r.y + 6f, r.width - 100f, 40f), OpenTaskName(openTaskDoing) + "...",
+                      UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            float k = 1f - Mathf.Clamp01((openTaskEnds - Time.unscaledTime) / OpenTaskActSeconds);
+            var bar = new Rect(r.x + 84f, r.y + 52f, r.width - 110f, 20f);
+            GUI.Box(bar, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 10f, 10));
+            GUI.Box(new Rect(bar.x, bar.y, Mathf.Max(20f, bar.width * k), bar.height), GUIContent.none, UiKit.Slice(UiKit.Orange, 10f, 10));
         }
 
         /// <summary>For tests: tick every task off at once.</summary>
-        public void Test_FinishChecklist() { foreach (var t in OpenTasks) openTasksDone.Add(t); openTaskDoing = null; }
+        public void Test_FinishChecklist() { foreach (var t in OpenTasks) openTasksDone.Add(t); openTaskDoing = null; openTaskActing = false; }
 
-        void ResetOpeningChecklist() { openTasksDone.Clear(); openTaskDoing = null; }
+        void ResetOpeningChecklist() { openTasksDone.Clear(); openTaskDoing = null; openTaskActing = false; }
 
         void DrawOpenChecklist(float w)
         {
-            UpdateOpenTask();
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
             float pw = Mathf.Min(860f, w - 40f), ph = 112f + OpenTasks.Length * 76f + 110f;
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             int done = OpenTasks.Count(OpenTaskDone);
             if (UiKit.PanelWithHeader(r, Lang.T("Bago magbukas", "Before opening"), done + " / " + OpenTasks.Length + Lang.T(" tapos", " done"), UiKit.Red, "store"))
-            { ActiveModal = Modal.None; openTaskDoing = null; return; }
+            { ActiveModal = Modal.None; if (!openTaskActing) openTaskDoing = null; return; }
             float x = r.x + 28f, lw = pw - 56f, y = r.y + 108f;
             foreach (var id in OpenTasks)
             {

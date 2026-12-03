@@ -25,6 +25,7 @@ namespace Carinderia
             Rig.SetView(CameraView.Overview, true);
             Time.timeScale = 1f;
             menuSettings = menuConfirmNew = false;
+            menuShownAt = Time.unscaledTime;   // the title comes in (GameManager.Transitions.cs)
         }
 
         bool HasProgress => Data != null && (Data.day > 1 || System.IO.File.Exists(SavePath));
@@ -41,6 +42,7 @@ namespace Carinderia
             InMainMenu = true;
             menuSettings = menuConfirmNew = menuHandbook = false;
             Time.timeScale = 0f;   // the day waits
+            menuShownAt = Time.unscaledTime;
             Sfx.Play("tap");
         }
 
@@ -105,6 +107,7 @@ namespace Carinderia
             // soft dark band behind the menu so it reads over the busy street
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.18f, 0.12f, 0.08f, 0.35f), 2f, 2));
             if (menuHandbook) { DrawHandbook(w); return; }
+            DrawMenuFloaters(w);
             if (menuLogo == null) menuLogo = Resources.Load<Texture2D>("CarinderiaUI/menu_logo");
             // The logo gives way so the buttons always fit above the version line (Big text makes the screen shorter).
             float buttonsH = menuSettings ? 3f * 78f : 86f + 16f + 78f + 16f + 68f;
@@ -112,9 +115,9 @@ namespace Carinderia
             lh = Mathf.Max(lh, 90f);
             float lw = lh * 2f;
             if (menuLogo != null)
-                GUI.DrawTexture(new Rect(w / 2f - lw / 2f, 20f, lw, lh), menuLogo, ScaleMode.ScaleToFit, true);
+                GUI.DrawTexture(MenuLogoRect(new Rect(w / 2f - lw / 2f, 20f, lw, lh)), menuLogo, ScaleMode.ScaleToFit, true);
             else
-                GUI.Label(new Rect(0, 60f, w, 120f), "Kain Na!", UiKit.Label(96, UiKit.Orange, TextAnchor.MiddleCenter, true));
+                GUI.Label(MenuLogoRect(new Rect(0, 60f, w, 120f)), "Kain Na!", UiKit.Label(96, UiKit.Orange, TextAnchor.MiddleCenter, true));
 
             float bw = 420f, bh = 78f, gap = 16f, x = w / 2f - bw / 2f, y = 20f + lh + 8f;
             if (menuConfirmNew) { DrawNewGameConfirm(w); return; }
@@ -122,30 +125,32 @@ namespace Carinderia
 
             if (HasProgress)
             {
-                if (GUI.Button(new Rect(x, y, bw, bh + 8f), (menuMidGame ? Lang.T("Bumalik sa laro  ·  Araw ", "Back to game  ·  Day ") : Lang.T("Ituloy  ·  Araw ", "Continue  ·  Day ")) + Data.day,
+                if (GUI.Button(MenuRow(new Rect(x, y, bw, bh + 8f), 0), (menuMidGame ? Lang.T("Bumalik sa laro  ·  Araw ", "Back to game  ·  Day ") : Lang.T("Ituloy  ·  Araw ", "Continue  ·  Day ")) + Data.day,
                                UiKit.Button(UiKit.Green, menuMidGame ? 28 : 32)))
                     ContinueFromMenu();
                 y += bh + 8f + gap;
-                if (GUI.Button(new Rect(x, y, bw, bh), Lang.T("Bagong laro", "New game"), UiKit.Button(UiKit.Orange, 28)))
+                if (GUI.Button(MenuRow(new Rect(x, y, bw, bh), 1), Lang.T("Bagong laro", "New game"), UiKit.Button(UiKit.Orange, 28)))
                 { menuConfirmNew = true; Sfx.Play("tap"); }
             }
-            else if (GUI.Button(new Rect(x, y, bw, bh + 8f), Lang.T("Maglaro!", "Play!"), UiKit.Button(UiKit.Green, 34)))
+            else if (GUI.Button(MenuRow(new Rect(x, y, bw, bh + 8f), 0), Lang.T("Maglaro!", "Play!"), UiKit.Button(UiKit.Green, 34)))
                 NewGameFromMenu();
+            MenuInEnd();
             y += bh + gap;
 #if UNITY_WEBGL && !UNITY_EDITOR
             // In a browser there is nothing to quit to (closing the tab does that): Gabay and Settings share the row.
             float half = (bw - gap) / 2f;
-            if (GUI.Button(new Rect(x, y, half, bh - 10f), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 24))) OpenHandbook();
-            if (GUI.Button(new Rect(x + half + gap, y, half, bh - 10f), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 24)))
+            if (GUI.Button(MenuRow(new Rect(x, y, half, bh - 10f), 2), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 24))) OpenHandbook();
+            if (GUI.Button(MenuRow(new Rect(x + half + gap, y, half, bh - 10f), 2), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 24)))
             { menuSettings = true; Sfx.Play("tap"); }
 #else
             float third = (bw - 2f * gap) / 3f;
-            if (GUI.Button(new Rect(x, y, third, bh - 10f), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 22))) OpenHandbook();
-            if (GUI.Button(new Rect(x + third + gap, y, third, bh - 10f), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 22)))
+            if (GUI.Button(MenuRow(new Rect(x, y, third, bh - 10f), 2), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 22))) OpenHandbook();
+            if (GUI.Button(MenuRow(new Rect(x + third + gap, y, third, bh - 10f), 3), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 22)))
             { menuSettings = true; Sfx.Play("tap"); }
-            if (GUI.Button(new Rect(x + 2f * (third + gap), y, third, bh - 10f), Lang.T("Lumabas", "Exit"), UiKit.Button(UiKit.Gray, 22)))
+            if (GUI.Button(MenuRow(new Rect(x + 2f * (third + gap), y, third, bh - 10f), 4), Lang.T("Lumabas", "Exit"), UiKit.Button(UiKit.Gray, 22)))
                 Application.Quit();
 #endif
+            MenuInEnd();
 
             // Hidden tester tool: tap the version number 7 times -> max out the store (for trying the restaurant).
             var vr = new Rect(w / 2f - 80f, VirtualHeight - 44f, 160f, 38f);

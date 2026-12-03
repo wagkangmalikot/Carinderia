@@ -88,14 +88,77 @@ namespace Carinderia
 
         public int UtangTotal => Data.utang.Sum(u => u.value);
 
+        public const int UtangMaxSkips = 2;   // put it off twice at most: the third visit they pay it all
+
         public void AddUtang(string regularId, int amount)
         {
             var e = Data.utang.Find(u => u.id == regularId);
-            if (e == null) Data.utang.Add(new IntEntry { id = regularId, value = amount });
+            if (e == null)
+            {
+                Data.utang.Add(new IntEntry { id = regularId, value = amount });
+                Data.utangSince.RemoveAll(u => u.id == regularId);
+                Data.utangSince.Add(new IntEntry { id = regularId, value = Data.day });
+            }
             else e.value += amount;
         }
 
-        public void ClearUtang(string regularId) => Data.utang.RemoveAll(u => u.id == regularId);
+        public void ClearUtang(string regularId)
+        {
+            Data.utang.RemoveAll(u => u.id == regularId);
+            Data.utangSince.RemoveAll(u => u.id == regularId);
+            Data.utangSkips.RemoveAll(u => u.id == regularId);
+        }
+
+        public int UtangSinceDay(string regularId) { var e = Data.utangSince.Find(u => u.id == regularId); return e != null ? e.value : Data.day; }
+        public int UtangSkips(string regularId) { var e = Data.utangSkips.Find(u => u.id == regularId); return e != null ? e.value : 0; }
+
+        /// <summary>A suki with utang reaches the cashier. roll &lt; pay-back chance: they pay it all now; otherwise they
+        /// put it off ("sa susunod") — but only twice: on the third visit they pay in full, with an apology.
+        /// Returns how much of the old utang is added to today's bill (0 = not today) and what they say.</summary>
+        public int UtangOnVisit(string regularId, float roll, out string say)
+        {
+            say = "";
+            int owed = UtangOf(regularId);
+            if (owed <= 0) return 0;
+            int skips = UtangSkips(regularId);
+            if (roll < UtangPayBackChance || skips >= UtangMaxSkips)
+            {
+                ClearUtang(regularId);
+                say = skips >= UtangMaxSkips
+                    ? Lang.T("Pasensya na po sa tagal! Heto po ang buong " + GameDatabase.Peso(owed) + ".", "Sorry it took so long! Here's the whole " + GameDatabase.Peso(owed) + ".")
+                    : Lang.T("Kasama na po ang utang ko na " + GameDatabase.Peso(owed) + ". Salamat!", "This includes my " + GameDatabase.Peso(owed) + " from last time. Thanks!");
+                return owed;
+            }
+            var e = Data.utangSkips.Find(u => u.id == regularId);
+            if (e == null) Data.utangSkips.Add(new IntEntry { id = regularId, value = 1 }); else e.value++;
+            say = Lang.T("Sa susunod na po ang utang ko, ha?", "I'll pay what I owe next time, okay?");
+            return 0;
+        }
+
+        static string RegularName(string id) { foreach (var r in Regulars) if (r.id == id) return r.name; return id; }
+
+        /// <summary>The tab list in words: "Aling Nena ₱65 (Araw 3)  ·  Kuya Jun ₱90 (Araw 5)".</summary>
+        public string ListahanText()
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var u in Data.utang)
+                if (u.value > 0) parts.Add(RegularName(u.id) + " " + GameDatabase.Peso(u.value) + Lang.T(" (Araw ", " (Day ") + UtangSinceDay(u.id) + ")");
+            return string.Join("  ·  ", parts);
+        }
+
+        /// <summary>Upgrades: who still owes you (only shown when someone does).</summary>
+        float ListahanRow(float x, float y, float lw)
+        {
+            if (UtangTotal <= 0) return y;
+            const float h = 72f;
+            UiKit.RowCard(new Rect(x, y, lw, h));
+            UiKit.DrawIcon(new Rect(x + 14f, y + 16f, 40f, 40f), "coin", UiKit.Orange);
+            GUI.Label(new Rect(x + 64f, y + 4f, lw - 80f, 32f), Lang.T("Listahan (utang ng suki): ", "Tab list (suki owe you): ") + GameDatabase.Peso(UtangTotal),
+                      UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            string list = ListahanText();
+            GUI.Label(new Rect(x + 64f, y + 36f, lw - 80f, 30f), list, FitLabel(UiKit.Label(17, UiKit.Muted, TextAnchor.MiddleLeft), list, lw - 80f, 12));
+            return y + h + 8f;
+        }
 
         /// <summary>Said yes to "pa-lista": they take the food now and owe the total.</summary>
         public void AcceptUtang(Customer c, int total)
