@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -465,7 +465,7 @@ namespace Carinderia
         Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
         Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
         Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
-        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 528f);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 610f);
         float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
         bool settingsOpen;
 
@@ -912,6 +912,7 @@ namespace Carinderia
                 loaded = new SaveData();
                 // Starter pantry so day 1 is not empty.
                 loaded.pantry.Add(new IntEntry { id = GameDatabase.RiceIngredientId, value = 1 });
+                loaded.pantry.Add(new IntEntry { id = PackId, value = 20 });   // a pack of take-out bags to start with
             }
             Data = loaded;
             GameDatabase.PriceMultiplier = Data.renovated ? RenovationPriceMultiplier : 1f;
@@ -1246,6 +1247,7 @@ namespace Carinderia
             if (ActiveModal == Modal.RecipePicker) { var m = BeginFit(w, 640f); DrawRecipePicker(w); EndFit(m); }
             else if (ActiveModal == Modal.MiniGame) { var m = BeginFit(w, 830f); MiniGame.DrawModal(w); EndFit(m); }
             else if (ActiveModal == Modal.Wash) { var m = BeginFit(w, 660f); DrawWashScreen(w); EndFit(m); }
+            else if (ActiveModal == Modal.Handbook) DrawHandbook(w);
             else if (ActiveModal == Modal.OpenChecklist) { var m = BeginFit(w, 112f + 6 * 76f + 130f); DrawOpenChecklist(w); EndFit(m); }
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);   // not scaled: its panels are hit-tested against raw taps
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
@@ -1302,6 +1304,8 @@ namespace Carinderia
             }
             if (GUI.Button(new Rect(x, r.y + 432f, bw, 70f), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 22)))
                 OpenFeedback();
+            if (GUI.Button(new Rect(x, r.y + 514f, bw, 70f), Lang.T("Gabay (lahat ng detalye)", "Guide (everything)"), UiKit.Button(UiKit.Orange, 22)))
+                OpenHandbook();
         }
 
         void DrawQuitPrompt(float w)
@@ -1311,12 +1315,12 @@ namespace Carinderia
             bool midDay = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service || CurrentPhase == Phase.Closing;
             UiKit.PanelWithHeader(r, Lang.T("Naka-pause", "Paused"), null, UiKit.Blue, "pause", false);
             GUI.Label(new Rect(r.x + 32, r.y + 118, r.width - 64, 90),
-                midDay ? Lang.T("Kung aalis ka ngayon, uulitin ang araw na ito sa susunod.", "If you quit now, this day restarts next time.")
+                midDay ? Lang.T("Hihinto muna ang oras. Sa Main menu, pwede kang bumalik sa laro.", "Time is stopped. From the main menu you can go back to the game.")
                        : Lang.T("Naka-save ang laro.", "Your game is saved."), sLabel);
             if (GUI.Button(new Rect(r.x + 28, r.yMax - 104, 280, 76), Lang.T("Ituloy", "Resume"), UiKit.Button(UiKit.Green, 28)))
                 SetQuitPrompt(false);
             if (GUI.Button(new Rect(r.xMax - 308, r.yMax - 104, 280, 76), Lang.T("Main menu", "Main menu"), UiKit.Button(UiKit.Red, 28)))
-                QuitToMainMenu();
+                OpenMainMenuFromGame();   // the title screen; "Back to game" resumes this day
         }
 
         // Freezes cooking timers, patience and the lunch clock while the pause box is open.
@@ -1333,7 +1337,11 @@ namespace Carinderia
             if (UiKit.RoundButton(PauseRect, UiKit.Blue, "pause")) SetQuitPrompt(true);
 
             string rep = Data.reputation.ToString("0.0");
-            UiKit.PillBox(new Rect(M + TopH + 12f, py, UiKit.PillWidth(rep, true), ph), "star", rep);
+            float repW = UiKit.PillWidth(rep, true);
+            UiKit.PillBox(new Rect(M + TopH + 12f, py, repW, ph), "star", rep);
+            // "?" = the Gabay (full guide), any time
+            var help = new Rect(M + TopH + 12f + repW + 12f, M, TopH, TopH);
+            if (GUI.Button(help, "?", UiKit.Button(UiKit.Orange, 30)) && ActiveModal == Modal.None) OpenHandbook();
 
             string day = Lang.T("Araw ", "Day ") + Data.day + (TodayEvent != DayEvent.None ? "  ·  " + EventName(TodayEvent) : "")
                          + (CurrentPhase == Phase.Service ? "  ·  " + ClockText() : "");

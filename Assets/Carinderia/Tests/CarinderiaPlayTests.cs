@@ -2410,6 +2410,22 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T76_Gabay_EveryChapterDraws()
+        {
+            gm.Test_GoToStall();
+            for (int i = 0; i < gm.HandbookChapterCount; i++)
+            {
+                gm.OpenHandbook(i);
+                Assert.AreEqual(Modal.Handbook, gm.ActiveModal);
+                Assert.AreEqual(0f, Time.timeScale, "the game waits while you read");
+                yield return null;   // draws the chapter
+            }
+            gm.Test_CloseHandbook();
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            Assert.AreEqual(1f, Time.timeScale);
+        }
+
+        [UnityTest]
         public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
         {
             gm.Test_GoToStall();

@@ -227,6 +227,8 @@ namespace Carinderia
         static readonly Dictionary<(GUIStyle, int), GUIStyle> fitStyles = new Dictionary<(GUIStyle, int), GUIStyle>();
 
         /// <summary>The style at the biggest size (down to min) at which text fits in width.</summary>
+        public static GUIStyle FitLabelPublic(GUIStyle style, string text, float width, int min) => FitLabel(style, text, width, min);
+
         static GUIStyle FitLabel(GUIStyle style, string text, float width, int min)
         {
             int size = style.fontSize;

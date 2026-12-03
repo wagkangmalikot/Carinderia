@@ -27,6 +27,7 @@ namespace Carinderia
             string utangNote = UtangAtPayment(gm, c);
             paid = ChoosePayment(total);
             attempts = 0;
+            openedAt = Time.unscaledTime;
             given.Clear();
             if (utangNote != "") c.Say(utangNote.Trim('"'));
             feedback = utangNote != "" ? utangNote : paid == total ? Lang.T("Sakto ang bayad - walang sukli.", "Exact payment - no change needed.") : "";
@@ -78,6 +79,7 @@ namespace Carinderia
         public bool AskingUtang => askingUtang;
         /// <summary>For tests: force (or stop) the "pa-lista" question.</summary>
         public static float? ForceUtangAsk, ForceUtangPayBack;
+        float openedAt;
 
         string UtangAtPayment(GameManager gm, Customer c)
         {
@@ -216,32 +218,87 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             int due = paid - total, left = due - GivenSum;
+            bool hide = gm.Data.hideChange;
             float pw = Mathf.Min(1000f, w - 40f);
-            topPanel = new Rect(w / 2f - pw / 2f, 74f, pw, 104f);
-            GUI.Box(topPanel, GUIContent.none, UiKit.Panel);
-            float cw = (pw - 40f) / 4f;
-            void Cell(int i, string label, string value, Color c)
-            {
-                var r = new Rect(topPanel.x + 20f + i * cw, topPanel.y + 12f, cw - 10f, 80f);
-                GUI.Label(new Rect(r.x, r.y, r.width, 26f), label, UiKit.Label(18, UiKit.Muted, TextAnchor.MiddleCenter));
-                GUI.Label(new Rect(r.x, r.y + 26f, r.width, 48f), value, UiKit.Label(32, c, TextAnchor.MiddleCenter, true));
-            }
-            Cell(0, "Total", GameDatabase.Peso(total), UiKit.Brown);
-            Cell(1, Lang.T("Bayad", "Paid"), GameDatabase.Peso(paid), UiKit.Brown);
-            if (!gm.Data.hideChange)
-                Cell(2, Lang.T("Sukli", "Change due"), GameDatabase.Peso(due), UiKit.Orange);
-            else
-                Cell(2, Lang.T("Sukli", "Change due"), "?", UiKit.Muted);
-            Color gc = gm.Data.hideChange ? UiKit.Brown : left == 0 ? UiKit.DarkGreen : left < 0 ? UiKit.Red : UiKit.Brown;
-            Cell(3, Lang.T("Ibinibigay", "Giving"), GameDatabase.Peso(GivenSum), gc);
+            float t = Time.unscaledTime;
 
-            // (No value chips on the drawer compartments: the big money buttons below already show each value.)
+            // ---- Top: the sum, spelled out.  BAYAD (what they gave)  -  TOTAL (their order)  =  SUKLI (what you give back)
+            topPanel = new Rect(w / 2f - pw / 2f, 70f, pw, 178f);
+            GUI.Box(topPanel, GUIContent.none, UiKit.Panel);
+            const float opW = 54f;
+            float cw = (pw - 40f - 2f * opW) / 3f, cy = topPanel.y + 10f;
+            void Cell(float cx, string label, string sub, string value, Color c, bool highlight)
+            {
+                var r = new Rect(cx, cy, cw, 92f);
+                if (highlight)
+                {
+                    float glow = 0.75f + 0.25f * Mathf.Sin(t * 4f);
+                    GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.6f, glow), 16f, 16, UiKit.Orange, 3f));
+                }
+                GUI.Label(new Rect(r.x, r.y + 2f, r.width, 24f), label, UiKit.Label(19, highlight ? UiKit.Orange : UiKit.Brown, TextAnchor.MiddleCenter, true));
+                GUI.Label(new Rect(r.x, r.y + 24f, r.width, 44f), value, UiKit.Label(36, c, TextAnchor.MiddleCenter, true));
+                GUI.Label(new Rect(r.x, r.y + 66f, r.width, 22f), sub, UiKit.Label(15, UiKit.Muted, TextAnchor.MiddleCenter));
+            }
+            void Op(float ox, string sym) =>
+                GUI.Label(new Rect(ox, cy + 18f, opW, 56f), sym, UiKit.Label(40, UiKit.Muted, TextAnchor.MiddleCenter, true));
+            float x0 = topPanel.x + 20f;
+            Cell(x0, Lang.T("BAYAD", "PAID"), Lang.T("ibinigay ng customer", "the customer gave you"), GameDatabase.Peso(paid), UiKit.Brown, false);
+            Op(x0 + cw, "-");
+            Cell(x0 + cw + opW, "TOTAL", Lang.T("halaga ng order", "the order costs"), GameDatabase.Peso(total), UiKit.Brown, false);
+            Op(x0 + 2f * cw + opW, "=");
+            Cell(x0 + 2f * (cw + opW), Lang.T("SUKLI", "CHANGE"), Lang.T("ibabalik mo sa kanya", "you give back"),
+                 hide ? "?" : GameDatabase.Peso(due), hide ? UiKit.Muted : UiKit.Orange, !hide && due > 0);
+
+            // ---- Status: how far along the change is (bar), and exactly what to do next
+            var bar = new Rect(topPanel.x + 20f, topPanel.y + 112f, pw - 40f, 52f);
+            string status; Color sc; float fill;
+            if (hide)
+            {
+                status = Lang.T("Kwentahin: Bayad - Total = Sukli.  Ibinibigay mo: ", "Work it out: Paid - Total = Change.  You're giving: ") + GameDatabase.Peso(GivenSum);
+                sc = UiKit.Brown; fill = 0f;
+            }
+            else if (due == 0)
+            {
+                status = Lang.T("Sakto ang bayad - walang sukli! Tap ang IBIGAY.", "Exact payment - no change! Tap GIVE.");
+                sc = UiKit.DarkGreen; fill = 1f;
+            }
+            else if (left > 0)
+            {
+                status = Lang.T("Naibigay: " + GameDatabase.Peso(GivenSum) + "   ·   Kulang pa: " + GameDatabase.Peso(left) + "  -> tap pa ng pera",
+                                "Given: " + GameDatabase.Peso(GivenSum) + "   ·   Still need: " + GameDatabase.Peso(left) + "  -> tap more money");
+                sc = UiKit.Brown; fill = Mathf.Clamp01((float)GivenSum / due);
+            }
+            else if (left == 0)
+            {
+                status = Lang.T("Sakto na ang sukli! Tap ang IBIGAY.", "The change is right! Tap GIVE.");
+                sc = UiKit.DarkGreen; fill = 1f;
+            }
+            else
+            {
+                status = Lang.T("Sobra ng " + GameDatabase.Peso(-left) + "! Tap ang BAWAS para alisin ang huli.", "Too much by " + GameDatabase.Peso(-left) + "! Tap UNDO to take the last one back.");
+                sc = UiKit.Red; fill = 1f;
+            }
+            GUI.Box(bar, GUIContent.none, UiKit.Slice(UiKit.Paper, 16f, 16, UiKit.CardEdge, 2f));
+            if (fill > 0f)
+            {
+                Color fc = left == 0 || due == 0 ? new Color(0.6f, 0.88f, 0.55f) : left < 0 ? new Color(1f, 0.6f, 0.55f) : new Color(1f, 0.85f, 0.45f);
+                GUI.Box(new Rect(bar.x, bar.y, Mathf.Max(32f, bar.width * fill), bar.height), GUIContent.none, UiKit.Slice(fc, 16f, 16));
+            }
+            GUI.Label(new Rect(bar.x + 14f, bar.y, bar.width - 28f, bar.height), status,
+                      GameManager.FitLabelPublic(UiKit.Label(22, sc, TextAnchor.MiddleCenter, true), status, bar.width - 28f, 15));
 
             bottomPanel = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight - 100f, pw, 88f);
+            // Steps (or what the customer said) just above the money
             string hint = !string.IsNullOrEmpty(feedback) ? feedback
-                        : due == 0 ? Lang.T("Sakto ang bayad. I-tap ang Ibigay.", "Exact payment. Tap Give.")
-                        : Lang.T("I-tap ang barya at pera para sa sukli.", "Tap the coins and bills to make the change.");
-            GUI.Box(new Rect(bottomPanel.x + 80f, bottomPanel.y - 48f, pw - 160f, 40f), hint, UiKit.Message);
+                        : hide ? Lang.T("1. Kwentahin ang sukli   2. Tap ang pera   3. IBIGAY", "1. Work out the change   2. Tap the money   3. GIVE")
+                        : Lang.T("1. Tingnan ang SUKLI   2. Tap ang pera hanggang \"Sakto na!\"   3. Tap IBIGAY",
+                                 "1. Look at the CHANGE   2. Tap money until \"The change is right!\"   3. Tap GIVE");
+            GUI.Box(new Rect(bottomPanel.x + 60f, bottomPanel.y - 48f, pw - 120f, 40f), hint, UiKit.Message);
+
+            // Which coin or bill to tap next (shown while learning, after a mistake, or when stuck for a bit)
+            int suggest = 0;
+            bool helping = !hide && left > 0 && (gm.Data.day <= 7 || attempts > 0 || t - openedAt > 8f);
+            if (helping) foreach (int v in SukliMoney) if (v <= left) suggest = v;
 
             // Big, finger-sized money buttons in two rows: coins on top, bills below (the 3D drawer still works too).
             // Pictures look like real Philippine money (New Generation colours and coin shapes), simplified.
@@ -257,7 +314,15 @@ namespace Carinderia
                 bool coin = v < 50;
                 int col = coin ? ci++ : bi++;
                 var b = new Rect(moneyRow.x + col * (mw + mg), moneyRow.y + (coin ? 0f : mh + rowGap), mw, mh);
+                if (v == suggest)
+                {   // "tap this one next": a pulsing yellow frame and a little label
+                    float pulse = 4f + 3f * Mathf.Abs(Mathf.Sin(t * 5f));
+                    GUI.Box(new Rect(b.x - pulse, b.y - pulse, b.width + 2f * pulse, b.height + 2f * pulse), GUIContent.none,
+                            UiKit.Slice(new Color(1f, 0.85f, 0.25f), 18f, 18));
+                }
                 if (GUI.Button(b, GUIContent.none, UiKit.Button(UiKit.Card, 20))) TakeFromDrawer(v);
+                if (v == suggest)
+                    GUI.Box(new Rect(b.center.x - 46f, b.y - 22f, 92f, 26f), Lang.T("ITO", "THIS"), UiKit.Button(UiKit.Orange, 16));
                 var tex = MoneyPic(v);
                 const float labelW = 92f;
                 Rect pic = new Rect(b.x + 10f, b.y + 6f, b.width - labelW - 16f, b.height - 12f);
@@ -277,7 +342,15 @@ namespace Carinderia
             if (GUI.Button(new Rect(bottomPanel.x + 214f, bottomPanel.y + 8f, 200f, 72f), Lang.T("Ulitin", "Clear"), UiKit.Button(UiKit.Gray, 26)))
             { given.Clear(); ChangeEdited(); }
             GUI.enabled = true;
-            if (GUI.Button(new Rect(bottomPanel.xMax - 320f, bottomPanel.y + 8f, 320f, 72f), Lang.T("Ibigay", "Give change"), gm.StyleBigButton)) Give();
+            bool ready = hide || left == 0 || due == 0;
+            var giveR = new Rect(bottomPanel.xMax - 320f, bottomPanel.y + 8f, 320f, 72f);
+            if (ready && !hide)
+            {
+                float pulse = 3f + 3f * Mathf.Abs(Mathf.Sin(t * 5f));
+                GUI.Box(new Rect(giveR.x - pulse, giveR.y - pulse, giveR.width + 2f * pulse, giveR.height + 2f * pulse), GUIContent.none,
+                        UiKit.Slice(new Color(0.6f, 0.9f, 0.5f), 20f, 20));
+            }
+            if (GUI.Button(giveR, Lang.T("Ibigay", "Give change"), ready ? UiKit.Button(UiKit.Green, 30) : UiKit.Button(UiKit.Gray, 28))) Give();
         }
 
         void Give()

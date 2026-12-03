@@ -29,8 +29,32 @@ namespace Carinderia
 
         bool HasProgress => Data != null && (Data.day > 1 || System.IO.File.Exists(SavePath));
 
+        /// <summary>Opened from the pause box during a day: the title screen over the frozen game.
+        /// "Continue" picks the day up exactly where it was (nothing is lost).</summary>
+        bool menuMidGame;
+
+        public void OpenMainMenuFromGame()
+        {
+            quitPrompt = false;
+            settingsOpen = false;
+            menuMidGame = true;
+            InMainMenu = true;
+            menuSettings = menuConfirmNew = menuHandbook = false;
+            Time.timeScale = 0f;   // the day waits
+            Sfx.Play("tap");
+        }
+
         void ContinueFromMenu()
         {
+            if (menuMidGame)
+            {
+                menuMidGame = false;
+                InMainMenu = false;
+                menuLeftAt = Time.unscaledTime;
+                Time.timeScale = 1f;
+                Sfx.Play("tap");
+                return;
+            }
             InMainMenu = false;
             menuLeftAt = Time.unscaledTime;
             Sfx.Play("tap");
@@ -39,6 +63,15 @@ namespace Carinderia
 
         void NewGameFromMenu()
         {
+            if (menuMidGame)
+            {   // a day is in progress: start clean from a fresh scene
+                menuMidGame = false;
+                Time.timeScale = 1f;
+                ResetSave();
+                ShowMainMenuOnStart = false;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                return;
+            }
             InMainMenu = false;
             menuLeftAt = Time.unscaledTime;
             Sfx.Play("tap");
@@ -60,7 +93,9 @@ namespace Carinderia
         {
             if (TapInput.BackPressed())
             {
+                if (menuHandbook) { menuHandbook = false; return; }
                 if (menuSettings || menuConfirmNew) { menuSettings = menuConfirmNew = false; return; }
+                if (menuMidGame) { ContinueFromMenu(); return; }   // back = back to the game
                 Application.Quit();
             }
         }
@@ -69,6 +104,7 @@ namespace Carinderia
         {
             // soft dark band behind the menu so it reads over the busy street
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.18f, 0.12f, 0.08f, 0.35f), 2f, 2));
+            if (menuHandbook) { DrawHandbook(w); return; }
             if (menuLogo == null) menuLogo = Resources.Load<Texture2D>("CarinderiaUI/menu_logo");
             // The logo gives way so the buttons always fit above the version line (Big text makes the screen shorter).
             float buttonsH = menuSettings ? 3f * 78f : 86f + 16f + 78f + 16f + 68f;
@@ -86,7 +122,8 @@ namespace Carinderia
 
             if (HasProgress)
             {
-                if (GUI.Button(new Rect(x, y, bw, bh + 8f), Lang.T("Ituloy  ·  Araw ", "Continue  ·  Day ") + Data.day, UiKit.Button(UiKit.Green, 32)))
+                if (GUI.Button(new Rect(x, y, bw, bh + 8f), (menuMidGame ? Lang.T("Bumalik sa laro  ·  Araw ", "Back to game  ·  Day ") : Lang.T("Ituloy  ·  Araw ", "Continue  ·  Day ")) + Data.day,
+                               UiKit.Button(UiKit.Green, menuMidGame ? 28 : 32)))
                     ContinueFromMenu();
                 y += bh + 8f + gap;
                 if (GUI.Button(new Rect(x, y, bw, bh), Lang.T("Bagong laro", "New game"), UiKit.Button(UiKit.Orange, 28)))
@@ -96,14 +133,17 @@ namespace Carinderia
                 NewGameFromMenu();
             y += bh + gap;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            // In a browser there is nothing to quit to (closing the tab does that), so Settings takes the full row.
-            if (GUI.Button(new Rect(x, y, bw, bh - 10f), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 24)))
+            // In a browser there is nothing to quit to (closing the tab does that): Gabay and Settings share the row.
+            float half = (bw - gap) / 2f;
+            if (GUI.Button(new Rect(x, y, half, bh - 10f), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 24))) OpenHandbook();
+            if (GUI.Button(new Rect(x + half + gap, y, half, bh - 10f), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 24)))
             { menuSettings = true; Sfx.Play("tap"); }
 #else
-            float half = (bw - gap) / 2f;
-            if (GUI.Button(new Rect(x, y, half, bh - 10f), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 24)))
+            float third = (bw - 2f * gap) / 3f;
+            if (GUI.Button(new Rect(x, y, third, bh - 10f), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 22))) OpenHandbook();
+            if (GUI.Button(new Rect(x + third + gap, y, third, bh - 10f), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 22)))
             { menuSettings = true; Sfx.Play("tap"); }
-            if (GUI.Button(new Rect(x + half + gap, y, half, bh - 10f), Lang.T("Lumabas", "Exit"), UiKit.Button(UiKit.Gray, 24)))
+            if (GUI.Button(new Rect(x + 2f * (third + gap), y, third, bh - 10f), Lang.T("Lumabas", "Exit"), UiKit.Button(UiKit.Gray, 22)))
                 Application.Quit();
 #endif
 
