@@ -50,7 +50,9 @@ namespace Carinderia
         /// <summary>A tray served cold: one star less, and a one-time tip about the steamer.</summary>
         public float ServeStarsFor(DishTray tray, float stars)
         {
-            if (!RealisticProgress || tray == null || tray.Heat > 0f) return stars;
+            if (!RealisticProgress || tray == null) return stars;
+            stars = PortionStars(stars);
+            if (tray.Heat > 0f) return stars;
             if (!coldToastShown)
             {
                 coldToastShown = true;
@@ -94,16 +96,18 @@ namespace Carinderia
         // ------------------------------------------------------------------ the Kitchen tools row (Upgrades > Stall)
         float ToolsRow(float x, float y, float lw)
         {
-            int lv = (Data.hasSteamer ? 1 : 0) + (Data.hasFridge ? 1 : 0) + (Data.bigTank ? 1 : 0);
+            int lv = (Data.dishRack ? 1 : 0) + (Data.hasSteamer ? 1 : 0) + (Data.hasFridge ? 1 : 0) + (Data.bigTank ? 1 : 0);
             string tools = Lang.T("Gamit sa kusina", "Kitchen tools");
+            if (!Data.dishRack)
+                return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Dagdag na pinggan (+8) at patuyuan", "Dish rack and 8 more plates"), DishRackCost, () => Data.dishRack = true);
             if (!Data.hasSteamer)
-                return TrackRow(x, y, lw, tools, lv, 3, Lang.T("Steamer: mainit ang ulam nang mas matagal", "Steamer: keeps food hot much longer"), SteamerCost, () => Data.hasSteamer = true);
+                return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Steamer: mainit ang ulam nang mas matagal", "Steamer: keeps food hot much longer"), SteamerCost, () => Data.hasSteamer = true);
             if (!Data.hasFridge)
-                return TrackRow(x, y, lw, tools, lv, 3, Lang.T("Ref: tirang ulam at sangkap, buo kinabukasan", "Fridge: leftovers and fresh food keep overnight"), FridgeCost, () => Data.hasFridge = true);
+                return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Ref: tirang ulam at sangkap, buo kinabukasan", "Fridge: leftovers and fresh food keep overnight"), FridgeCost, () => Data.hasFridge = true);
             if (!Data.bigTank)
-                return TrackRow(x, y, lw, tools, lv, 3, Lang.T("Malaking LPG (50 kg): doble ang tagal", "Big LPG tank (50 kg): lasts twice as long"), BigTankCost,
+                return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Malaking LPG (50 kg): doble ang tagal", "Big LPG tank (50 kg): lasts twice as long"), BigTankCost,
                                 () => { Data.bigTank = true; Data.gas = Mathf.Min(Data.gas * 2f, 200f); });
-            return TrackRow(x, y, lw, tools, lv, 3, Lang.T("Steamer, ref at malaking LPG", "Steamer, fridge and big LPG tank"), 0, null);
+            return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Pinggan, steamer, ref at malaking LPG", "Plates, steamer, fridge and big LPG tank"), 0, null);
         }
     }
 }

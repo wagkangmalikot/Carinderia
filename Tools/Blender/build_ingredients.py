@@ -220,6 +220,16 @@ def ing_lpg(p):
     p.box((0.12, 0.004, 0.06), (0, -0.111, 0.16), C["white"], rnd=0.003)           # label
 
 
+def ing_supot(p):
+    for i in range(3):                                                             # stack of styro boxes
+        z = 0.03 + i * 0.065
+        p.box((0.26, 0.2, 0.05), (-0.03, 0.02, z), C["white"], rnd=0.012)
+        p.box((0.262, 0.202, 0.006), (-0.03, 0.02, z + 0.012), C["monobloc"], rnd=0.002)   # lid seam
+    p.box((0.13, 0.05, 0.2), (0.12, -0.08, 0.1), C["blue"], rnd=0.02)              # plastic bag (sando)
+    p.box((0.03, 0.052, 0.05), (0.08, -0.08, 0.22), C["blue"], rnd=0.01)           # bag handles
+    p.box((0.03, 0.052, 0.05), (0.16, -0.08, 0.22), C["blue"], rnd=0.01)
+
+
 INGREDIENTS = {
     "baboy": ing_baboy, "toyo": ing_toyo, "suka": ing_suka, "bawang": ing_bawang, "sibuyas": ing_sibuyas,
     "kamatis": ing_kamatis, "mantika": ing_mantika, "sampalok": ing_sampalok, "gulay_sinigang": ing_gulay_sinigang,
@@ -228,7 +238,7 @@ INGREDIENTS = {
     "saba": ing_saba, "asukal": ing_asukal, "lumpia_wrapper": ing_lumpia_wrapper,
     "softdrinks": ing_softdrinks, "gulaman": ing_gulaman,
     "liempo": ing_liempo, "lechon_sauce": ing_lechon_sauce, "buntot": ing_buntot, "mani": ing_mani,
-    "gulay_karekare": ing_gulay_karekare, "lpg": ing_lpg,
+    "gulay_karekare": ing_gulay_karekare, "lpg": ing_lpg, "supot": ing_supot,
 }
 
 

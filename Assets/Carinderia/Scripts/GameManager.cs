@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -170,6 +170,7 @@ namespace Carinderia
 
             UpdateTutorial();
             UpdateLoanScene();
+            UpdateAutoWash();
             CheckSoldOutOrders();
             if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
@@ -264,6 +265,7 @@ namespace Carinderia
             lenderShortToday = false;
             PickDailyGoal();
             SetupDayEvent();
+            MarketNewsToast();
             ApplyMorningProgress();   // finished construction opens today; approved permits announced
             TakeLeftoversFromFridge();
             coldToastShown = false;
@@ -299,7 +301,7 @@ namespace Carinderia
                 foreach (var kv in r.ingredients)
                 {
                     int missing = Mathf.Max(0, kv.Value - GetPantry(kv.Key));
-                    cost += missing * GameDatabase.GetIngredient(kv.Key).price;
+                    cost += missing * PriceOf(GameDatabase.GetIngredient(kv.Key));
                 }
                 best = Mathf.Min(best, cost);
             }
@@ -373,6 +375,7 @@ namespace Carinderia
             // Leftover ulam not sold or given away is thrown out (with a fridge it keeps for tomorrow).
             StoreLeftoversInFridge();
             foreach (var t in Trays.Values) t.Clear();
+            sinkPlates = 0;   // the dishes get done at closing
             RicePot.ResetPot();
 
             // Perishables spoil overnight, unless there's a fridge.
@@ -470,7 +473,7 @@ namespace Carinderia
             if (feedbackOpen) return true;
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
             if (closeEarlyPrompt) return true;
-            if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || (CanCloseEarly && LeftSlot(2).Contains(gui))) return true;
+            if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || (CanCloseEarly && LeftSlot(2).Contains(gui)) || (ShowWashButton && LeftSlot(3).Contains(gui))) return true;
             if (TapOnTutorialCard(gui) || TapOnWorldButton(gui)) return true;
             return settingsOpen && SettingsPanelRect.Contains(gui);
         }
@@ -505,6 +508,10 @@ namespace Carinderia
             if (CanCloseEarly &&
                 UiKit.IconButton(LeftSlot(2), Lang.T("Magsara", "Close"), UiKit.Red, "store", fontSize: 20))
                 OpenCloseEarly();
+            if (ShowWashButton &&
+                UiKit.IconButton(LeftSlot(3), Lang.T("Hugasan", "Wash"), UiKit.Teal, "broom", sinkPlates.ToString(),
+                                 CleanPlates == 0 ? UiKit.Red : UiKit.Orange, fontSize: 20))
+                WashPlates();
         }
 
         // ---- Close early: end lunch now (customers already here are still served, then the day summary) ----
@@ -592,8 +599,9 @@ namespace Carinderia
             float stars;
             if (SelectedItem == GameDatabase.RiceId)
             {
+                bool coldRice = RicePot.IsCold;
                 if (!RicePot.TakeCup()) { Toast(Lang.T("Ubos na ang kanin! Nagsasaing pa...", "Out of rice! More is cooking...")); return; }
-                stars = 2f;
+                stars = coldRice ? ColdRiceStars() : 2f;
             }
             else if (GameDatabase.IsDrink(SelectedItem))
             {
@@ -657,6 +665,12 @@ namespace Carinderia
 
         void StartCooking(RecipeDef r)
         {
+            if (NeedsPrep(r)) { BeginPrep(r); return; }   // wash and chop first (GameManager.Realism.cs)
+            StartCookingNow(r);
+        }
+
+        void StartCookingNow(RecipeDef r)
+        {
             if (!UseGasForBatch()) { ActiveModal = Modal.None; return; }   // no gas: the stove won't light
             foreach (var kv in r.ingredients) AddPantry(kv.Key, -kv.Value);
             MenuToday.Add(r.id);
@@ -707,7 +721,7 @@ namespace Carinderia
             // Rice (bigas) always first: almost every customer wants kanin, and it's easy to forget.
             // Drinks are always on the list (they don't belong to a recipe).
             foreach (var d in GameDatabase.DrinkIds) needed.Add(d);
-            if (RealisticProgress) needed.Add(LpgId);   // spare LPG tank for the stoves
+            if (RealisticProgress) { needed.Add(LpgId); needed.Add(PackId); }   // spare LPG tank, take-out packs
             return GameDatabase.Ingredients.Where(i => needed.Contains(i.id) || GetPantry(i.id) > 0)
                                            .OrderBy(i => i.id == GameDatabase.RiceIngredientId ? 0 : 1).ToList();
         }
@@ -744,6 +758,13 @@ namespace Carinderia
             if (tip > 0) FloatText(head + Vector3.up * 0.35f, "+" + GameDatabase.Peso(tip) + " tip", UiKit.Gold, "star");
             ActiveModal = Modal.None;
 
+            if (c.WantsDineIn && Builder.Seats.Count > 0 && !HasCleanPlateForDiner())
+            {
+                ChangeReputation(-0.03f);
+                c.Leave(true);
+                Toast(Lang.T("Walang malinis na pinggan! Take-out na lang. (Hugasan ang mga pinggan)", "No clean plates! They took it to go. (Wash the plates)") + UseTakeoutPack());
+                return;
+            }
             if (c.WantsDineIn && Builder.Seats.Count > 0)
             {
                 var seat = Builder.ReserveSeat(c);
@@ -766,7 +787,7 @@ namespace Carinderia
                 else message = Lang.T("Walang bakanteng upuan - take-out na lang.", "No free seats - taking it to go.");
             }
             c.Leave(true);
-            Toast(message);
+            Toast(message + UseTakeoutPack());
         }
 
         // ---- Dining cleanup: plates -> wipe table -> sweep floor ----------------------------------
@@ -781,6 +802,7 @@ namespace Carinderia
             if (CurrentPhase != Phase.Service && CurrentPhase != Phase.Prep) return;
             if (!seat.dirty) return;
             Builder.CleanSeat(seat);
+            PlateToSink();
             ChangeReputation(0.01f);
             Sfx.Play("serve", 0.7f);
             bool lastPlate = seat.table != null && seat.table.DirtyPlates == 0;
@@ -1203,6 +1225,7 @@ namespace Carinderia
             // Tall fixed-size panels shrink a little to fit on the Big / Bigger text sizes.
             if (ActiveModal == Modal.RecipePicker) { var m = BeginFit(w, 640f); DrawRecipePicker(w); EndFit(m); }
             else if (ActiveModal == Modal.MiniGame) { var m = BeginFit(w, 660f); MiniGame.DrawModal(w); EndFit(m); }
+            else if (ActiveModal == Modal.Prep) { var m = BeginFit(w, 560f); DrawPrepModal(w); EndFit(m); }
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);   // not scaled: its panels are hit-tested against raw taps
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
             else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);

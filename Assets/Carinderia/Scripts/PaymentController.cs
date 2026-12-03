@@ -22,11 +22,13 @@ namespace Carinderia
             c.State = CustomerState.Paying;
             c.StartPaying();
             total = c.Total;
+            var gm = GameManager.Instance;
+            askingUtang = false;
+            string utangNote = UtangAtPayment(gm, c);
             paid = ChoosePayment(total);
             attempts = 0;
             given.Clear();
-            feedback = paid == total ? Lang.T("Sakto ang bayad - walang sukli.", "Exact payment - no change needed.") : "";
-            var gm = GameManager.Instance;
+            feedback = utangNote != "" ? utangNote : paid == total ? Lang.T("Sakto ang bayad - walang sukli.", "Exact payment - no change needed.") : "";
             gm.ActiveModal = Modal.Payment;
             Drawer?.ShowChange(given);
             if (Drawer != null && gm.Rig != null && gm.Rig.HasCashierShot) gm.Rig.SetView(CameraView.Cashier);
@@ -70,10 +72,72 @@ namespace Carinderia
             return PayBills[idx];
         }
 
+        // ---- utang (pa-lista): suki may ask to pay next time, and pay old utang back ----
+        bool askingUtang;
+        public bool AskingUtang => askingUtang;
+        /// <summary>For tests: force (or stop) the "pa-lista" question.</summary>
+        public static float? ForceUtangAsk, ForceUtangPayBack;
+
+        string UtangAtPayment(GameManager gm, Customer c)
+        {
+            if (!GameManager.RealisticProgress || string.IsNullOrEmpty(c.RegularId)) return "";
+            int owed = gm.UtangOf(c.RegularId);
+            if (owed > 0)
+            {
+                if (Random.value < (ForceUtangPayBack ?? GameManager.UtangPayBackChance))
+                {
+                    total += owed;
+                    gm.ClearUtang(c.RegularId);
+                    return Lang.T("\"Kasama na po ang utang ko na " + GameDatabase.Peso(owed) + ". Salamat!\"",
+                                  "\"This includes my " + GameDatabase.Peso(owed) + " from last time. Thanks!\"");
+                }
+                return Lang.T("\"Sa susunod na po ang utang ko, ha?\"", "\"I'll pay what I owe next time, okay?\"");
+            }
+            if (Random.value < (ForceUtangAsk ?? GameManager.UtangAskChance)) askingUtang = true;
+            return "";
+        }
+
+        public void AnswerUtang(bool yes)
+        {
+            if (!askingUtang || customer == null) return;
+            askingUtang = false;
+            if (yes)
+            {
+                Customer c = customer;
+                customer = null;
+                var gm = GameManager.Instance;
+                if (gm.Rig != null && gm.Rig.View == CameraView.Cashier) gm.Rig.SetView(CameraView.Counter);
+                gm.AcceptUtang(c, total);
+                return;
+            }
+            customer.Frown();
+            feedback = Lang.T("\"Sige po, cash na lang.\"", "\"Okay, I'll pay cash then.\"");
+        }
+
+        void DrawUtangAsk(float w)
+        {
+            var gm = GameManager.Instance;
+            float pw = Mathf.Min(820f, w - 40f), ph = 330f;
+            Rect r = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight / 2f - ph / 2f, pw, ph);
+            topPanel = r; bottomPanel = r; moneyRow = r;
+            UiKit.PanelWithHeader(r, Lang.T("Pa-lista?", "Pay later?"), customer.RegularName, UiKit.Orange, "coin", false);
+            float x = r.x + 30f, lw = pw - 60f, y = r.y + 92f;
+            GUI.Label(new Rect(x, y, lw, 80f), Lang.T("\"Pa-lista muna po ng " + GameDatabase.Peso(total) + ", babayaran ko sa susunod.\"",
+                                                     "\"Can you put " + GameDatabase.Peso(total) + " on my tab? I'll pay next time.\""),
+                      UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleCenter, true));
+            y += 84f;
+            GUI.Label(new Rect(x, y, lw, 40f), Lang.T("Suki siya. Kadalasan nagbabayad, minsan hindi.", "A regular. Most pay it back, a few forget."),
+                      UiKit.Label(19, UiKit.Muted, TextAnchor.MiddleCenter));
+            float bw = (lw - 20f) / 2f, by = r.yMax - 88f;
+            if (GUI.Button(new Rect(x, by, bw, 70f), Lang.T("Cash po muna", "Cash only"), UiKit.Button(UiKit.Gray, 26))) AnswerUtang(false);
+            if (GUI.Button(new Rect(x + bw + 20f, by, bw, 70f), Lang.T("Ilista", "Put on tab"), UiKit.Button(UiKit.Green, 26))) AnswerUtang(true);
+        }
+
         public void DrawModal(float w)
         {
             var gm = GameManager.Instance;
             if (customer == null) { gm.ActiveModal = Modal.None; return; }
+            if (askingUtang) { DrawUtangAsk(w); return; }
             if (Drawer != null) { DrawDrawerModal(w); return; }
 
             float pw = 880f, ph = 560f;

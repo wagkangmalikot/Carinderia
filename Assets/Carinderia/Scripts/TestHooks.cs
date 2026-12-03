@@ -31,6 +31,9 @@ namespace Carinderia
         public UnityEngine.Vector2 Test_GuiPoint(UnityEngine.Vector3 world) => WorldPoint(world) ?? new UnityEngine.Vector2(-999f, -999f);
         public void Test_CloseFeedback() => CloseFeedback();
         public bool Test_UseGas() => UseGasForBatch();
+        public void Test_FillSink(int n) => sinkPlates = n;
+        public void Test_PickRecipe(string recipeId, int burnerIndex) { pickerBurner = Burners[burnerIndex]; StartCooking(GameDatabase.GetRecipe(recipeId)); }
+        public static float Test_PriceFactor(string id, int day) => PriceFactor(id, day);
         public void Test_StoreFridge() => StoreLeftoversInFridge();
         public void Test_TakeFridge() => TakeLeftoversFromFridge();
         public void Test_Overnight() { AdvancePermitsAndBuilding(); Data.day++; }

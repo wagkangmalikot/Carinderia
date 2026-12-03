@@ -32,7 +32,7 @@ namespace Carinderia
 
         bool DayDelivery => CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
         public int OrderFeeNow => DayDelivery ? DeliveryFee : 0;
-        public int CartTotal => orderCart.Sum(kv => GameDatabase.GetIngredient(kv.Key).price * kv.Value);
+        public int CartTotal => orderCart.Sum(kv => PriceOf(GameDatabase.GetIngredient(kv.Key)) * kv.Value);
         public int CartCount => orderCart.Values.Sum();
         public int InTransitCount => inTransit.Count;
         public int CartOf(string id) => orderCart.TryGetValue(id, out int n) ? n : 0;
@@ -50,7 +50,7 @@ namespace Carinderia
         // ---- Cart ------------------------------------------------------------------------------
         public bool AddToCart(IngredientDef ing)
         {
-            if (Data.money < CartTotal + ing.price + OrderFeeNow)
+            if (Data.money < CartTotal + PriceOf(ing) + OrderFeeNow)
             {
                 Sfx.Play("wrong");
                 Toast(Lang.T("Kulang ang pera!", "Not enough money!"));
@@ -88,7 +88,7 @@ namespace Carinderia
         }
 
         /// <summary>Full ingredient cost of one batch (kaldero) of a dish.</summary>
-        public static int BatchCost(RecipeDef r) => r.ingredients.Sum(kv => GameDatabase.GetIngredient(kv.Key).price * kv.Value);
+        public int BatchCost(RecipeDef r) => r.ingredients.Sum(kv => PriceOf(GameDatabase.GetIngredient(kv.Key)) * kv.Value);
 
         public bool PlaceOrder()
         {
@@ -205,7 +205,7 @@ namespace Carinderia
         /// <summary>Order screen sections: 0 rice & drinks, 1 meat, 2 vegetables & fruit, 3 sauces & pantry.</summary>
         static int OrderGroup(string id)
         {
-            if (id == GameDatabase.RiceIngredientId || GameDatabase.IsDrink(id) || id == LpgId) return 0;
+            if (id == GameDatabase.RiceIngredientId || GameDatabase.IsDrink(id) || id == LpgId || id == PackId) return 0;
             switch (id)
             {
                 case "baboy": case "liempo": case "buntot": return 1;
@@ -336,8 +336,9 @@ namespace Carinderia
                 // shrinks to fit instead of being cut off (narrow phone screens).
                 float nameW = listW - 212 - tx;
                 GUI.Label(new Rect(tx, y + 6, nameW, 32), ing.Name, FitLabel(name, ing.Name, nameW, 15));
-                string ps = GameDatabase.Peso(ing.price);
-                var pst = UiKit.Label(19, UiKit.Brown, TextAnchor.UpperLeft, true);
+                int todayPrice = PriceOf(ing);
+                string ps = GameDatabase.Peso(todayPrice) + (todayPrice < ing.price ? Lang.T(" mura", " low") : todayPrice > ing.price ? Lang.T(" mahal", " high") : "");
+                var pst = UiKit.Label(19, todayPrice < ing.price ? UiKit.DarkGreen : todayPrice > ing.price ? UiKit.Red : UiKit.Brown, TextAnchor.UpperLeft, true);
                 float pw = pst.CalcSize(new GUIContent(ps)).x + 10f;
                 GUI.Label(new Rect(tx, y + 37, pw, 28), ps, pst);
                 GUI.Label(new Rect(tx + pw, y + 39, nameW - pw, 26), info, FitLabel(small, info, nameW - pw, 12));

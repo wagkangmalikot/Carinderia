@@ -63,9 +63,9 @@ namespace Carinderia
                     gm.Toast(Recipe.name + Lang.T(" niluluto pa... ", " still cooking... ") + Mathf.CeilToInt(timer) + "s");
                     break;
                 case BurnerState.Done:
-                    gm.Trays[Recipe.id].Add(Recipe.servingsPerBatch, Stars);
+                    gm.Trays[Recipe.id].Add(gm.ServingsPerBatch(Recipe), Stars);
                     Sfx.Play("serve");
-                    gm.Toast(Recipe.name + Lang.T(" nasa tray na! (+", " is on the tray! (+") + Recipe.servingsPerBatch + ")");
+                    gm.Toast(Recipe.name + Lang.T(" nasa tray na! (+", " is on the tray! (+") + gm.ServingsPerBatch(Recipe) + ")");
                     Clear();
                     break;
                 case BurnerState.Burnt:
@@ -87,7 +87,7 @@ namespace Carinderia
         public void ForceFinishToTray()
         {
             if ((State == BurnerState.Cooking || State == BurnerState.Done) && Recipe != null)
-                GameManager.Instance.Trays[Recipe.id].Add(Recipe.servingsPerBatch, Stars);
+                GameManager.Instance.Trays[Recipe.id].Add(GameManager.Instance.ServingsPerBatch(Recipe), Stars);
             Clear();
         }
 

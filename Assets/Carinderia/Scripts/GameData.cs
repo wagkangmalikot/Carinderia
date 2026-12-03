@@ -98,6 +98,7 @@ namespace Carinderia
             new IngredientDef("gulay_karekare", "Gulay pang-kare-kare", "Kare-kare vegetables", 50, true),
             new IngredientDef(SoftdrinksId,     "Softdrinks (12 bote)", "Softdrinks (12 bottles)", 150, false) { servingsPerPack = 12 },
             new IngredientDef(GulamanId,        "Sago't gulaman (10 baso)", "Sago't gulaman (10 cups)", 70, false) { servingsPerPack = 10 },
+            new IngredientDef("supot",          "Supot at baunan (20)", "Take-out packs (20)",  80, false) { servingsPerPack = 20 },
             new IngredientDef("lpg",            "LPG tank (ekstra)",   "LPG tank (spare)",    350, false),
         };
 
@@ -288,5 +289,9 @@ namespace Carinderia
         public float gas = 100f;                                      // LPG left in the tank (100 = full, 200 with the big tank)
         public bool hasSteamer, hasFridge, bigTank;
         public List<IntEntry> fridge = new List<IntEntry>();          // leftover servings kept overnight
+        // ---- plates, take-out, utang (GameManager.Realism.cs) ----
+        public int portion = 1;                                       // serving size: 0 tipid (small), 1 tama, 2 busog (big)
+        public bool dishRack;                                         // +8 plates
+        public List<IntEntry> utang = new List<IntEntry>();           // suki who said "pa-lista": regular id -> amount owed
     }
 }

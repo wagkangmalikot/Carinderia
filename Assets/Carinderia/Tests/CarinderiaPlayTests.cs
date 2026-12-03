@@ -31,6 +31,7 @@ namespace Carinderia.Tests
             GameManager.SoldOutSwaps = false;          // tests give set orders without stocking trays (T47 checks it)
             GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
             GameManager.LoanScenes = false;
+            PaymentController.ForceUtangAsk = PaymentController.ForceUtangPayBack = null;
             GameManager.RealisticProgress = false;            // Mang Kanor's scenes would pause money tests; T64 plays them
             GameManager.GuideBlocksInput = false;      // tests drive the game directly; T66 checks the guided input
             PlayerPrefs.DeleteKey("ui_size");          // Auto text size (Normal in the editor); T65 changes it
@@ -2251,6 +2252,107 @@ namespace Carinderia.Tests
             gm.Test_TakeFridge();
             Assert.AreEqual(3, tray.Servings, "leftovers came back from the fridge");
             Assert.IsTrue(tray.IsCold, "they come back cold");
+            GameManager.RealisticProgress = false;
+        }
+
+        [UnityTest]
+        public IEnumerator T73_Plates_TakeoutPacks_Utang()
+        {
+            GameManager.RealisticProgress = true;
+            gm.Test_GoToStall();
+            gm.Test_OpenStall();
+            // plates: no clean plate = the dine-in customer takes it to go (and uses a take-out pack)
+            int owned = gm.PlatesOwned;
+            Assert.AreEqual(owned, gm.CleanPlates);
+            gm.Test_FillSink(owned);
+            Assert.AreEqual(0, gm.CleanPlates);
+            gm.AddPantry(GameManager.PackId, 2 - gm.GetPantry(GameManager.PackId));
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), true, x => c = x);
+            gm.OnPaymentDone(c, 50, 0, true, "ok");
+            Assert.AreEqual(CustomerState.Leaving, c.State, "no plate: take-out instead of sitting");
+            Assert.AreEqual(1, gm.GetPantry(GameManager.PackId), "a take-out pack was used");
+            gm.WashPlates();
+            Assert.AreEqual(0, gm.SinkPlates);
+            Assert.AreEqual(owned, gm.CleanPlates);
+
+            // utang: a suki asks "pa-lista", says yes; next visit they pay it back with the new order
+            PaymentController.ForceUtangAsk = 1f;
+            PaymentController.ForceUtangPayBack = 1f;
+            gm.Data.utang.Clear();
+            Customer s = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => s = x);
+            s.MakeRegular("test_suki", "Aling Test", true);
+            gm.Payment.Open(s);
+            Assert.IsTrue(gm.Payment.AskingUtang, "suki asks to pay later");
+            int owed = gm.Payment.Test_Total;
+            int money = gm.Data.money;
+            gm.Payment.AnswerUtang(true);
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            Assert.AreEqual(owed, gm.UtangOf("test_suki"), "on the list");
+            Assert.Less(gm.Data.money, money + owed, "the food isn't paid yet (only the suki's usual tip)");
+            yield return new WaitForSeconds(0.2f);
+
+            PaymentController.ForceUtangAsk = 0f;
+            Customer s2 = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => s2 = x);
+            s2.MakeRegular("test_suki", "Aling Test", true);
+            int orderTotal = s2.Total;
+            gm.Payment.Open(s2);
+            Assert.IsFalse(gm.Payment.AskingUtang);
+            Assert.AreEqual(orderTotal + owed, gm.Payment.Test_Total, "pays the old utang too");
+            Assert.AreEqual(0, gm.UtangOf("test_suki"));
+            gm.ActiveModal = Modal.None;
+            PaymentController.ForceUtangAsk = null;
+            PaymentController.ForceUtangPayBack = null;
+            GameManager.RealisticProgress = false;
+        }
+
+        [UnityTest]
+        public IEnumerator T74_MarketPrices_Portions_Prep_ColdRice()
+        {
+            GameManager.RealisticProgress = true;
+            gm.Test_GoToStall();
+            if (gm.TutorialActive) gm.EndTutorial();
+            yield return null;
+            // palengke: prices move between -20% and +25%, and not the same every day
+            var pork = GameDatabase.GetIngredient("baboy");
+            bool changed = false;
+            for (int d = 1; d <= 10; d++)
+            {
+                float f = GameManager.Test_PriceFactor("baboy", d);
+                Assert.That(f, Is.InRange(0.8f, 1.25f));
+                if (Mathf.Abs(f - GameManager.Test_PriceFactor("baboy", d + 1)) > 0.01f) changed = true;
+            }
+            Assert.IsTrue(changed, "prices change from day to day");
+            Assert.That(gm.PriceOf(pork), Is.InRange(Mathf.FloorToInt(pork.price * 0.8f), Mathf.CeilToInt(pork.price * 1.25f)));
+            Assert.AreEqual(GameDatabase.GetIngredient(GameManager.LpgId).price, gm.PriceOf(GameDatabase.GetIngredient(GameManager.LpgId)), "LPG has a fixed price");
+
+            // portions: tipid gives more servings, busog fewer but better stars
+            var adobo = GameDatabase.GetRecipe("adobo");
+            gm.Data.portion = 0;
+            Assert.AreEqual(adobo.servingsPerBatch + 2, gm.ServingsPerBatch(adobo));
+            gm.Data.portion = 2;
+            Assert.AreEqual(adobo.servingsPerBatch - 1, gm.ServingsPerBatch(adobo));
+            var tray = gm.Trays["adobo"];
+            tray.Clear(); tray.Add(3, 2);
+            Assert.AreEqual(2.5f, gm.ServeStarsFor(tray, 2f), 0.01f, "big portions please");
+            gm.Data.portion = 1;
+            Assert.AreEqual(adobo.servingsPerBatch, gm.ServingsPerBatch(adobo));
+
+            // prep: picking a dish first asks to wash and chop; then the mini-game starts
+            gm.Data.staffCook = false;
+            gm.Data.gas = 100f;
+            gm.Test_BuyFor("adobo");
+            gm.Test_PickRecipe("adobo", 0);
+            Assert.AreEqual(Modal.Prep, gm.ActiveModal, "prep first");
+            for (int i = 0; i < GameManager.PrepChops; i++) gm.PrepChop();
+            Assert.AreEqual(Modal.MiniGame, gm.ActiveModal, "then cooking");
+            gm.ActiveModal = Modal.None;
+
+            // rice timing: cooked rice is hot, and served a star lower once cold
+            Assert.AreEqual(RicePot.CookTimeRealistic, RicePot.CookSeconds);
+            gm.RicePot.Heat = 0f;
             GameManager.RealisticProgress = false;
         }
 

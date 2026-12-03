@@ -12,6 +12,12 @@ namespace Carinderia
     public class RicePot : MonoBehaviour
     {
         public const float CookTime = 5f;
+        /// <summary>Realistic: a kilo takes a while to saing, so start it early (before you run out).</summary>
+        public const float CookTimeRealistic = 25f;
+        public static float CookSeconds => GameManager.RealisticProgress ? CookTimeRealistic : CookTime;
+        /// <summary>Rice on the display cools down (1 = just cooked). Rice kept in the pot stays warm.</summary>
+        public float Heat { get; set; }
+        public bool IsCold => GameManager.RealisticProgress && Cups > 0 && Heat <= 0f;
         public float labelHeight = 1.4f;
         /// <summary>Cups on the counter's rice tray, ready to serve.</summary>
         public int Cups { get; private set; }
@@ -38,6 +44,8 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (gm == null || (gm.CurrentPhase != Phase.Prep && gm.CurrentPhase != Phase.Service)) return;
 
+            if (gm.CurrentPhase == Phase.Service && Cups > 0 && Heat > 0f)
+                Heat = Mathf.Max(0f, Heat - Time.deltaTime / (gm.HotSeconds * 1.5f));
             if (cooking)
             {
                 timer -= Time.deltaTime;
@@ -47,6 +55,7 @@ namespace Carinderia
                     if (Cups == 0)
                     {
                         Cups = GameDatabase.RiceCupsPerKilo;
+                        Heat = 1f;
                         gm.Toast(Lang.T("Luto na ang kanin! Nasa display na (+" + GameDatabase.RiceCupsPerKilo + " tasa). Pwede ka nang magsaing ulit.",
                                         "Rice is cooked and on the display (+" + GameDatabase.RiceCupsPerKilo + " cups). The pot is free for more."));
                     }
@@ -68,6 +77,7 @@ namespace Carinderia
             if (Reserve > 0)   // move the reserve to the counter now
             {
                 Cups += Reserve;
+                Heat = 1f;
                 gm.Toast(Lang.T("Inilagay ang " + Reserve + " tasa sa display.", "Moved " + Reserve + " cups to the display."));
                 Reserve = 0;
                 Sfx.Play("tap");
@@ -90,7 +100,7 @@ namespace Carinderia
             get
             {
                 var gm = GameManager.Instance;
-                return gm != null && !cooking && Reserve == 0 && Cups <= 2 && gm.GetPantry(GameDatabase.RiceIngredientId) > 0
+                return gm != null && !cooking && Reserve == 0 && Cups <= (GameManager.RealisticProgress ? 4 : 2) && gm.GetPantry(GameDatabase.RiceIngredientId) > 0
                        && (gm.CurrentPhase == Phase.Prep || gm.CurrentPhase == Phase.Service);
             }
         }
@@ -109,17 +119,18 @@ namespace Carinderia
         {
             GameManager.Instance.AddPantry(GameDatabase.RiceIngredientId, -1);
             cooking = true;
-            timer = CookTime;
+            timer = CookSeconds;
         }
 
         public bool TakeCup()
         {
-            if (Cups <= 0 && Reserve > 0) { Cups = Reserve; Reserve = 0; }
+            if (Cups <= 0 && Reserve > 0) { Cups = Reserve; Reserve = 0; Heat = 1f; }
             if (Cups <= 0) return false;
             Cups--;
             if (Cups == 0 && Reserve > 0)   // tray empty: the reserve in the pot refills it
             {
                 Cups = Reserve;
+                Heat = 1f;
                 Reserve = 0;
                 GameManager.Instance.Toast(Lang.T("Nilagay ang reserbang kanin sa display.", "Reserve rice moved to the display."));
             }
@@ -129,6 +140,7 @@ namespace Carinderia
 
         public void ResetPot()
         {
+            Heat = 0f;
             Cups = 0;
             Reserve = 0;
             cooking = false;
