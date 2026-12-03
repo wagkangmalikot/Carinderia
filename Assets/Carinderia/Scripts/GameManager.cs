@@ -220,7 +220,7 @@ namespace Carinderia
                     if (Spawner.ActiveCount == 0 && ActiveModal == Modal.None)
                     {
                         // The 5-6 collector rides in for the day's hulog before the stall closes.
-                        if (CollectorVisiting || (Data.lenderOwed > 0 && !lenderCollectedToday)) WaitForCollector();
+                        if (CollectorVisiting || (LenderDueToday && !lenderCollectedToday)) WaitForCollector();
                         else EnterClosing();
                     }
                 }

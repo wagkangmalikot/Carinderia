@@ -482,9 +482,17 @@ namespace Carinderia.Tests
             gm.Spawner.Spawning = false;
             gm.Test_SetDayEarnings(0);
             gm.Test_CloseDay();
+            Assert.AreEqual(1200, gm.Data.lenderOwed, "borrowed today: no hulog until tomorrow");
+            Assert.AreEqual(money, gm.Data.money);
+
+            gm.Data.day++;   // the next day: the first hulog
+            gm.Test_StartDay(); gm.Test_GoToStall(); gm.Test_OpenStall(); gm.Spawner.Spawning = false;
+            money = gm.Data.money; gm.Test_SetDayEarnings(0);
+            gm.Test_CloseDay();
             Assert.AreEqual(1080, gm.Data.lenderOwed, "closing collects the daily hulog");
             Assert.AreEqual(money - 120, gm.Data.money);
 
+            gm.Data.day++;
             gm.Data.money = 50;   // can't cover the next hulog
             gm.Test_StartDay(); gm.Test_GoToStall(); gm.Test_OpenStall(); gm.Spawner.Spawning = false;
             gm.Data.money = 50; gm.Test_SetDayEarnings(0);
@@ -1194,6 +1202,7 @@ namespace Carinderia.Tests
             gm.Test_StartDay();
             gm.Test_GoToStall();
             Assert.IsTrue(gm.BorrowFromLender(500));
+            gm.Data.lenderSinceDay = gm.Data.day - 1;   // as if borrowed yesterday: today's closing has a hulog
             int owed = gm.Data.lenderOwed;
             gm.Test_OpenStall();
             gm.Spawner.Spawning = false;

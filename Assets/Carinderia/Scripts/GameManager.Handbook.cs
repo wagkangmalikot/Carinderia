@@ -171,13 +171,13 @@ namespace Carinderia
                 titleFil = "Pera at utang", titleEn = "Money and loans",
                 bodyFil =
 "· Kita = bayad ng customer + tip. Gastos = sangkap, delivery, gas, sahod, at upgrades.\n" +
-"· Kapag naubusan ka ng pera, darating si MANG KANOR (5-6): pautang na babayaran nang 20% na mas malaki, hinuhulugan tuwing pagsasara. Kapag kulang ang hulog, may multa.\n" +
+"· Kapag naubusan ka ng pera, darating si MANG KANOR (5-6): pautang na babayaran nang 20% na mas malaki, hinuhulugan tuwing pagsasara simula KINABUKASAN. Kapag kulang ang hulog, may multa.\n" +
 "· Isang utang lang sa 5-6 bawat beses. Bayaran muna bago umutang ulit.\n" +
 "· Kapag talagang wala ka nang pera para magluto, tutulong ang suki mong tindera para makapagsimula ulit.\n" +
 "· Araw ng SWELDO (bawat ika-15 araw): mas maraming customer at mas malaki ang tip. PISTA (bawat ika-7 araw): pinakamaraming customer, karamihan kakain dito. Magluto nang marami!",
                 bodyEn =
 "· Income = customer payments + tips. Costs = ingredients, delivery, gas, wages and upgrades.\n" +
-"· When you run out of money, MANG KANOR (5-6) arrives: a loan you pay back 20% bigger, in daily payments at closing. A short payment adds a late fee.\n" +
+"· When you run out of money, MANG KANOR (5-6) arrives: a loan you pay back 20% bigger, in daily payments at closing starting the NEXT day. A short payment adds a late fee.\n" +
 "· Only one 5-6 loan at a time. Pay it off before borrowing again.\n" +
 "· If you truly can't afford to cook, your suki vendor helps you start again.\n" +
 "· PAYDAY (every 15th day): more customers and bigger tips. FIESTA (every 7th day): the most customers, most of them dining in. Cook plenty!" },

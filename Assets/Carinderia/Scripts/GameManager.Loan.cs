@@ -52,6 +52,9 @@ namespace Carinderia
 
         public static readonly int[] LenderOptions = { 500, 1000, 2000, 3000 };
 
+        /// <summary>Is a hulog due at today's closing? Not on the day the loan was taken: the first one is tomorrow.</summary>
+        public bool LenderDueToday => Data.lenderOwed > 0 && Data.day > Data.lenderSinceDay;
+
         public void OpenLender()
         {
             if (ActiveModal != Modal.None || CurrentPhase != Phase.Prep) return;
@@ -69,9 +72,10 @@ namespace Carinderia
             Data.lenderOwed = owed;
             Data.lenderDaily = Mathf.CeilToInt(owed / (float)GameDatabase.LenderDays);
             Data.lenderMissed = 0;
+            Data.lenderSinceDay = Data.day;
             Sfx.Play("coin");
             Toast(Lang.T("Nakautang ka ng ", "You borrowed ") + GameDatabase.Peso(amount) + Lang.T(". Hulog: ", ". Daily payment: ")
-                  + GameDatabase.Peso(Data.lenderDaily) + Lang.T(" tuwing sarado.", " at each closing."));
+                  + GameDatabase.Peso(Data.lenderDaily) + Lang.T(" tuwing sarado, simula BUKAS.", " at each closing, starting TOMORROW."));
             SaveGame();
             return true;
         }
@@ -94,7 +98,7 @@ namespace Carinderia
             if (lenderCollectedToday) return;     // already collected by Mang Kanor at the counter
             lenderPaidToday = 0;
             lenderShortToday = false;
-            if (Data.lenderOwed <= 0) return;
+            if (Data.lenderOwed <= 0 || !LenderDueToday) return;   // borrowed today: the first hulog is tomorrow
             int due = Mathf.Min(Data.lenderDaily, Data.lenderOwed);
             int pay = Mathf.Min(due, Mathf.Max(0, Data.money));
             Data.money -= pay;
@@ -128,7 +132,7 @@ namespace Carinderia
                           UiKit.Label(32, UiKit.Brown, TextAnchor.MiddleLeft, true));
                 int daysLeft = Data.lenderDaily > 0 ? Mathf.CeilToInt(Data.lenderOwed / (float)Data.lenderDaily) : 0;
                 GUI.Label(new Rect(x + 24f, y + 62f, lw - 48f, 76f),
-                          Lang.T("Hulog tuwing sarado: ", "Paid at each closing: ") + GameDatabase.Peso(Data.lenderDaily)
+                          (LenderDueToday ? Lang.T("Hulog tuwing sarado: ", "Paid at each closing: ") : Lang.T("Unang hulog BUKAS: ", "First payment TOMORROW: ")) + GameDatabase.Peso(Data.lenderDaily)
                           + Lang.T("  ·  mga ", "  ·  about ") + daysLeft + Lang.T(" araw pa", " days left")
                           + (Data.lenderMissed > 0 ? Lang.T("\nMay multa kapag kulang: ", "\nShort payments add a late fee: ") + GameDatabase.Peso(GameDatabase.LenderLateFee) : ""),
                           body);
@@ -147,8 +151,8 @@ namespace Carinderia
                 return;
             }
 
-            GUI.Label(new Rect(x, y, lw, 84f), Lang.T("Mangutang para may pambili ng sangkap. \"5-6\": sa bawat ₱5, ₱6 ang babayaran — hinuhulugan tuwing sarado sa loob ng ",
-                                                      "Borrow cash for ingredients. \"5-6\": for every ₱5 you borrow you pay back ₱6, in small payments at each closing over ")
+            GUI.Label(new Rect(x, y, lw, 84f), Lang.T("Mangutang para may pambili ng sangkap. \"5-6\": sa bawat ₱5, ₱6 ang babayaran — hinuhulugan tuwing sarado simula kinabukasan, sa loob ng ",
+                                                      "Borrow cash for ingredients. \"5-6\": for every ₱5 you borrow you pay back ₱6, in small payments at each closing from the next day, over ")
                                                 + GameDatabase.LenderDays + Lang.T(" araw.", " days."), body);
             y += 100f;
             int limit = GameDatabase.LenderLimit(Data.day);
