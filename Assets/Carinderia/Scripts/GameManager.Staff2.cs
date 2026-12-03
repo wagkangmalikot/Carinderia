@@ -106,7 +106,7 @@ namespace Carinderia
         public RecipeDef HeadCookPick()
         {
             if ((CurrentPhase != Phase.Prep && CurrentPhase != Phase.Service) || !GasReady) return null;
-            bool merienda = CurrentPhase == Phase.Service && IsMerienda;
+            bool merienda = MeriendaPeriod;
             RecipeDef best = null;
             int bestStock = int.MaxValue;
             foreach (var r in UnlockedRecipes)

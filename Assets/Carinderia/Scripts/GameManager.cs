@@ -29,6 +29,9 @@ namespace Carinderia
         float ServiceElapsed => ServiceLength - Mathf.Max(0f, ServiceTimeLeft);
         /// <summary>Lunch is over and it's merienda time (customers want snacks, not ulam).</summary>
         public bool IsMerienda => MeriendaToday && CurrentPhase == Phase.Service && ServiceTimeLeft > 0f && ServiceElapsed >= ServiceSeconds;
+        /// <summary>The afternoon part of the day has started (and stays so through the last customers after 5:00):
+        /// what the counter shows. IsMerienda alone turns off when the clock runs out, which put the lunch trays back.</summary>
+        public bool MeriendaPeriod => MeriendaToday && CurrentPhase == Phase.Service && ServiceElapsed >= ServiceSeconds;
         /// <summary>Real seconds of lunch left (0 during merienda).</summary>
         public float LunchSecondsLeft => Mathf.Max(0f, ServiceSeconds - ServiceElapsed);
         /// <summary>Game minutes left in the current period (lunch, or merienda once lunch is over).</summary>
@@ -718,7 +721,7 @@ namespace Carinderia
             if (t == null || t.Recipe == null || !IsUnlocked(t.Recipe.id)) return false;
             // During service only what sells now is out: ulam at lunch, snacks at merienda (customers don't order the
             // other kind, so it would just crowd the counter). The food stays in its tray for later.
-            if (CurrentPhase == Phase.Service && MeriendaToday) return t.Recipe.merienda == IsMerienda;
+            if (CurrentPhase == Phase.Service && MeriendaToday) return t.Recipe.merienda == MeriendaPeriod;
             if (t.Servings > 0 || t.Recipe.merienda == IsMerienda) return true;
             foreach (var b in Burners)
                 if (b != null && b.Recipe == t.Recipe && (b.State == BurnerState.Cooking || b.State == BurnerState.Done)) return true;
@@ -1532,7 +1535,7 @@ namespace Carinderia
                 GUI.Label(new Rect(pad, y + 8f, 220f, 32f), rec.name, name);
                 string infoText = noTime
                     ? (over ? Lang.T("Wala nang customer - hindi na ito mabebenta", "No more customers - this won't sell")
-                            : IsMerienda && !rec.merienda ? Lang.T("Merienda na - hindi na bibili ng ulam", "It's merienda - nobody buys ulam now")
+                            : MeriendaPeriod && !rec.merienda ? Lang.T("Merienda na - hindi na bibili ng ulam", "It's merienda - nobody buys ulam now")
                             : Lang.T("Kulang na ang oras para maibenta ito", "Not enough lunch left to sell this"))
                     : rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat isa", " each") +
                       (can > 0 ? Lang.T(" · kaya: " + can + " kaldero", " · can cook " + can) : "");
