@@ -21,6 +21,7 @@ namespace Carinderia
 
         // Camera close-ups (used by CameraRig). Edge Z values decide which half of the stall a tap zooms.
         public Vector3 KitchenFocus { get; private set; }
+        public Vector3 LpgTankPos { get; private set; }
         public Vector3 CounterFocus { get; private set; }
         public float KitchenHalfWidth { get; private set; }
         public float CounterHalfWidth { get; private set; }
@@ -265,6 +266,7 @@ namespace Carinderia
             ModelLibrary.Spawn("GasStove", root, new Vector3(-2.1f, tableTop, 2.2f), 180f, kScale);
             var stoveB = ModelLibrary.Spawn("GasStove", root, new Vector3(0.95f, tableTop, 2.2f), 180f, kScale);
             ModelLibrary.Spawn("LPGTank", root, new Vector3(3.5f, floor, 2.4f), 180f, Vector3.one * 1.3f);
+            LpgTankPos = root.TransformPoint(new Vector3(3.5f, floor, 2.4f));
 
             gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(-2.6f, potY, 2.24f), 0.65f));
             gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(-1.6f, potY, 2.24f), 0.65f));

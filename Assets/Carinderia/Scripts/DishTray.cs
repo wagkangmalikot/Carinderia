@@ -12,6 +12,8 @@ namespace Carinderia
         public RecipeDef Recipe { get; private set; }
         public int Servings { get; private set; }
         public float AvgStars { get; private set; }
+        /// <summary>1 = just cooked, 0 = cold (served a star lower). Cools during service; the steamer slows it.</summary>
+        public float Heat { get; set; }
 
         public float labelHeight = 0.7f;
         public float labelWidth = 140f;
@@ -45,6 +47,7 @@ namespace Carinderia
         {
             if (n <= 0) return;
             AvgStars = (AvgStars * Servings + stars * n) / (Servings + n);
+            Heat = (Heat * Servings + 1f * n) / (Servings + n);   // a fresh batch warms the tray
             Servings += n;
             UpdateVisual();
             Juice.Pop(this, 0.18f);
@@ -63,8 +66,18 @@ namespace Carinderia
         {
             Servings = 0;
             AvgStars = 0f;
+            Heat = 0f;
             UpdateVisual();
         }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || Servings <= 0 || Heat <= 0f || gm.CurrentPhase != Phase.Service) return;
+            Heat = Mathf.Max(0f, Heat - Time.deltaTime / gm.HotSeconds);
+        }
+
+        public bool IsCold => GameManager.RealisticProgress && Servings > 0 && Heat <= 0f;
 
         void UpdateVisual()
         {
@@ -94,7 +107,7 @@ namespace Carinderia
             if (rig != null && rig.FacingCustomers)   // counter close-up: a compact tag on the counter front, one row
             {
                 GameManager.Instance.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), Recipe.ShortName, Servings.ToString(),
-                                                counterSpan, selected, Servings <= 0, counterTagAbove, GetComponent<Tappable>());
+                                                counterSpan, selected, Servings <= 0, counterTagAbove, GetComponent<Tappable>(), IsCold);
                 return;
             }
             Vector3 anchor = transform.position + Vector3.up * labelHeight;

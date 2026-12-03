@@ -102,7 +102,7 @@ namespace Carinderia
                     float stars = 2f;
                     if (id == GameDatabase.RiceId) RicePot.TakeCup();
                     else if (GameDatabase.IsDrink(id)) TakeDrink(id);
-                    else Trays[id].Take(out stars);
+                    else { Trays[id].Take(out stars); stars = ServeStarsFor(Trays[id], stars); }
                     c.Deliver(id, stars);
                     CountGoalServe(id);
                 }

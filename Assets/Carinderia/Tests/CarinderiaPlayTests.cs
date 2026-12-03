@@ -2221,6 +2221,40 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T72_Kitchen_GasHeatFridge()
+        {
+            GameManager.RealisticProgress = true;
+            gm.Test_GoToStall();
+            yield return null;
+            // gas: 10 batches per tank, then the spare tank, then out
+            gm.Data.gas = 15f;
+            gm.AddPantry(GameManager.LpgId, 1 - gm.GetPantry(GameManager.LpgId));
+            Assert.IsTrue(gm.Test_UseGas(), "enough gas for a batch");
+            Assert.IsTrue(gm.Test_UseGas(), "the spare tank is swapped in");
+            Assert.AreEqual(0, gm.GetPantry(GameManager.LpgId));
+            gm.Data.gas = 0f;
+            Assert.IsFalse(gm.Test_UseGas(), "no gas, no spare: the stove won't light");
+
+            // heat: a fresh batch is hot, cold food serves a star lower
+            var tray = gm.Trays["adobo"];
+            tray.Clear();
+            tray.Add(3, 3);
+            Assert.AreEqual(1f, tray.Heat, 0.01f);
+            Assert.AreEqual(3f, gm.ServeStarsFor(tray, 3f), "hot food keeps its stars");
+            tray.Heat = 0f;
+            Assert.AreEqual(2f, gm.ServeStarsFor(tray, 3f), "cold food is a star lower");
+
+            // fridge: leftovers keep overnight
+            gm.Data.hasFridge = true;
+            gm.Test_StoreFridge();
+            tray.Clear();
+            gm.Test_TakeFridge();
+            Assert.AreEqual(3, tray.Servings, "leftovers came back from the fridge");
+            Assert.IsTrue(tray.IsCold, "they come back cold");
+            GameManager.RealisticProgress = false;
+        }
+
+        [UnityTest]
         public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
         {
             gm.Test_GoToStall();

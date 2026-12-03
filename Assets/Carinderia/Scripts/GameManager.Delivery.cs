@@ -205,7 +205,7 @@ namespace Carinderia
         /// <summary>Order screen sections: 0 rice & drinks, 1 meat, 2 vegetables & fruit, 3 sauces & pantry.</summary>
         static int OrderGroup(string id)
         {
-            if (id == GameDatabase.RiceIngredientId || GameDatabase.IsDrink(id)) return 0;
+            if (id == GameDatabase.RiceIngredientId || GameDatabase.IsDrink(id) || id == LpgId) return 0;
             switch (id)
             {
                 case "baboy": case "liempo": case "buntot": return 1;
@@ -236,7 +236,7 @@ namespace Carinderia
         {
             switch (g)
             {
-                case 0: return Lang.T("KANIN AT INUMIN  ·  huwag kalimutan!", "RICE & DRINKS  ·  don't forget these!");
+                case 0: return Lang.T("KANIN, INUMIN AT GAS  ·  huwag kalimutan!", "RICE, DRINKS & GAS  ·  don't forget these!");
                 case 1: return Lang.T("KARNE", "MEAT");
                 case 2: return Lang.T("GULAY AT PRUTAS", "VEGETABLES & FRUIT");
                 default: return Lang.T("SARSA AT IBA PA", "SAUCES & PANTRY");

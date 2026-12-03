@@ -210,6 +210,16 @@ def ing_gulay_karekare(p):
         p.sphere(0.045, (-0.13 + k * 0.025, 0.06 + (k - 1) * 0.03, 0.07), C["leaf_dark"], scale=(1.4, 0.9, 0.4), seg=12, rings=8)
 
 
+def ing_lpg(p):
+    p.cyl(0.11, 0.26, (0, 0, 0.15), C["red"], seg=24)                             # LPG cylinder
+    p.sphere(0.11, (0, 0, 0.28), C["red"], scale=(1, 1, 0.45), seg=24, rings=12)  # domed top
+    p.cyl(0.115, 0.03, (0, 0, 0.02), C["steel_dark"], seg=24)                      # foot ring
+    p.cyl(0.075, 0.07, (0, 0, 0.34), C["steel_dark"], seg=20, caps=False)          # collar (handle guard)
+    p.cyl(0.02, 0.05, (0, 0, 0.33), C["steel"], seg=12)                            # valve
+    p.box((0.06, 0.02, 0.015), (0.025, 0, 0.36), C["mustard"], rnd=0.004)          # valve lever
+    p.box((0.12, 0.004, 0.06), (0, -0.111, 0.16), C["white"], rnd=0.003)           # label
+
+
 INGREDIENTS = {
     "baboy": ing_baboy, "toyo": ing_toyo, "suka": ing_suka, "bawang": ing_bawang, "sibuyas": ing_sibuyas,
     "kamatis": ing_kamatis, "mantika": ing_mantika, "sampalok": ing_sampalok, "gulay_sinigang": ing_gulay_sinigang,
@@ -218,7 +228,7 @@ INGREDIENTS = {
     "saba": ing_saba, "asukal": ing_asukal, "lumpia_wrapper": ing_lumpia_wrapper,
     "softdrinks": ing_softdrinks, "gulaman": ing_gulaman,
     "liempo": ing_liempo, "lechon_sauce": ing_lechon_sauce, "buntot": ing_buntot, "mani": ing_mani,
-    "gulay_karekare": ing_gulay_karekare,
+    "gulay_karekare": ing_gulay_karekare, "lpg": ing_lpg,
 }
 
 

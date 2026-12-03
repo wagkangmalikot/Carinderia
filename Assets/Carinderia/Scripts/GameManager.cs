@@ -265,6 +265,8 @@ namespace Carinderia
             PickDailyGoal();
             SetupDayEvent();
             ApplyMorningProgress();   // finished construction opens today; approved permits announced
+            TakeLeftoversFromFridge();
+            coldToastShown = false;
             loanSceneOn = false; rajArrived = false; sukiCheckAfterLender = false; storyLines = null;
             // Not enough money to cook? Mang Kanor (5-6) rides in and offers a loan (the suki vendor still steps in
             // if the player says no). The guide day and an unpaid 5-6 loan skip the scene.
@@ -368,13 +370,15 @@ namespace Carinderia
 
         void FinishClosing()
         {
-            // Leftover ulam not sold or given away is thrown out.
+            // Leftover ulam not sold or given away is thrown out (with a fridge it keeps for tomorrow).
+            StoreLeftoversInFridge();
             foreach (var t in Trays.Values) t.Clear();
             RicePot.ResetPot();
 
-            // Perishables spoil overnight (no fridge in the MVP).
-            foreach (var ing in GameDatabase.Ingredients)
-                if (ing.perishable) pantry[ing.id] = 0;
+            // Perishables spoil overnight, unless there's a fridge.
+            if (!Data.hasFridge)
+                foreach (var ing in GameDatabase.Ingredients)
+                    if (ing.perishable) pantry[ing.id] = 0;
 
             AdvancePermitsAndBuilding();   // permits approved overnight, builders keep working
             Data.day++;
@@ -603,6 +607,7 @@ namespace Carinderia
                     Toast(Lang.T("Ubos na ang " + GameDatabase.DisplayName(SelectedItem) + "! Magluto pa.", GameDatabase.DisplayName(SelectedItem) + " is sold out! Cook more."));
                     return;
                 }
+                stars = ServeStarsFor(tray, stars);   // cold food is a star lower
             }
 
             c.Deliver(SelectedItem, stars);
@@ -652,6 +657,7 @@ namespace Carinderia
 
         void StartCooking(RecipeDef r)
         {
+            if (!UseGasForBatch()) { ActiveModal = Modal.None; return; }   // no gas: the stove won't light
             foreach (var kv in r.ingredients) AddPantry(kv.Key, -kv.Value);
             MenuToday.Add(r.id);
             MiniGame.Begin(r, pickerBurner, GetMastery(r.id));
@@ -701,6 +707,7 @@ namespace Carinderia
             // Rice (bigas) always first: almost every customer wants kanin, and it's easy to forget.
             // Drinks are always on the list (they don't belong to a recipe).
             foreach (var d in GameDatabase.DrinkIds) needed.Add(d);
+            if (RealisticProgress) needed.Add(LpgId);   // spare LPG tank for the stoves
             return GameDatabase.Ingredients.Where(i => needed.Contains(i.id) || GetPantry(i.id) > 0)
                                            .OrderBy(i => i.id == GameDatabase.RiceIngredientId ? 0 : 1).ToList();
         }
@@ -1043,7 +1050,7 @@ namespace Carinderia
             return null;
         }
 
-        public void CounterTag(Vector3 world, string name, string count, float span, bool selected, bool empty, bool above = false, Tappable tap = null)
+        public void CounterTag(Vector3 world, string name, string count, float span, bool selected, bool empty, bool above = false, Tappable tap = null, bool cold = false)
         {
             if (Event.current.type == EventType.Repaint && Time.frameCount != tagTapsFrame)
             {
@@ -1058,11 +1065,13 @@ namespace Carinderia
             var r = KeepClearOfHud(o);
             // pushed left by the side buttons? keep its left edge and get narrower instead, so it doesn't cover its neighbour
             if (r.x < o.x - 0.5f && Mathf.Abs(r.y - o.y) < 0.5f) r = new Rect(o.x, o.y, Mathf.Max(56f, r.xMax - o.x), h);
-            Color fill = selected ? UiKit.Yellow : empty ? new Color(1f, 0.86f, 0.82f) : UiKit.Card;
+            Color fill = selected ? UiKit.Yellow : empty ? new Color(1f, 0.86f, 0.82f) : cold ? new Color(0.8f, 0.9f, 1f) : UiKit.Card;
             GUI.Box(r, GUIContent.none, UiKit.Slice(fill, 14f, 14, empty ? UiKit.Red : UiKit.CardEdge, 2f));
             // one line, shrunk to fit if the name is long (no "Softdrin / ks" wrapping)
             GUI.Label(new Rect(r.x + 4f, r.y + 3f, r.width - 8f, 22f), name, FitLabel(UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter, true), name, r.width - 8f, 12));
-            GUI.Label(new Rect(r.x + 2f, r.y + 23f, r.width - 4f, 28f), count, UiKit.Label(22, empty ? UiKit.Red : UiKit.DarkGreen, TextAnchor.MiddleCenter, true));
+            string ctext = cold && !empty ? count + Lang.T(" lamig", " cold") : count;
+            GUI.Label(new Rect(r.x + 2f, r.y + 23f, r.width - 4f, 28f), ctext,
+                      FitLabel(UiKit.Label(22, empty ? UiKit.Red : cold ? UiKit.Blue : UiKit.DarkGreen, TextAnchor.MiddleCenter, true), ctext, r.width - 6f, 14));
             if (tap != null && Event.current.type == EventType.Repaint) tagTaps.Add((r, tap));
         }
 
@@ -1160,6 +1169,7 @@ namespace Carinderia
                 if (Builder.RiceCounter != null && Builder.RiceCounter.gameObject.activeInHierarchy) Builder.RiceCounter.DrawLabel();
                 if (Builder.Drinks != null && Builder.Drinks.gameObject.activeInHierarchy) Builder.Drinks.DrawLabel();
                 if (Builder.Gulaman != null && Builder.Gulaman.gameObject.activeInHierarchy) Builder.Gulaman.DrawLabel();
+                DrawGasGauge();
                 foreach (var t in Trays.Values) if (t.gameObject.activeInHierarchy) t.DrawLabel(SelectedItem == t.Recipe.id);
                 Spawner.DrawLabels();
                 Builder.DrawSeatLabels();

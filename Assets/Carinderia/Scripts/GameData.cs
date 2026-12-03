@@ -98,6 +98,7 @@ namespace Carinderia
             new IngredientDef("gulay_karekare", "Gulay pang-kare-kare", "Kare-kare vegetables", 50, true),
             new IngredientDef(SoftdrinksId,     "Softdrinks (12 bote)", "Softdrinks (12 bottles)", 150, false) { servingsPerPack = 12 },
             new IngredientDef(GulamanId,        "Sago't gulaman (10 baso)", "Sago't gulaman (10 cups)", 70, false) { servingsPerPack = 10 },
+            new IngredientDef("lpg",            "LPG tank (ekstra)",   "LPG tank (spare)",    350, false),
         };
 
         public static readonly List<RecipeDef> Recipes = new List<RecipeDef>
@@ -283,5 +284,9 @@ namespace Carinderia
         public bool hasExtinguisher;
         public string building = "";                                  // "renovation" / "restaurant" while builders work
         public int buildDaysLeft;
+        // ---- kitchen (GameManager.Kitchen.cs) ----
+        public float gas = 100f;                                      // LPG left in the tank (100 = full, 200 with the big tank)
+        public bool hasSteamer, hasFridge, bigTank;
+        public List<IntEntry> fridge = new List<IntEntry>();          // leftover servings kept overnight
     }
 }

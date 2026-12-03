@@ -149,6 +149,8 @@ namespace Carinderia
             d.staffCleaner = d.staffStocker = d.staffCook = d.staffWaiter = true;
             d.decorPlants = d.decorTv = d.decorLights = true;
             d.hasExtinguisher = true;
+            d.hasSteamer = d.hasFridge = d.bigTank = true;
+            d.gas = 200f;
             foreach (var id in new[] { "barangay", "business", "dti", "sanitary", "fire" }) if (!d.permits.Contains(id)) d.permits.Add(id);
             d.permitApps.Clear();
             foreach (var r in GameDatabase.Recipes) if (!d.unlockedRecipes.Contains(r.id)) d.unlockedRecipes.Add(r.id);

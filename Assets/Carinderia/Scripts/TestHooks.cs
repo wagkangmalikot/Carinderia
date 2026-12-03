@@ -30,6 +30,9 @@ namespace Carinderia
         }
         public UnityEngine.Vector2 Test_GuiPoint(UnityEngine.Vector3 world) => WorldPoint(world) ?? new UnityEngine.Vector2(-999f, -999f);
         public void Test_CloseFeedback() => CloseFeedback();
+        public bool Test_UseGas() => UseGasForBatch();
+        public void Test_StoreFridge() => StoreLeftoversInFridge();
+        public void Test_TakeFridge() => TakeLeftoversFromFridge();
         public void Test_Overnight() { AdvancePermitsAndBuilding(); Data.day++; }
         public string Test_ProgressBlocker(string upgrade) => ProgressBlocker(upgrade);
         public void Test_FillFeedback(int stars, string text) { feedbackStars = stars; feedbackText = text; }
