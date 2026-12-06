@@ -346,7 +346,7 @@ namespace Carinderia
         void OpenStall()
         {
             CurrentPhase = Phase.Service;
-            if (!floatSetToday) BaryaLeft = 150;   // the cashier (or day 1) set out the usual change
+            if (!floatSetToday) SetDefaultFloat();   // the cashier (or day 1) set out the usual change
             MeriendaToday = GameDatabase.Recipes.Any(r => r.merienda && IsUnlocked(r.id));
             ServiceTimeLeft = ServiceLength;
             warnedHourLeft = warnedLastCall = announcedMerienda = false;

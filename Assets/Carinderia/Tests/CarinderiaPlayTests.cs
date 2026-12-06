@@ -2527,13 +2527,20 @@ namespace Carinderia.Tests
             Assert.AreEqual(50, gm.Payment.Test_Due);
             Assert.AreEqual(0, gm.Payment.Test_BaryaToAsk, "asked already");
             GameManager.RealisticProgress = true;
-            gm.BaryaLeft = 3;
-            Assert.IsFalse(gm.Payment.Test_CanGive(5), "not enough coins left");
-            Assert.IsTrue(gm.Payment.Test_CanGive(50), "bills are always there");
+            gm.Cash.Clear();
+            gm.AddCash(1, 3);
+            gm.AddCash(50, 1);
+            Assert.IsFalse(gm.Payment.Test_CanGive(5), "no P5 coins in the drawer");
+            Assert.IsFalse(gm.Payment.Test_CanGive(20), "bills run out too");
+            Assert.IsTrue(gm.Payment.Test_CanMake(50));
+            Assert.IsFalse(gm.Payment.Test_CanMake(70));
             gm.Payment.TakeFromDrawer(50);
+            Assert.IsFalse(gm.Payment.Test_CanGive(50), "the only P50 is on the change tray");
             gm.Payment.Test_GiveCurrent();
             Assert.AreEqual(Modal.None, gm.ActiveModal);
-            Assert.AreEqual(13, gm.BaryaLeft, "their P6 and the P4 came in, nothing went out");
+            Assert.AreEqual(1, gm.CashCount(50), "one P50 out as change, one in with their payment");
+            Assert.AreEqual(3 + 6 + 4, gm.CashCount(1) + 5 * gm.CashCount(5), "their P6 and the P4 came in");
+            Assert.AreEqual(2, gm.CashCount(20), "their P96 came in as P50 + 2x P20 + coins");
             GameManager.RealisticProgress = false;
             yield return null;
         }

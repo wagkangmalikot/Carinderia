@@ -138,6 +138,7 @@ namespace Carinderia
         // ------------------------------------------------------------------ opening checklist
         static readonly string[] OpenTasks = { "sweep", "wipe", "trays", "gas", "float", "sign" };
         readonly HashSet<string> openTasksDone = new HashSet<string>();
+        bool gasOpenedByCooking;   // cooked in the morning: the gas is already open
         string openTaskDoing;
         float openTaskEnds;
         const float OpenTaskSeconds = 1.2f;
@@ -277,7 +278,7 @@ namespace Carinderia
         /// <summary>For tests: tick every task off at once.</summary>
         public void Test_FinishChecklist() { foreach (var t in OpenTasks) openTasksDone.Add(t); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
 
-        void ResetOpeningChecklist() { floatSetToday = false; openTasksDone.Clear(); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
+        void ResetOpeningChecklist() { floatSetToday = false; gasOpenedByCooking = false; openTasksDone.Clear(); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
 
         void DrawOpenChecklist(float w)
         {
@@ -306,7 +307,8 @@ namespace Carinderia
                     GUI.Label(br, Lang.T("Ginagawa...", "Doing it..."), UiKit.Label(19, Color.white, TextAnchor.MiddleCenter, true));
                 }
                 else if (isDone)
-                    GUI.Label(br, staff != null ? Lang.T("Ginawa ng ", "Done by ") + staff : Lang.T("Tapos!", "Done!"),
+                    GUI.Label(br, staff != null ? Lang.T("Ginawa ng ", "Done by ") + staff
+                                  : id == "gas" && gasOpenedByCooking ? Lang.T("Bukas na (nagluto ka)", "Already on (you cooked)") : Lang.T("Tapos!", "Done!"),
                               UiKit.Label(18, UiKit.DarkGreen, TextAnchor.MiddleCenter, true));
                 else
                 {

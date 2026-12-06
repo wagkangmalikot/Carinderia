@@ -42,6 +42,7 @@ namespace Carinderia
                 return false;
             }
             Data.gas -= GasPerBatch;
+            if (CurrentPhase == Phase.Prep && openTasksDone.Add("gas")) gasOpenedByCooking = true;   // you opened the gas to cook
             if (Data.gas < GasPerBatch && GetPantry(LpgId) == 0)
                 Toast(Lang.T("Paubos na ang gas! Bumili ng LPG tank sa Order.", "Gas is almost out! Buy an LPG tank in Order."));
             return true;

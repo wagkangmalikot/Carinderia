@@ -15,8 +15,18 @@ namespace Carinderia
     /// </summary>
     public partial class GameManager
     {
-        /// <summary>Coins (P1, P5, P10) in the cash drawer for change today (PaymentController.Barya.cs).</summary>
-        public int BaryaLeft { get; set; } = 150;
+        /// <summary>What's in the cash drawer today, per coin/bill (value -> how many). Change comes out of it, payments
+        /// go into it, and any of them can run out (PaymentController.Barya.cs).</summary>
+        public readonly Dictionary<int, int> Cash = new Dictionary<int, int>();
+        public int CashCount(int v) => Cash.TryGetValue(v, out int n) ? n : 0;
+        public void AddCash(int v, int n = 1) => Cash[v] = Mathf.Max(0, CashCount(v) + n);
+        public int CashTotal { get { int s = 0; foreach (var kv in Cash) s += kv.Key * kv.Value; return s; } }
+        /// <summary>The usual starting change when the cashier (or day 1) sets out the drawer: P590.</summary>
+        public void SetDefaultFloat()
+        {
+            Cash.Clear();
+            AddCash(100, 2); AddCash(50, 4); AddCash(20, 5); AddCash(10, 5); AddCash(5, 6); AddCash(1, 10);
+        }
         bool floatSetToday;
 
         // ---- shared
@@ -38,7 +48,7 @@ namespace Carinderia
         int floatTarget;
         readonly List<int> drawer = new List<int>();
         int floatDragValue;
-        static readonly int[] FloatMoney = { 50, 20, 10, 5, 1 };
+        static readonly int[] FloatMoney = { 100, 50, 20, 10, 5, 1 };
 
         // sign
         float signLift, signFlip;
@@ -66,7 +76,7 @@ namespace Carinderia
                 case "gas": valveTurned = 0f; igniteHeld = 0f; break;
                 case "float":
                     drawer.Clear();
-                    floatTarget = 100 + Random.Range(0, 11) * 10 + (Random.value < 0.5f ? 5 : 0);
+                    floatTarget = 300 + Random.Range(0, 31) * 10;   // P300-P600 of starting change
                     floatDragValue = 0;
                     break;
                 default: signLift = 0f; signFlip = 0f; break;
@@ -78,10 +88,10 @@ namespace Carinderia
         {
             if (openTaskDoing == null) return;
             if (openTaskDoing == "float")
-            {   // today's barya: the coins you put in (more coins = easier change)
-                int coins = 0;
-                foreach (var v in drawer) if (v < 20) coins += v;
-                BaryaLeft = drawer.Count > 0 ? coins : floatTarget;
+            {   // today's drawer: exactly the bills and coins you put in (a good mix makes change easier)
+                Cash.Clear();
+                if (drawer.Count > 0) foreach (var v in drawer) AddCash(v);
+                else SetDefaultFloat();
                 floatSetToday = true;
             }
             openTaskManual = false;
@@ -137,8 +147,8 @@ namespace Carinderia
                 case "trays": return Lang.T("I-drag ang bawat tray at sandok sa lugar nito sa counter", "Drag each tray and ladle to its place on the counter");
                 case "gas": return otStep == 0 ? Lang.T("Ikutin ang balbula ng tangke - i-drag paikot", "Turn the tank valve - drag around it")
                                                : Lang.T("Pindutin nang matagal para sindihan ang kalan", "Hold to light the stove");
-                case "float": return Lang.T("Eksaktong " + GameDatabase.Peso(floatTarget) + " sa kaha - mas maraming barya, mas madaling magsukli",
-                                           "Exactly " + GameDatabase.Peso(floatTarget) + " in the drawer - more coins make change easier");
+                case "float": return Lang.T("Eksaktong " + GameDatabase.Peso(floatTarget) + " sa kaha - halu-haluin ang pera at barya para may maisukli",
+                                           "Exactly " + GameDatabase.Peso(floatTarget) + " in the drawer - mix bills and coins so you can make change");
                 default: return otStep == 0 ? Lang.T("I-drag pataas ang karatula sa sabitan", "Drag the sign up onto the hook")
                                             : Lang.T("I-swipe pakanan para baligtarin: BUKAS!", "Swipe right to flip it: OPEN!");
             }

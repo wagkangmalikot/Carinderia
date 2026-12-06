@@ -49,13 +49,14 @@ namespace Carinderia
         static float CoinSize(int v) => v == 1 ? 0.8f : v == 5 ? 0.87f : v == 10 ? 0.93f : 1f;
 
         /// <summary>True if a screen point (GUI units) is on the payment panels, so drawer taps under them are ignored.</summary>
-        public bool IsOnPanel(Vector2 gui) => topPanel.Contains(gui) || bottomPanel.Contains(gui) || moneyRow.Contains(gui);
+        public bool IsOnPanel(Vector2 gui) => topPanel.Contains(gui) || bottomPanel.Contains(gui) || moneyRow.Contains(gui)
+                                              || new Rect(moneyRow.x, moneyRow.y - 52f, moneyRow.width, 52f).Contains(gui);
 
         /// <summary>Tapped a coin/bill in the 3D cash drawer.</summary>
         public void TakeFromDrawer(int value)
         {
             if (customer == null) return;
-            if (!CanGive(value)) { Sfx.Play("wrong"); feedback = Lang.T("Ubos na ang barya! Humingi ng barya sa customer.", "Out of coins! Ask the customer for coins."); return; }
+            if (!CanGive(value)) { Sfx.Play("wrong"); feedback = Lang.T("Ubos na ang " + GameDatabase.Peso(value) + " sa kaha!", "No more " + GameDatabase.Peso(value) + " in the drawer!"); return; }
             given.Add(value);
             Sfx.Play(value >= 50 ? "tap" : "coin", 0.6f);
             feedback = "";
@@ -323,6 +324,7 @@ namespace Carinderia
                 GUI.enabled = can;
                 if (GUI.Button(b, GUIContent.none, UiKit.Button(UiKit.Card, 20))) TakeFromDrawer(v);
                 GUI.enabled = true;
+                DrawCountBadge(b, v);
                 if (v == suggest)
                     GUI.Box(new Rect(b.center.x - 46f, b.y - 22f, 92f, 26f), Lang.T("ITO", "THIS"), UiKit.Button(UiKit.Orange, 16));
                 var tex = MoneyPic(v);
@@ -344,8 +346,7 @@ namespace Carinderia
             if (GUI.Button(new Rect(bottomPanel.x + 214f, bottomPanel.y + 8f, 200f, 72f), Lang.T("Ulitin", "Clear"), UiKit.Button(UiKit.Gray, 26)))
             { given.Clear(); ChangeEdited(); }
             GUI.enabled = true;
-            DrawBaryaControls(new Rect(bottomPanel.x + 428f, bottomPanel.y + 8f, pw - 428f - 334f, 72f),
-                              new Rect(moneyRow.xMax - 280f, moneyRow.y - 40f, 280f, 34f));
+            DrawBaryaControls(new Rect(moneyRow.x, moneyRow.y - 52f, pw, 44f));
             if (customer == null) return;   // handed over candy
             bool ready = hide || left == 0 || due == 0;
             var giveR = new Rect(bottomPanel.xMax - 320f, bottomPanel.y + 8f, 320f, 72f);
