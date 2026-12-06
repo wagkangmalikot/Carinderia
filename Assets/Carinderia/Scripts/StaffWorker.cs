@@ -34,6 +34,36 @@ namespace Carinderia
         float workTime = WorkTime;
         Vector3 faceAt = new Vector3(float.NaN, 0f, 0f);
 
+        // ---- Tamad: now and then (realistic, while open) a staff member slacks off — sits, plays on their phone —
+        //      and does nothing until you tap them ("Gisingin!"). Then they get back to work: "Opo, boss!"
+        public bool Lazy { get; private set; }
+        float nextLazyAt = -1f;
+        string lazyLine;
+        static readonly string[] LazyFil = { "Nagse-cellphone...", "Zzz... natutulog", "Nakikipagkwentuhan...", "Nagmemeryenda..." };
+        static readonly string[] LazyEn = { "On their phone...", "Zzz... dozing off", "Chatting...", "Having a snack..." };
+
+        public void Wake()
+        {
+            if (!Lazy) return;
+            Lazy = false;
+            nextLazyAt = Time.time + UnityEngine.Random.Range(60f, 130f);
+            Sfx.Play("tap");
+            GameManager.Instance.FloatText(transform.position + Vector3.up * 2.1f, Lang.T("Opo, boss!", "Yes, boss!"), UiKit.DarkGreen, "staff");
+        }
+
+        void UpdateLazy(GameManager gm)
+        {
+            if (!GameManager.RealisticProgress || gm.CurrentPhase != Phase.Service || gm.TutorialActive) { if (gm.CurrentPhase != Phase.Service) Lazy = false; return; }
+            if (nextLazyAt < 0f) nextLazyAt = Time.time + UnityEngine.Random.Range(40f, 100f);
+            if (!Lazy && (state == State.Idle || state == State.Returning) && Time.time >= nextLazyAt)
+            {
+                Lazy = true;
+                int i = UnityEngine.Random.Range(0, LazyFil.Length);
+                lazyLine = Lang.T(LazyFil[i], LazyEn[i]);
+                state = State.Returning;   // drifts home and slacks there
+            }
+        }
+
         public void Init(StaffRole role, Vector3 homePos, Transform visualRoot)
         {
             Role = role;
@@ -51,6 +81,8 @@ namespace Carinderia
             if (gm == null) return;
             bool working = gm.CurrentPhase == Phase.Prep || gm.CurrentPhase == Phase.Service;
             float dt = Time.deltaTime;
+            UpdateLazy(gm);
+            if (Lazy) working = false;   // tamad: ignores the work until you tap them
 
             switch (state)
             {
@@ -78,7 +110,8 @@ namespace Carinderia
             bool walking = (state == State.Walking || state == State.Returning) && (transform.position - (state == State.Walking ? target : home)).sqrMagnitude > 0.001f;
             if (anim != null)
             {
-                if (state != State.Working || !anim.Play(workClip)) anim.Play(state == State.Working ? "Work" : walking ? "Walk" : "Idle");
+                if (Lazy && !walking) anim.Play("Idle");
+                else if (state != State.Working || !anim.Play(workClip)) anim.Play(state == State.Working ? "Work" : walking ? "Walk" : "Idle");
             }
             else if (visual != null)
             {
@@ -215,9 +248,13 @@ namespace Carinderia
             }
             var r = gm.HeadCookPick();
             if (r == null) return false;
+            // the cook's own stoves first (realistic: burners 3+); your two only if the cook has none
+            bool hasOwn = false;
+            foreach (var b in gm.Burners) if (b != null && b.gameObject.activeInHierarchy && gm.IsStaffStove(b)) hasOwn = true;
             foreach (var b in gm.Burners)
             {
                 if (b == null || !b.gameObject.activeInHierarchy || b.State != BurnerState.Empty) continue;
+                if (hasOwn && !gm.IsStaffStove(b)) continue;
                 var bb = b;
                 Set(StandNear(b.transform.position, 0.75f), () => gm.StaffCook(bb, r), () => bb.State == BurnerState.Empty && gm.HeadCookPick() == r,
                     "Chop", 2f, b.transform.position);
@@ -319,8 +356,14 @@ namespace Carinderia
 
         public void DrawLabel()
         {
-            if (state != State.Working) return;
             var gm = GameManager.Instance;
+            if (Lazy)
+            {   // the slacker: what they're doing instead, and a button to get them moving
+                if (gm.WorldButton(transform.position + Vector3.up * 2.0f, "staff", gm.CompactLabels ? "Zzz" : lazyLine + Lang.T("  Gisingin!", "  Wake up!"), UiKit.Orange))
+                    Wake();
+                return;
+            }
+            if (state != State.Working) return;
             if (gm.CompactLabels) return;   // zoomed out: you can see them working
             string text = workClip == "Wash" ? Lang.T("Naghuhugas...", "Washing...")
                         : workClip == "Chop" ? Lang.T("Naghihiwa...", "Chopping...")

@@ -2447,6 +2447,37 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T77_StaffStoves_Tending_Chores()
+        {
+            GameManager.RealisticProgress = true;
+            gm.Test_GoToStall();
+            if (gm.TutorialActive) gm.EndTutorial();
+            gm.Data.burners = 3;
+            gm.Builder.ApplyUpgrades(gm.Data);
+            yield return null;
+            // two stoves are yours; the 3rd is the head cook's
+            Assert.IsFalse(gm.IsStaffStove(gm.Burners[0]));
+            Assert.IsFalse(gm.IsStaffStove(gm.Burners[1]));
+            Assert.IsTrue(gm.IsStaffStove(gm.Burners[2]));
+            gm.OpenRecipePicker(gm.Burners[2]);
+            Assert.AreEqual(Modal.None, gm.ActiveModal, "you can't cook on the cook's stove");
+            gm.OpenRecipePicker(gm.Burners[0]);
+            Assert.AreEqual(Modal.RecipePicker, gm.ActiveModal);
+            gm.ActiveModal = Modal.None;
+
+            // rice: wash the bigas and pour the water first, then it cooks
+            gm.AddPantry(GameDatabase.RiceIngredientId, 1);
+            bool cooked = false;
+            Assert.IsTrue(gm.PlayerWashRice(() => cooked = true));
+            Assert.AreEqual(GameManager.ChoreKind.Rice, gm.CurrentChore);
+            yield return null;   // draws the rice screen
+            gm.Test_FinishChore();
+            Assert.IsTrue(cooked);
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            GameManager.RealisticProgress = false;
+        }
+
+        [UnityTest]
         public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
         {
             gm.Test_GoToStall();

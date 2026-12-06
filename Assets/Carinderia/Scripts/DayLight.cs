@@ -14,9 +14,9 @@ namespace Carinderia
         public float DayT { get; private set; }
 
         struct Look { public Color sun, ambient, sky; public float intensity, pitch, yaw; }
-        static readonly Look Morning = new Look { sun = new Color(1f, 0.93f, 0.82f), ambient = new Color(0.55f, 0.57f, 0.6f), sky = new Color(0.6f, 0.8f, 0.97f), intensity = 0.95f, pitch = 32f, yaw = -60f };
-        static readonly Look Noon    = new Look { sun = new Color(1f, 0.97f, 0.92f), ambient = new Color(0.58f, 0.57f, 0.55f), sky = new Color(0.48f, 0.75f, 0.98f), intensity = 1.0f, pitch = 62f, yaw = -20f };
-        static readonly Look Late    = new Look { sun = new Color(1f, 0.8f, 0.58f),  ambient = new Color(0.6f, 0.52f, 0.47f), sky = new Color(0.98f, 0.7f, 0.48f), intensity = 1.0f, pitch = 30f, yaw = 25f };
+        static readonly Look Morning = new Look { sun = new Color(1f, 0.93f, 0.82f), ambient = new Color(0.45f, 0.46f, 0.5f), sky = new Color(0.55f, 0.76f, 0.95f), intensity = 0.82f, pitch = 32f, yaw = -60f };
+        static readonly Look Noon    = new Look { sun = new Color(1f, 0.97f, 0.92f), ambient = new Color(0.47f, 0.46f, 0.44f), sky = new Color(0.44f, 0.71f, 0.96f), intensity = 0.86f, pitch = 62f, yaw = -20f };
+        static readonly Look Late    = new Look { sun = new Color(1f, 0.8f, 0.58f),  ambient = new Color(0.5f, 0.42f, 0.38f), sky = new Color(0.96f, 0.66f, 0.44f), intensity = 0.86f, pitch = 30f, yaw = 25f };
         static readonly Look Dusk    = new Look { sun = new Color(1f, 0.62f, 0.45f), ambient = new Color(0.45f, 0.41f, 0.5f),  sky = new Color(0.45f, 0.36f, 0.62f), intensity = 0.6f, pitch = 14f, yaw = 40f };
 
         public void Setup(Camera camera, Vector3[] lampPositions)

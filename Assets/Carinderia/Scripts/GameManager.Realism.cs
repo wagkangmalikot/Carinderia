@@ -36,7 +36,7 @@ namespace Carinderia
         /// <summary>Pots the hired cook still has to wash and chop for (just for show: the food is already cooking).</summary>
         public int PrepRequests { get; set; }
         /// <summary>The washing screen is open (GameManager.Wash.cs).</summary>
-        public bool Washing => ActiveModal == Modal.Wash;
+        public bool Washing => ActiveModal == Modal.Wash && choreKind == ChoreKind.Plate;
 
         /// <summary>Wash the dishes in the lababo: opens the washing screen (scrub each plate).
         /// instant = all done right away (the cleaner already spent the time at the sink, and tests).</summary>
@@ -144,6 +144,40 @@ namespace Carinderia
             foreach (var u in Data.utang)
                 if (u.value > 0) parts.Add(RegularName(u.id) + " " + GameDatabase.Peso(u.value) + Lang.T(" (Araw ", " (Day ") + UtangSinceDay(u.id) + ")");
             return string.Join("  ·  ", parts);
+        }
+
+        /// <summary>The Listahan screen (tap "Utang ₱X" on the top bar): every suki who owes you, how much, since when,
+        /// and how many times they've put it off.</summary>
+        void DrawListahan(float w)
+        {
+            float pw = Mathf.Min(820f, w - 40f), ph = 600f;
+            var r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
+            if (UiKit.PanelWithHeader(r, Lang.T("Listahan", "Tab list"), Lang.T("Kabuuang utang: ", "Total owed: ") + GameDatabase.Peso(UtangTotal), UiKit.Red, "coin"))
+            { ActiveModal = Modal.None; return; }
+            float x = r.x + 28f, lw = pw - 56f, y = r.y + 108f;
+            if (UtangTotal <= 0)
+            {
+                GUI.Label(new Rect(x, y, lw, 60f), Lang.T("Walang may utang. ", "Nobody owes you. "), UiKit.Label(24, UiKit.Muted, TextAnchor.MiddleCenter, true));
+                return;
+            }
+            foreach (var u in Data.utang)
+            {
+                if (u.value <= 0) continue;
+                var row = new Rect(x, y, lw, 76f);
+                UiKit.RowCard(row);
+                UiKit.DrawIcon(new Rect(row.x + 14f, row.y + 18f, 40f, 40f), "staff", UiKit.Brown);
+                GUI.Label(new Rect(row.x + 66f, row.y + 6f, lw - 280f, 34f), RegularName(u.id), UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleLeft, true));
+                int skips = UtangSkips(u.id);
+                string info = Lang.T("Mula Araw ", "Since day ") + UtangSinceDay(u.id)
+                            + (skips > 0 ? Lang.T("  ·  Ipinagpaliban: " + skips + "x", "  ·  Put off: " + skips + "x") : "")
+                            + Lang.T("  ·  babayaran sa susunod na punta", "  ·  pays on their next visit");
+                GUI.Label(new Rect(row.x + 66f, row.y + 40f, lw - 280f, 28f), info, FitLabel(UiKit.Label(16, UiKit.Muted, TextAnchor.MiddleLeft), info, lw - 280f, 12));
+                GUI.Label(new Rect(row.xMax - 200f, row.y, 186f, 76f), GameDatabase.Peso(u.value), UiKit.Label(30, UiKit.Red, TextAnchor.MiddleRight, true));
+                y += 84f;
+                if (y > r.yMax - 90f) break;
+            }
+            GUI.Label(new Rect(x, r.yMax - 64f, lw, 40f), Lang.T("Tip: ang kahera ang maniningil kapag dumating sila.", "Tip: a cashier collects when they come back."),
+                      UiKit.Label(17, UiKit.Muted, TextAnchor.MiddleCenter));
         }
 
         /// <summary>Upgrades: who still owes you (only shown when someone does).</summary>

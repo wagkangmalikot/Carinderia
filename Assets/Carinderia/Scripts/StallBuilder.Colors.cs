@@ -10,8 +10,8 @@ namespace Carinderia
     /// </summary>
     public partial class StallBuilder
     {
-        static readonly Color WarmFloor = new Color(0.93f, 0.82f, 0.64f);
-        static readonly Color WarmTile = new Color(0.82f, 0.55f, 0.39f);
+        static readonly Color WarmFloor = new Color(0.86f, 0.68f, 0.48f);
+        static readonly Color WarmTile = new Color(0.72f, 0.4f, 0.27f);
         static readonly Color[] ChairColors =
         {
             new Color(0.93f, 0.36f, 0.32f),   // red

@@ -74,8 +74,8 @@ namespace Carinderia
 
             // Kitchen: 2 burners → 3rd burner → kitchen extension (4th and 5th)
             int kLv = Data.kitchenExt ? 2 : Data.burners >= 3 ? 1 : 0;
-            if (kLv == 0) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("Ikatlong kalan", "3rd stove burner"), 1500, () => Data.burners = 3);
-            else if (kLv == 1) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("Dagdag na kusina: ika-4 at ika-5 na kalan", "Kitchen extension: 4th and 5th burners"), KitchenExtCost, BuyKitchenExt,
+            if (kLv == 0) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, RealisticProgress ? Lang.T("Kalan ng kusinero (ika-3)", "Head cook's stove (3rd)") : Lang.T("Ikatlong kalan", "3rd stove burner"), 1500, () => Data.burners = 3);
+            else if (kLv == 1) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, (RealisticProgress ? Lang.T("Dagdag na kusina: 2 pang kalan ng kusinero", "Kitchen extension: 2 more head cook stoves") : Lang.T("Dagdag na kusina: ika-4 at ika-5 na kalan", "Kitchen extension: 4th and 5th burners")), KitchenExtCost, BuyKitchenExt,
                                          null, ProgressBlocker("kitchenExt") != null, ProgressBlocker("kitchenExt"));
             else y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("5 kalan", "5 burners"), 0, null);
 

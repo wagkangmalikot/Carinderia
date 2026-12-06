@@ -17,6 +17,51 @@ namespace Carinderia
 
         float timer;
         Renderer potContents;
+
+        // ---- Tending the pot (realistic): while it cooks, the pot needs you now and then — stir it, lower the
+        //      flame, add sabaw. Tap the pot within a few seconds; ignore it and the dish loses a star.
+        //      Pots the head cook started are looked after by the cook.
+        public bool ByStaff { get; private set; }
+        string tend;
+        float tendUntil, nextTendAt;
+        const float TendWindow = 4.5f;
+        public string TendNeed => tend;
+        static bool TendingOn => GameManager.RealisticProgress && GameManager.Instance != null && !GameManager.Instance.TutorialActive;
+        static readonly string[] Tends = { "stir", "flame", "sabaw" };
+        public static string TendText(string t) => t == "stir" ? Lang.T("HALUIN!", "STIR!") : t == "flame" ? Lang.T("HINAAN ANG APOY!", "LOWER THE FLAME!") : Lang.T("LAGYAN NG SABAW!", "ADD BROTH!");
+
+        /// <summary>You looked after the pot in time.</summary>
+        public void Tend()
+        {
+            if (tend == null) return;
+            var gm = GameManager.Instance;
+            gm.FloatText(transform.position + Vector3.up * 1.3f, Lang.T("Ayos!", "Nice!"), UiKit.DarkGreen, "check");
+            Sfx.Play(tend == "sabaw" ? "pour" : "cook_good", 0.6f);
+            tend = null;
+            nextTendAt = Time.time + Random.Range(5f, 8f);
+        }
+
+        void UpdateTending()
+        {
+            if (!TendingOn || ByStaff || State != BurnerState.Cooking) { tend = null; return; }
+            if (tend == null)
+            {
+                if (Time.time >= nextTendAt && timer > 2.5f)
+                {
+                    tend = Tends[Random.Range(0, Tends.Length)];
+                    tendUntil = Time.time + TendWindow;
+                    Sfx.Play("bell", 0.4f);
+                }
+            }
+            else if (Time.time > tendUntil)
+            {   // ignored: a star less
+                tend = null;
+                Stars = Mathf.Max(1, Stars - 1);
+                nextTendAt = Time.time + Random.Range(5f, 8f);
+                Sfx.Play("cook_miss", 0.6f);
+                GameManager.Instance.Toast(Lang.T("Napabayaan ang " + Recipe.name + "! (-1 bituin)", "You neglected the " + Recipe.name + "! (-1 star)"));
+            }
+        }
         static readonly Color EmptyColor = new Color(0.25f, 0.25f, 0.25f);
         static readonly Color BurntColor = new Color(0.08f, 0.08f, 0.08f);
 
@@ -36,7 +81,8 @@ namespace Carinderia
             if (State == BurnerState.Cooking)
             {
                 timer -= Time.deltaTime;
-                if (timer <= 0f) { State = BurnerState.Done; timer = DoneWindow; Sfx.Play("food_ready"); }
+                UpdateTending();
+                if (timer <= 0f) { State = BurnerState.Done; timer = DoneWindow; tend = null; Sfx.Play("food_ready"); }
             }
             else if (State == BurnerState.Done)
             {
@@ -60,6 +106,7 @@ namespace Carinderia
                     gm.OpenRecipePicker(this);
                     break;
                 case BurnerState.Cooking:
+                    if (tend != null) { Tend(); break; }
                     gm.Toast(Recipe.name + Lang.T(" niluluto pa... ", " still cooking... ") + Mathf.CeilToInt(timer) + "s");
                     break;
                 case BurnerState.Done:
@@ -81,12 +128,15 @@ namespace Carinderia
             if (State == BurnerState.Done || State == BurnerState.Burnt) OnTapped();
         }
 
-        public void StartCooking(RecipeDef r, int stars)
+        public void StartCooking(RecipeDef r, int stars, bool byStaff = false)
         {
             Recipe = r;
             Stars = stars;
             timer = r.cookSeconds;
             State = BurnerState.Cooking;
+            ByStaff = byStaff;
+            tend = null;
+            nextTendAt = Time.time + Mathf.Clamp(r.cookSeconds * 0.25f, 3f, 6f);
         }
 
         /// <summary>At closing, anything still cooking or done goes to the tray.</summary>
@@ -103,6 +153,8 @@ namespace Carinderia
             Recipe = null;
             Stars = 0;
             timer = 0f;
+            tend = null;
+            ByStaff = false;
             UpdateVisual();
         }
 
@@ -131,6 +183,15 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null || (State != BurnerState.Empty && Recipe == null)) return;
+            if (State == BurnerState.Cooking && tend != null)
+            {   // the pot needs you: a pulsing button over it with what to do and how long you have
+                float left = Mathf.Max(0f, tendUntil - Time.time);
+                string icon = tend == "sabaw" ? "pot" : tend == "flame" ? "clock" : "pot";
+                if (gm.WorldButton(transform.position + Vector3.up * Mathf.Max(0.95f, labelHeight * 0.95f), icon,
+                                   gm.CompactLabels ? "!" : TendText(tend) + "  " + Mathf.CeilToInt(left) + "s",
+                                   left < 1.5f ? UiKit.Red : UiKit.Orange))
+                    Tend();
+            }
             if (State != BurnerState.Empty)
             {
                 // The dish's picture and name stay over the pot until it's taken off (players forgot what was cooking)

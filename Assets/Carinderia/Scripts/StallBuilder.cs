@@ -172,11 +172,11 @@ namespace Carinderia
                 lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
             light.color = new Color(1f, 0.96f, 0.9f);
-            light.intensity = 1.05f;
+            light.intensity = 0.9f;
             light.shadows = Performance.Web ? LightShadows.Hard : LightShadows.Soft;   // soft shadows are slow in browsers
             light.shadowStrength = 0.45f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.66f, 0.64f, 0.62f);
+            RenderSettings.ambientLight = new Color(0.54f, 0.52f, 0.5f);
         }
 
         // =====================================================================
@@ -265,30 +265,38 @@ namespace Carinderia
             }
             BuildDrinkStation(new Vector3(0f, floor + 0.94f, -2.57f), 1f);
 
-            // Kitchen: two work tables, stove A (2 burners), stove B (3rd burner upgrade), rice pot, LPG
+            // The back of the stall, left to right:
+            //   HUGASAN (dishwashing corner): the lababo, walled off from the kitchen by a low partition
+            //   prep table: the sangkalan, and the head cook's stove (the 3rd burner upgrade)
+            //   your table: your stove (2 burners) and the rice pot; the LPG tank at the end
             Vector3 tableScale = new Vector3(2f, 1f, 1.6f);
-            ModelLibrary.Spawn("WorkTable", root, new Vector3(-2.1f, floor, 2.2f), 180f, tableScale);
-            ModelLibrary.Spawn("WorkTable", root, new Vector3(1.6f, floor, 2.2f), 180f, tableScale);
+            ModelLibrary.Spawn("WorkTable", root, new Vector3(-1.0f, floor, 2.2f), 180f, tableScale);   // prep + cook's stove
+            ModelLibrary.Spawn("WorkTable", root, new Vector3(1.6f, floor, 2.2f), 180f, tableScale);    // your stove + rice
             float tableTop = floor + 0.8f;
             float potY = tableTop + 0.16f * K;
-            ModelLibrary.Spawn("GasStove", root, new Vector3(-2.1f, tableTop, 2.2f), 180f, kScale);
-            var stoveB = ModelLibrary.Spawn("GasStove", root, new Vector3(0.95f, tableTop, 2.2f), 180f, kScale);
+            ModelLibrary.Spawn("GasStove", root, new Vector3(1.15f, tableTop, 2.2f), 180f, kScale);      // yours
+            var stoveB = ModelLibrary.Spawn("GasStove", root, new Vector3(-0.55f, tableTop, 2.2f), 180f, kScale);   // the cook's
             ModelLibrary.Spawn("LPGTank", root, new Vector3(3.5f, floor, 2.4f), 180f, Vector3.one * 1.3f);
             LpgTankPos = root.TransformPoint(new Vector3(3.5f, floor, 2.4f));
 
-            // Prep and dishes: the sangkalan between stove B and the rice pot, the lababo between the two tables
-            var board = ModelLibrary.Spawn("CuttingBoard", root, new Vector3(1.85f, tableTop, 2.15f), 180f, Vector3.one * 1.3f);
-            var sink = ModelLibrary.Spawn("Sink", root, new Vector3(-0.25f, floor, 2.35f), 180f, Vector3.one);
-            BoardPos = root.TransformPoint(new Vector3(1.85f, tableTop, 2.15f));
-            BoardSpot = root.TransformPoint(new Vector3(1.85f, floor, 1.55f));
-            SinkPos = root.TransformPoint(new Vector3(-0.25f, floor + 0.85f, 2.35f));
-            SinkSpot = root.TransformPoint(new Vector3(-0.25f, floor, 1.75f));
+            // Prep: the sangkalan at the left end of the prep table
+            var board = ModelLibrary.Spawn("CuttingBoard", root, new Vector3(-1.65f, tableTop, 2.15f), 180f, Vector3.one * 1.3f);
+            BoardPos = root.TransformPoint(new Vector3(-1.65f, tableTop, 2.15f));
+            BoardSpot = root.TransformPoint(new Vector3(-1.65f, floor, 1.55f));
+            // Dishwashing corner: the lababo in the back-left corner, a partition between it and the kitchen,
+            // and a tiled splash wall so it reads as its own place
+            var sink = ModelLibrary.Spawn("Sink", root, new Vector3(-2.95f, floor, 2.35f), 180f, Vector3.one);
+            Box("Hugasan partition", new Vector3(-2.3f, floor + 0.65f, 2.3f), new Vector3(0.08f, 1.3f, 1.3f), new Color(0.36f, 0.62f, 0.66f), root);
+            Box("Hugasan partition cap", new Vector3(-2.3f, floor + 1.32f, 2.3f), new Vector3(0.14f, 0.05f, 1.36f), new Color(0.95f, 0.85f, 0.55f), root);
+            Box("Hugasan floor mat", new Vector3(-2.95f, floor + 0.012f, 1.75f), new Vector3(0.9f, 0.02f, 0.5f), new Color(0.32f, 0.5f, 0.7f), root);
+            SinkPos = root.TransformPoint(new Vector3(-2.95f, floor + 0.85f, 2.35f));
+            SinkSpot = root.TransformPoint(new Vector3(-2.95f, floor, 1.75f));
             HasPrepStations = board != null && sink != null;
             Owner = OwnerActor.Create(root);
 
-            gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(-2.6f, potY, 2.24f), 0.65f));
-            gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(-1.6f, potY, 2.24f), 0.65f));
-            var b3 = MakeModelBurner("Kalan 3", new Vector3(0.45f, potY, 2.24f), 0.65f);
+            gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(0.65f, potY, 2.24f), 0.65f));
+            gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(1.65f, potY, 2.24f), 0.65f));
+            var b3 = MakeModelBurner("Kalan 3", new Vector3(-1.05f, potY, 2.24f), 0.65f);
             gm.Burners.Add(b3);
             thirdBurnerObjects.Add(b3.gameObject);
             if (stoveB != null) thirdBurnerObjects.Add(stoveB);
@@ -595,7 +603,7 @@ namespace Carinderia
             Destroy(b.GetComponent<Collider>());
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(1.3f, 0.5f, 1.1f);   // generous tap target over the whole tabletop
-            go.AddComponent<Tappable>().onTap = () => GameManager.Instance.WipeTable(t);
+            go.AddComponent<Tappable>().onTap = () => GameManager.Instance.PlayerWipeTable(t);   // the rag mini-game
             return go;
         }
 
@@ -610,7 +618,7 @@ namespace Carinderia
             Destroy(napkin.GetComponent<Collider>());
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(0.9f, 0.5f, 0.9f);
-            go.AddComponent<Tappable>().onTap = () => GameManager.Instance.SweepLitter(go);
+            go.AddComponent<Tappable>().onTap = () => GameManager.Instance.PlayerSweep(go);   // the walis mini-game
             litter.Add(go);
             return go;
         }
@@ -929,13 +937,13 @@ namespace Carinderia
                 else if (t.stained)
                 {
                     if (gm.WorldButton(at, "broom", compact ? null : Lang.T("Punasan", "Wipe table"), UiKit.Blue))
-                        gm.WipeTable(t);
+                        gm.PlayerWipeTable(t);
                 }
             }
             foreach (var l in LitterItems.ToList())
                 if (l != null && gm.WorldButton(l.transform.position + Vector3.up * (compact ? 0.4f : 0.5f), "broom",
                                                 compact ? null : Lang.T("Walisin", "Sweep"), UiKit.Orange))
-                    gm.SweepLitter(l);
+                    gm.PlayerSweep(l);
         }
 
         Burner MakeModelBurner(string name, Vector3 pos, float labelHeight)

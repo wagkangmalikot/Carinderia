@@ -89,9 +89,15 @@ namespace Carinderia
                 else gm.Toast(Lang.T("Walang bigas! Bumili sa \"Umorder\".", "No rice! Buy some with \"Order\"."));
                 return;
             }
-            StartCooking();
-            gm.Toast(Cups > 0 ? Lang.T("Nagsaing ng reserbang 1 kilo...", "Cooking 1 kilo of reserve rice...")
-                              : Lang.T("Nagsaing ng 1 kilo...", "Cooking 1 kilo of rice..."));
+            System.Action cook = () =>
+            {
+                if (cooking || gm.GetPantry(GameDatabase.RiceIngredientId) <= 0) return;
+                StartCooking();
+                gm.Toast(Cups > 0 ? Lang.T("Nagsaing ng reserbang 1 kilo...", "Cooking 1 kilo of reserve rice...")
+                                  : Lang.T("Nagsaing ng 1 kilo...", "Cooking 1 kilo of rice..."));
+            };
+            if (gm.PlayerWashRice(cook)) return;   // realistic: wash the bigas and measure the water first
+            cook();
         }
 
         /// <summary>For the rice cook staff: pot is low (2 cups or less), not cooking, and there is bigas.</summary>

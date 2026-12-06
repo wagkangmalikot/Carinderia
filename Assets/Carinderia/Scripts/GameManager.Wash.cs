@@ -4,15 +4,28 @@ using UnityEngine;
 namespace Carinderia
 {
     /// <summary>
-    /// Washing the dishes by hand (until you hire a cleaner, who does it for you at the lababo):
-    /// a dirty plate sits in the soapy basin; tap "Kuskusin!" to scrub — the sponge goes round, bubbles rise,
-    /// the dirt fades — and after 3 scrubs the clean plate flies to the rack. Close any time: the rest stay dirty.
+    /// Chores done by hand (until staff take them over), as little mini-games:
+    ///  - WASH a plate: rub the dirt off with the sponge (drag your finger over the spots), then hold BANLAWAN to
+    ///    rinse it under the faucet; the clean plate goes to the rack and the next dirty one comes up.
+    ///  - WIPE a table: rub the stains off with the basahan (rag).
+    ///  - SWEEP: drag the walis over the crumbs and wrappers.
+    ///  - RICE: wash the bigas (rub the cloudy water clear), then hold to pour water up to the line, then it cooks.
+    /// Close any time: what's left stays dirty. Staff (the cleaner) do all of these for you.
     /// </summary>
     public partial class GameManager
     {
-        public const int ScrubsPerPlate = 3;
-        int washTotal, washDone, scrubs;
-        float lastScrubAt = -10f, plateDoneAt = -10f, washFinishedAt = -1f;
+        public enum ChoreKind { Plate, Table, Sweep, Rice }
+        public const int ScrubsPerPlate = 1;   // tests: Scrub() finishes one plate
+
+        ChoreKind choreKind;
+        System.Action choreDone;              // Table / Sweep: what finishing does
+        readonly List<Vector3> choreSpots = new List<Vector3>();   // x, y (stage space), dirt 0..1
+        bool choreRinsing;
+        float choreRinse, choreLastRubSfx, plateDoneAt = -10f, washFinishedAt = -1f, choreSince;
+        Vector2 chorePointer = new Vector2(-999f, -999f);
+        bool choreDragging;
+        int washTotal, washDone;
+        const float RinseSeconds = 0.9f;
 
         static readonly Dictionary<string, Texture2D> washPics = new Dictionary<string, Texture2D>();
         static Texture2D WashPic(string n)
@@ -21,132 +34,321 @@ namespace Carinderia
             return t;
         }
 
+        // ------------------------------------------------------------------ opening
         void OpenWashScreen()
         {
             washTotal = sinkPlates;
             washDone = 0;
-            scrubs = 0;
             washFinishedAt = -1f;
-            lastScrubAt = plateDoneAt = -10f;
-            ActiveModal = Modal.Wash;
+            plateDoneAt = -10f;
+            StartChore(ChoreKind.Plate, null);
             Sfx.Play("pour");
             if (Builder != null && Builder.Owner != null && Builder.HasPrepStations)
                 Builder.Owner.Show(Builder.SinkSpot, Builder.SinkPos, "Wash");   // you, at the lababo
         }
 
+        /// <summary>The player wipes a table: the rag mini-game (realistic), or straight away.</summary>
+        public void PlayerWipeTable(DiningTable t)
+        {
+            if (t == null) return;
+            if (!RealisticProgress || TutorialActive || ActiveModal != Modal.None || t.DirtyPlates > 0 || !t.stained) { WipeTable(t); return; }
+            StartChore(ChoreKind.Table, () => WipeTable(t));
+        }
+
+        /// <summary>The player cooks rice: wash the bigas and measure the water first (realistic).</summary>
+        public bool PlayerWashRice(System.Action thenCook)
+        {
+            if (!RealisticProgress || TutorialActive || ActiveModal != Modal.None) return false;
+            StartChore(ChoreKind.Rice, thenCook);
+            return true;
+        }
+
+        /// <summary>The player sweeps a mess: the walis mini-game (realistic), or straight away.</summary>
+        public void PlayerSweep(GameObject item)
+        {
+            if (item == null) return;
+            if (!RealisticProgress || TutorialActive || ActiveModal != Modal.None) { SweepLitter(item); return; }
+            StartChore(ChoreKind.Sweep, () => SweepLitter(item));
+        }
+
+        void StartChore(ChoreKind kind, System.Action done)
+        {
+            choreKind = kind;
+            choreDone = done;
+            choreRinsing = false;
+            choreRinse = 0f;
+            choreSince = Time.unscaledTime;
+            choreDragging = false;
+            NewChoreSpots();
+            ActiveModal = Modal.Wash;
+        }
+
+        /// <summary>Dirt for a fresh plate / table / floor: spots scattered over the middle of the stage.</summary>
+        void NewChoreSpots()
+        {
+            choreSpots.Clear();
+            int n = choreKind == ChoreKind.Plate || choreKind == ChoreKind.Rice ? 6 : choreKind == ChoreKind.Table ? 5 : 7;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * 2.39996f + Random.value * 0.6f;   // golden-angle spread
+                bool round = choreKind == ChoreKind.Plate || choreKind == ChoreKind.Rice;
+                float d = round ? 30f + 55f * Mathf.Sqrt((i + 0.5f) / n) : 40f + 120f * Mathf.Sqrt((i + 0.5f) / n);
+                choreSpots.Add(new Vector3(Mathf.Cos(a) * d * (round ? 1f : 1.6f), Mathf.Sin(a) * d * (choreKind == ChoreKind.Rice ? 0.4f : 0.7f), 1f));
+            }
+        }
+
         void CloseWashScreen()
         {
+            bool plates = choreKind == ChoreKind.Plate;
             ActiveModal = Modal.None;
             if (Builder != null && Builder.Owner != null) Builder.Owner.Hide();
-            if (washDone > 0)
+            if (plates && washDone > 0)
                 Toast(Lang.T("Nahugasan ang " + washDone + " pinggan.", "Washed " + washDone + (washDone == 1 ? " plate." : " plates.")));
         }
 
-        /// <summary>One scrub (the big button; also used by tests).</summary>
+        bool ChoreDirtGone { get { foreach (var s in choreSpots) if (s.z > 0.02f) return false; return true; } }
+
+        /// <summary>For tests: finish the current plate (rub + rinse) at once.</summary>
         public void Scrub()
         {
             if (!Washing || sinkPlates <= 0 || washFinishedAt > 0f) return;
-            scrubs++;
-            lastScrubAt = Time.unscaledTime;
-            Sfx.Play("tap", 0.7f);
-            if (scrubs < ScrubsPerPlate) return;
-            scrubs = 0;
+            for (int i = 0; i < choreSpots.Count; i++) choreSpots[i] = new Vector3(choreSpots[i].x, choreSpots[i].y, 0f);
+            PlateDone();
+        }
+
+        /// <summary>For tests: finish whatever chore is open (table, sweep, rice: rub and pour done).</summary>
+        public void Test_FinishChore()
+        {
+            if (ActiveModal != Modal.Wash) return;
+            if (choreKind == ChoreKind.Plate) { Scrub(); return; }
+            for (int i = 0; i < choreSpots.Count; i++) choreSpots[i] = new Vector3(choreSpots[i].x, choreSpots[i].y, 0f);
+            FinishOtherChore();
+        }
+
+        public ChoreKind CurrentChore => choreKind;
+
+        void PlateDone()
+        {
             sinkPlates--;
             washDone++;
             plateDoneAt = Time.unscaledTime;
             Sfx.Play("clean");
+            choreRinsing = false;
+            choreRinse = 0f;
             if (sinkPlates <= 0) washFinishedAt = Time.unscaledTime;   // closes by itself in a moment
+            else NewChoreSpots();
         }
 
+        void FinishOtherChore()
+        {
+            var done = choreDone;
+            choreDone = null;
+            ActiveModal = Modal.None;
+            done?.Invoke();
+        }
+
+        // ------------------------------------------------------------------ the screen
         void DrawWashScreen(float w)
         {
             if (washFinishedAt > 0f && Time.unscaledTime - washFinishedAt > 1.1f) { CloseWashScreen(); return; }
+            bool plate = choreKind == ChoreKind.Plate;
+            bool rice = choreKind == ChoreKind.Rice;
+            bool twoStep = plate || rice;
             float pw = Mathf.Min(900f, w - 60f), ph = 600f;
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f + 20f, pw, ph);
-            if (UiKit.PanelWithHeader(r, Lang.T("Hugasan", "Wash the dishes"),
-                                      Lang.T("Pinggan ", "Plate ") + Mathf.Min(washDone + 1, washTotal) + Lang.T(" ng ", " of ") + washTotal,
-                                      UiKit.Teal, "broom"))
-            { CloseWashScreen(); return; }
+            string title = plate ? Lang.T("Hugasan", "Wash the dishes") : rice ? Lang.T("Magsaing", "Cook rice") : choreKind == ChoreKind.Table ? Lang.T("Punasan ang mesa", "Wipe the table") : Lang.T("Walisin", "Sweep");
+            string sub = plate ? Lang.T("Pinggan ", "Plate ") + Mathf.Min(washDone + 1, washTotal) + Lang.T(" ng ", " of ") + washTotal
+                               : Lang.T("I-drag ang daliri sa dumi", "Drag your finger over the mess");
+            if (UiKit.PanelWithHeader(r, title, sub, UiKit.Teal, "broom")) { if (plate) CloseWashScreen(); else { ActiveModal = Modal.None; choreDone = null; } return; }
             float pad = 30f, x = r.x + pad, lw = pw - 2f * pad, y = r.y + 100f;
             float t = Time.unscaledTime;
 
-            // ---- the sink: basin, plate, dirt, sponge, bubbles; the rack of clean plates on the right
-            var stage = new Rect(x, y, lw, 300f);
+            var stage = new Rect(x, y, lw, 330f);
             GUI.Box(stage, GUIContent.none, UiKit.Slice(UiKit.Paper, 22f, 22, UiKit.CardEdge, 3f));
-            var basinR = new Rect(stage.x + 20f, stage.y - 10f, 420f, 320f);
-            Tex(basinR, WashPic("basin"));
-            Vector2 pc = new Vector2(basinR.center.x, basinR.center.y + 8f);
-            float since = t - lastScrubAt;
-            bool scrubbing = since < 0.45f;
-            bool haveDirty = sinkPlates > 0 && washFinishedAt < 0f;
+            Vector2 center = twoStep ? new Vector2(stage.x + 230f, stage.center.y + 6f) : stage.center;
 
-            if (haveDirty)
+            // ---- the thing being cleaned
+            if (plate)
             {
-                float jiggle = scrubbing ? Mathf.Sin(t * 50f) * 2f : 0f;
-                Tex(new Rect(pc.x - 95f + jiggle, pc.y - 95f, 190f, 190f), WashPic("plate"));
-                float dirt = 1f - (float)scrubs / ScrubsPerPlate;   // dirt fades with each scrub
-                for (int i = 0; i < 7; i++)
+                Tex(new Rect(stage.x + 20f, stage.y - 4f, 420f, 330f), WashPic("basin"));
+                if (washFinishedAt < 0f) Tex(new Rect(center.x - 100f, center.y - 100f, 200f, 200f), WashPic("plate"));
+            }
+            else if (rice)
+            {   // the kaldero with bigas; the water rises as you pour
+                Tex(new Rect(center.x - 150f, center.y - 150f, 300f, 300f), WashPic("kaldero"));
+                for (int i = 0; i < 28; i++)
+                    Blob(new Vector2(center.x - 80f + Mathf.Repeat(i * 41.3f, 160f), center.y - 10f + Mathf.Repeat(i * 17.7f, 30f)), 9f, new Color(0.98f, 0.97f, 0.9f));
+                if (choreRinsing)
                 {
-                    float a = i * 0.9f + washDone * 1.3f, d = 22f + (i % 3) * 18f;
-                    var c = new Vector2(pc.x + Mathf.Cos(a) * d, pc.y + Mathf.Sin(a) * d * 0.8f);
-                    Blob(c, 14f + (i % 2) * 8f, new Color(0.55f, 0.36f, 0.2f, 0.85f * dirt));
+                    float k = Mathf.Clamp01(choreRinse / RinseSeconds);
+                    GUI.color = new Color(0.6f, 0.82f, 1f, 0.55f);
+                    GUI.DrawTexture(new Rect(center.x - 96f, center.y + 18f - k * 40f, 192f, 8f + k * 40f), Solid(Color.white));
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(new Rect(center.x + 96f, center.y - 22f, 16f, 3f), Solid(UiKit.Red));   // the line to fill to
                 }
-                // sponge: circles over the plate, faster right after a scrub
-                float spin = t * (scrubbing ? 14f : 2.2f);
-                var sp = new Vector2(pc.x + Mathf.Cos(spin) * 42f, pc.y + Mathf.Sin(spin) * 30f - (scrubbing ? 0f : 4f));
-                Tex(new Rect(sp.x - 50f, sp.y - 50f, 100f, 100f), WashPic("sponge"));
             }
-            // bubbles: a few always, lots while scrubbing
-            int nb = scrubbing ? 14 : 4;
-            for (int i = 0; i < nb; i++)
+            else if (choreKind == ChoreKind.Table)
             {
-                float life = Mathf.Repeat(t * (scrubbing ? 1.6f : 0.6f) + i / (float)nb, 1f);
-                float bx = pc.x - 120f + Mathf.Repeat(i * 37.7f, 240f) + Mathf.Sin(t * 3f + i) * 6f;
-                float by = pc.y + 60f - life * 150f;
-                Blob(new Vector2(bx, by), 8f + life * 14f, new Color(1f, 1f, 1f, 0.75f * (1f - life)));
+                var top = new Rect(stage.x + 40f, stage.y + 30f, stage.width - 80f, stage.height - 60f);
+                GUI.Box(top, GUIContent.none, UiKit.Slice(new Color(0.78f, 0.56f, 0.36f), 26f, 26, new Color(0.55f, 0.36f, 0.2f), 4f));
+                for (int i = 1; i < 6; i++)   // wood grain
+                    GUI.DrawTexture(new Rect(top.x + 20f, top.y + i * top.height / 6f, top.width - 40f, 2f), Solid(new Color(0.66f, 0.45f, 0.27f)));
+            }
+            else
+            {
+                var floor = new Rect(stage.x + 10f, stage.y + 10f, stage.width - 20f, stage.height - 20f);
+                GUI.DrawTexture(floor, Solid(new Color(0.84f, 0.66f, 0.5f)));
+                for (float tx = floor.x; tx < floor.xMax; tx += 80f)   // tiles
+                    GUI.DrawTexture(new Rect(tx, floor.y, 2f, floor.height), Solid(new Color(0.7f, 0.52f, 0.38f)));
+                for (float ty = floor.y; ty < floor.yMax; ty += 80f)
+                    GUI.DrawTexture(new Rect(floor.x, ty, floor.width, 2f), Solid(new Color(0.7f, 0.52f, 0.38f)));
             }
 
-            // the rack: clean plates standing in a row
-            var rack = new Rect(stage.xMax - 360f, stage.y + 40f, 330f, 220f);
-            GUI.Box(new Rect(rack.x, rack.yMax - 26f, rack.width, 18f), GUIContent.none, UiKit.Slice(UiKit.CardEdge, 9f, 9));
-            int shown = Mathf.Min(washDone, 10);
-            float flyK = Mathf.Clamp01((t - plateDoneAt) / 0.45f);
-            for (int i = 0; i < shown; i++)
-            {
-                bool flying = i == shown - 1 && flyK < 1f;
-                Vector2 target = new Vector2(rack.x + 30f + i * 29f, rack.yMax - 110f);
-                Vector2 pos = flying ? Vector2.Lerp(pc, target, flyK) - new Vector2(0f, Mathf.Sin(flyK * Mathf.PI) * 80f) : target;
-                // a plate standing on its edge: the round picture squeezed thin
-                var pr = new Rect(pos.x - 14f, pos.y - 60f, 28f, 120f);
-                if (flying) pr = new Rect(pos.x - Mathf.Lerp(95f, 14f, flyK), pos.y - Mathf.Lerp(95f, 60f, flyK),
-                                          Mathf.Lerp(190f, 28f, flyK), Mathf.Lerp(190f, 120f, flyK));
-                GUI.DrawTexture(pr, WashPic("plate") ?? Texture2D.whiteTexture, ScaleMode.StretchToFill);
-            }
-            if (washDone > 10) GUI.Label(new Rect(rack.x, rack.y - 30f, rack.width, 28f), "+" + (washDone - 10),
-                                         UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleRight, true));
-            y += 316f;
+            // ---- dirt: brown sauce on plates, stains on the table, crumbs and wrappers on the floor
+            if (washFinishedAt < 0f && !choreRinsing)
+                for (int i = 0; i < choreSpots.Count; i++)
+                {
+                    var s = choreSpots[i];
+                    if (s.z <= 0.02f) continue;
+                    var c = new Vector2(center.x + s.x, center.y + s.y);
+                    if (choreKind == ChoreKind.Sweep && i % 3 == 0)
+                    {   // a wrapper: a small tilted card
+                        var m = GUI.matrix; var pv = new Vector3(c.x, c.y, 0f);
+                        GUI.matrix = m * Matrix4x4.Translate(pv) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, i * 37f)) * Matrix4x4.Translate(-pv);
+                        GUI.color = new Color(1f, 1f, 1f, s.z);
+                        GUI.Box(new Rect(c.x - 22f, c.y - 14f, 44f, 28f), GUIContent.none, UiKit.Slice(i % 2 == 0 ? new Color(0.95f, 0.4f, 0.35f) : new Color(0.4f, 0.6f, 0.95f), 4f, 4));
+                        GUI.color = Color.white;
+                        GUI.matrix = m;
+                    }
+                    else
+                    {
+                        Color dc = rice ? new Color(0.85f, 0.85f, 0.82f) : choreKind == ChoreKind.Sweep ? new Color(0.55f, 0.4f, 0.25f) : choreKind == ChoreKind.Table ? new Color(0.42f, 0.25f, 0.12f) : new Color(0.55f, 0.36f, 0.2f);
+                        float size = (twoStep ? 26f : 38f) + (i % 3) * 10f;
+                        Blob(c, size, new Color(dc.r, dc.g, dc.b, 0.85f * s.z));
+                        if (choreKind == ChoreKind.Sweep) Blob(c + new Vector2(14f, 8f), size * 0.5f, new Color(dc.r, dc.g, dc.b, 0.85f * s.z));
+                    }
+                }
 
-            // ---- progress: scrubs on this plate, plates done
-            float dotS = 28f, dotsW = ScrubsPerPlate * dotS + (ScrubsPerPlate - 1) * 10f, dx = r.center.x - dotsW / 2f;
-            for (int i = 0; i < ScrubsPerPlate; i++)
-                GUI.Box(new Rect(dx + i * (dotS + 10f), y, dotS, dotS), GUIContent.none, UiKit.Slice(i < scrubs ? UiKit.Teal : UiKit.CardEdge, 14f, 14));
-            GUI.Label(new Rect(x, y - 2f, 300f, 32f), Lang.T("Malinis: ", "Clean: ") + washDone + " / " + washTotal,
-                      UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleLeft, true));
-            GUI.Label(new Rect(r.xMax - pad - 330f, y - 2f, 330f, 32f), Lang.T("Tip: ang tagalinis ang maghuhugas", "Tip: a cleaner washes for you"),
-                      UiKit.Label(16, UiKit.Muted, TextAnchor.MiddleRight));
-
-            // ---- the big scrub button
-            var btn = new Rect(x, r.yMax - 120f, lw, 96f);
-            if (washFinishedAt > 0f)
+            // ---- rubbing: drag over the dirt
+            var e = Event.current;
+            bool inStage = stage.Contains(e.mousePosition);
+            if (washFinishedAt < 0f && !choreRinsing)
             {
-                GUI.Box(btn, GUIContent.none, UiKit.Button(UiKit.Green, 30));
-                GUI.Label(btn, Lang.T("Malinis lahat!", "All clean!"), UiKit.Label(34, Color.white, TextAnchor.MiddleCenter, true));
-                return;
+                if ((e.type == EventType.MouseDown && inStage) || (e.type == EventType.MouseDrag && choreDragging))
+                {
+                    if (e.type == EventType.MouseDown) choreDragging = true;
+                    float moved = e.type == EventType.MouseDrag ? e.delta.magnitude : 6f;
+                    chorePointer = e.mousePosition;
+                    bool hit = false;
+                    for (int i = 0; i < choreSpots.Count; i++)
+                    {
+                        var s = choreSpots[i];
+                        if (s.z <= 0f) continue;
+                        var c = new Vector2(center.x + s.x, center.y + s.y);
+                        if ((c - chorePointer).sqrMagnitude > 60f * 60f) continue;
+                        s.z = Mathf.Max(0f, s.z - moved * 0.012f);
+                        choreSpots[i] = s;
+                        hit = true;
+                    }
+                    if (hit && t - choreLastRubSfx > 0.18f)
+                    {
+                        choreLastRubSfx = t;
+                        Sfx.Play(choreKind == ChoreKind.Plate ? "clean" : "tap", 0.35f);
+                    }
+                    e.Use();
+                    if (ChoreDirtGone)
+                    {
+                        choreDragging = false;
+                        if (twoStep) { choreRinsing = true; choreRinse = 0f; Sfx.Play("serve", 0.5f); }
+                        else { Sfx.Play("clean"); FinishOtherChore(); return; }
+                    }
+                }
+                if (e.type == EventType.MouseUp) choreDragging = false;
             }
-            if (GUI.Button(btn, GUIContent.none, UiKit.Button(UiKit.Teal, 34))) Scrub();
-            UiKit.DrawIcon(new Rect(btn.center.x - 130f, btn.y + 24f, 48f, 48f), "broom", Color.white);
-            GUI.Label(new Rect(btn.center.x - 70f, btn.y, 260f, btn.height - 6f), Lang.T("Kuskusin!", "Scrub!"),
-                      UiKit.Label(36, Color.white, TextAnchor.MiddleLeft, true));
+
+            // the tool under your finger: sponge, rag or broom
+            bool showTool = choreDragging || (inStage && washFinishedAt < 0f && !choreRinsing);
+            Vector2 tp = choreDragging ? chorePointer : (inStage ? e.mousePosition : center + new Vector2(Mathf.Cos(t * 2f) * 50f, Mathf.Sin(t * 2f) * 30f));
+            if (washFinishedAt < 0f && !choreRinsing)
+            {
+                if (choreKind == ChoreKind.Plate) Tex(new Rect(tp.x - 48f, tp.y - 48f, 96f, 96f), WashPic("sponge"));
+                else if (rice) Blob(tp, 70f, new Color(0.96f, 0.8f, 0.65f, 0.9f));   // your hand swishing the bigas
+                else if (choreKind == ChoreKind.Table)
+                {
+                    GUI.Box(new Rect(tp.x - 44f, tp.y - 30f, 88f, 60f), GUIContent.none, UiKit.Slice(new Color(0.95f, 0.9f, 0.75f), 10f, 10, new Color(0.8f, 0.72f, 0.55f), 2f));
+                    GUI.DrawTexture(new Rect(tp.x - 40f, tp.y - 6f, 80f, 3f), Solid(new Color(0.85f, 0.5f, 0.45f)));
+                }
+                else UiKit.DrawIcon(new Rect(tp.x - 46f, tp.y - 70f, 92f, 92f), "broom", new Color(0.55f, 0.38f, 0.2f));
+                if (!showTool)   // a hint: a finger going round
+                    GUI.Label(new Rect(stage.x, stage.yMax - 40f, stage.width, 34f), Lang.T("I-drag ang daliri sa dumi!", "Drag your finger over the dirt!"),
+                              UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleCenter, true));
+            }
+            // bubbles while rubbing a plate
+            if (twoStep && choreDragging)
+                for (int i = 0; i < 10; i++)
+                {
+                    float life = Mathf.Repeat(t * 1.6f + i / 10f, 1f);
+                    Blob(new Vector2(tp.x - 60f + Mathf.Repeat(i * 37.7f, 120f), tp.y - life * 110f), 8f + life * 14f, new Color(1f, 1f, 1f, 0.75f * (1f - life)));
+                }
+
+            // ---- rinse (plates): hold under the faucet
+            if (twoStep && choreRinsing && washFinishedAt < 0f)
+            {
+                var faucet = new Rect(center.x - 14f, stage.y + 6f, 28f, 46f);
+                GUI.Box(faucet, GUIContent.none, UiKit.Slice(new Color(0.7f, 0.72f, 0.76f), 8f, 8));
+                var btn = new Rect(stage.xMax - 330f, stage.y + 110f, 300f, 110f);
+                bool holding = GUI.RepeatButton(btn, GUIContent.none, UiKit.Button(UiKit.Blue, 30));
+                GUI.Label(btn, rice ? Lang.T("Hawakan: LAGYAN NG TUBIG", "Hold: ADD WATER") : Lang.T("Hawakan: BANLAWAN", "Hold: RINSE"),
+                          UiKit.Label(rice ? 22 : 26, Color.white, TextAnchor.MiddleCenter, true));
+                if (holding && e.type == EventType.Repaint) choreRinse += Time.unscaledDeltaTime;
+                if (holding)
+                    for (int i = 0; i < 8; i++)   // the water
+                    {
+                        float life = Mathf.Repeat(t * 3f + i / 8f, 1f);
+                        Blob(new Vector2(center.x + Mathf.Sin(i * 1.7f) * 8f, faucet.yMax + life * (center.y - faucet.yMax)), 12f, new Color(0.6f, 0.82f, 1f, 0.8f));
+                    }
+                var bar = new Rect(btn.x, btn.yMax + 12f, btn.width, 18f);
+                GUI.Box(bar, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 9f, 9));
+                GUI.Box(new Rect(bar.x, bar.y, Mathf.Max(18f, bar.width * Mathf.Clamp01(choreRinse / RinseSeconds)), bar.height), GUIContent.none, UiKit.Slice(UiKit.Blue, 9f, 9));
+                if (choreRinse >= RinseSeconds) { if (plate) PlateDone(); else { Sfx.Play("pour"); FinishOtherChore(); return; } }
+            }
+
+            // ---- the rack: clean plates standing in a row
+            if (plate)
+            {
+                var rack = new Rect(stage.xMax - 360f, stage.y + 60f, 330f, 220f);
+                if (!choreRinsing) GUI.Box(new Rect(rack.x, rack.yMax - 26f, rack.width, 18f), GUIContent.none, UiKit.Slice(UiKit.CardEdge, 9f, 9));
+                int shown = choreRinsing ? 0 : Mathf.Min(washDone, 10);
+                float flyK = Mathf.Clamp01((t - plateDoneAt) / 0.45f);
+                for (int i = 0; i < shown; i++)
+                {
+                    bool flying = i == shown - 1 && flyK < 1f;
+                    Vector2 target = new Vector2(rack.x + 30f + i * 29f, rack.yMax - 110f);
+                    Vector2 pos = flying ? Vector2.Lerp(center, target, flyK) - new Vector2(0f, Mathf.Sin(flyK * Mathf.PI) * 80f) : target;
+                    var pr = new Rect(pos.x - 14f, pos.y - 60f, 28f, 120f);
+                    if (flying) pr = new Rect(pos.x - Mathf.Lerp(95f, 14f, flyK), pos.y - Mathf.Lerp(95f, 60f, flyK), Mathf.Lerp(190f, 28f, flyK), Mathf.Lerp(190f, 120f, flyK));
+                    var pt = WashPic("plate");
+                    if (pt != null) GUI.DrawTexture(pr, pt, ScaleMode.StretchToFill);
+                }
+            }
+            y += 346f;
+
+            // ---- progress line and steps
+            float left = 0f; foreach (var s in choreSpots) left += s.z;
+            float pct = choreSpots.Count > 0 ? 1f - left / choreSpots.Count : 1f;
+            var pb = new Rect(x, y, lw, 30f);
+            GUI.Box(pb, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 15f, 15));
+            float fill = twoStep && choreRinsing ? 1f : pct;
+            GUI.Box(new Rect(pb.x, pb.y, Mathf.Max(30f, pb.width * fill), pb.height), GUIContent.none, UiKit.Slice(UiKit.Teal, 15f, 15));
+            string step = washFinishedAt > 0f ? Lang.T("Malinis lahat!", "All clean!")
+                        : plate ? (choreRinsing ? Lang.T("2. Banlawan sa gripo", "2. Rinse under the faucet") : Lang.T("1. Kuskusin ang dumi gamit ang espongha", "1. Scrub the dirt off with the sponge"))
+                        : rice ? (choreRinsing ? Lang.T("2. Lagyan ng tubig hanggang sa guhit", "2. Add water up to the line") : Lang.T("1. Hugasan ang bigas (kuskusin ang malabong tubig)", "1. Wash the rice (swish the cloudy water)"))
+                        : choreKind == ChoreKind.Table ? Lang.T("Punasan ang mantsa gamit ang basahan", "Wipe the stains off with the rag")
+                        : Lang.T("Walisin ang kalat", "Sweep up the mess");
+            GUI.Label(pb, step, UiKit.Label(19, Color.white, TextAnchor.MiddleCenter, true));
+            if (plate)
+                GUI.Label(new Rect(x, y + 40f, lw, 30f), Lang.T("Malinis: ", "Clean: ") + washDone + " / " + washTotal + Lang.T("   ·   Tip: ang tagalinis ang maghuhugas", "   ·   Tip: a cleaner washes for you"),
+                          UiKit.Label(17, UiKit.Muted, TextAnchor.MiddleCenter));
         }
 
         static void Tex(Rect r, Texture2D tex) { if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit); }

@@ -126,7 +126,7 @@ namespace Carinderia
             if (!UseGasForBatch()) return false;
             foreach (var kv in r.ingredients) AddPantry(kv.Key, -kv.Value);
             MenuToday.Add(r.id);
-            b.StartCooking(r, GetMastery(r.id) >= 10 ? 3 : 2);   // steady 2 stars; 3 once the dish is well practised
+            b.StartCooking(r, GetMastery(r.id) >= 10 ? 3 : 2, true);   // steady 2 stars; 3 once the dish is well practised
             Sfx.Play(r.merienda ? "fry" : "sizzle", 0.6f);
             Toast(Lang.T("Nagluto ang kusinero ng " + r.name + ".", "Your head cook is cooking " + r.name + "."));
             return true;

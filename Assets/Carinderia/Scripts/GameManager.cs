@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -663,8 +663,18 @@ namespace Carinderia
         // =====================================================================
         // Cooking
         // =====================================================================
+        /// <summary>Realistic: you have two stoves; the ones added after that are the head cook's.</summary>
+        public bool IsStaffStove(Burner b) => RealisticProgress && b != null && Burners.IndexOf(b) >= 2;
+
         public void OpenRecipePicker(Burner b)
         {
+            if (IsStaffStove(b))
+            {
+                Sfx.Play("wrong");
+                Toast(Data.staffHeadCook ? Lang.T("Kalan ito ng kusinero - siya ang nagluluto dito.", "This is the head cook's stove - they cook here.")
+                                         : Lang.T("Kalan ito ng kusinero. Mag-hire ng kusinero para magamit ito.", "This is the head cook's stove. Hire a head cook to use it."));
+                return;
+            }
             pickerBurner = b;
             ActiveModal = Modal.RecipePicker;
         }
@@ -1266,6 +1276,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.MiniGame) { var m = BeginFit(w, 830f); MiniGame.DrawModal(w); EndFit(m); }
             else if (ActiveModal == Modal.Wash) { var m = BeginFit(w, 660f); DrawWashScreen(w); EndFit(m); }
             else if (ActiveModal == Modal.Handbook) DrawHandbook(w);
+            else if (ActiveModal == Modal.Listahan) { var m = BeginFit(w, 640f); DrawListahan(w); EndFit(m); }
             else if (ActiveModal == Modal.OpenChecklist) { var m = BeginFit(w, 112f + 6 * 76f + 130f); DrawOpenChecklist(w); EndFit(m); }
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);   // not scaled: its panels are hit-tested against raw taps
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
@@ -1392,6 +1403,14 @@ namespace Carinderia
             string money = GameDatabase.Peso(Data.money);
             float mw = UiKit.PillWidth(money, true);
             UiKit.PillBox(new Rect(w - M - TopH - 12f - mw, py, mw, ph), "coin", money);
+            if (RealisticProgress && UtangTotal > 0)
+            {   // who owes you: tap for the list
+                string ut = Lang.T("Utang ", "Owed ") + GameDatabase.Peso(UtangTotal);
+                var us = UiKit.Button(UiKit.Red, 18);
+                float uw = us.CalcSize(new GUIContent(ut)).x + 24f;
+                if (GUI.Button(new Rect(w - M - TopH - 12f - mw - 12f - uw, py + 4f, uw, ph - 8f), ut, us) && ActiveModal == Modal.None)
+                { ActiveModal = Modal.Listahan; Sfx.Play("tap"); }
+            }
             if (UiKit.RoundButton(SettingsRect, UiKit.Purple, Sfx.Muted ? "mute" : "sound")) settingsOpen = !settingsOpen;
         }
 

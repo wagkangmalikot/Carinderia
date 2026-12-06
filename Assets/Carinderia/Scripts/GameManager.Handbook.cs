@@ -70,6 +70,8 @@ namespace Carinderia
 "· Mini-game: bawat hakbang (hiwain, igisa, haluin, pakuluan...) ay may gumagalaw na karayom. Tap ang TAP! kapag nasa BERDE. Makikita mo rin ang hakbang na ginagawa - ang kutsilyo, kawali, sandok at kaldero.\n" +
 "· Unang hakbang: hugasan at hiwain ang sangkap (ang kusinero ang gagawa nito kapag may tagasaing o kusinero ka).\n" +
 "· Bituin: walang mintis = 3 bituin, isang mintis = 2, higit pa = 1. Mas maraming bituin = mas masaya ang customer at mas malaki ang tip. Habang nagluluto ka ng parehong ulam, lumalapad ang berde.\n" +
+"· Habang nakasalang, ALAGAAN ang kaldero: lalabas ang \"HALUIN!\", \"HINAAN ANG APOY!\" o \"LAGYAN NG SABAW!\" - tap ang kaldero sa loob ng ilang segundo, o bababa ang bituin.\n" +
+"· 2 kalan ang sa iyo. Ang dagdag na kalan (upgrade) ay para sa KUSINERO (staff).\n" +
 "· Kapag \"Luto na!\", tap ang KALDERO para ilipat sa tray. Pagkalipas ng 15 segundo, MASUSUNOG ito!\n" +
 "· GAS: bawat luto ay gumagamit ng LPG (tingnan ang % sa tangke sa kusina). Kapag naubos, ikakabit ang ekstrang tangke. Walang ekstra = hindi makakaluto. Bumili ng \"LPG tank\" sa Order.\n" +
 "· Sukat ng ulam (Upgrades): Tipid = +2 serving pero mas maliit na tip; Busog = 1 serving bawas pero mas masaya ang customer.",
@@ -78,6 +80,8 @@ namespace Carinderia
 "· Mini-game: each step (chop, saute, stir, simmer...) has a moving needle. Tap TAP! when it's on GREEN. You see the step acted out - the knife, pan, ladle and pot.\n" +
 "· The first step is washing and chopping (your cook does it once you hire a rice cook or head cook).\n" +
 "· Stars: no misses = 3 stars, one miss = 2, more = 1. More stars = happier customers and bigger tips. Cooking the same dish often widens the green zone.\n" +
+"· While it cooks, LOOK AFTER the pot: \"STIR!\", \"LOWER THE FLAME!\" or \"ADD BROTH!\" pops up - tap the pot within a few seconds or the dish loses a star.\n" +
+"· Two stoves are yours. The extra stoves (upgrades) belong to the HEAD COOK (staff).\n" +
 "· When it says \"Ready!\", tap the POT to move it to the tray. After 15 seconds it BURNS!\n" +
 "· GAS: every batch uses LPG (see the % on the tank in the kitchen). When it runs out the spare tank goes on. No spare = no cooking. Buy an \"LPG tank\" in Order.\n" +
 "· Portion size (Upgrades): Small = 2 more servings but smaller tips; Big = 1 serving less but happier customers." },
@@ -86,12 +90,14 @@ namespace Carinderia
                 titleFil = "Kanin", titleEn = "Rice",
                 bodyFil =
 "Halos lahat ng customer ay may kanin! Tap ang RICE POT sa kusina para magsaing.\n\n" +
+"· Bago magsaing: HUGASAN ang bigas (i-drag ang daliri sa malabong tubig) at LAGYAN NG TUBIG hanggang sa guhit.\n" +
 "· 1 kilo ng bigas = 8 tasa ng kanin (P12 bawat tasa).\n" +
 "· Matagal magsaing - magsaing ULIT bago maubos. Kapag may kanin pa sa display, ang bagong luto ay nagiging RESERBA sa kaldero at kusang ilalagay kapag naubos ang display.\n" +
 "· Lumalamig ang kanin sa display. Ang malamig na kanin ay mas mababa ang bituin. Ang reserba sa kaldero ay mainit pa.\n" +
 "· Ang tagasaing (staff) ang magsasaing para sa iyo kapag paubos na.",
                 bodyEn =
 "Almost every customer wants rice! Tap the RICE POT in the kitchen to cook rice.\n\n" +
+"· Before cooking: WASH the rice (drag your finger over the cloudy water) and ADD WATER up to the line.\n" +
 "· 1 kilo of rice = 8 cups (P12 a cup).\n" +
 "· Rice takes a while - cook MORE before it runs out. If the display still has rice, the new pot becomes a RESERVE that refills the display by itself.\n" +
 "· Rice on the display cools down. Cold rice gets fewer stars. The reserve in the pot stays warm.\n" +
@@ -139,7 +145,8 @@ namespace Carinderia
 "May customer na kakain DITO, may TAKE-OUT.\n\n" +
 "· Pagkatapos kumain, may naiiwang PINGGAN at mantsa sa mesa. Tap ang button sa mesa: ligpitin ang pinggan, tapos punasan ang mesa. Walisin din ang kalat sa sahig.\n" +
 "· Malinis na kainan = mas malaking tip. Madumi = take-out na lang sila at bababa ang reputasyon.\n" +
-"· May bilang ang malinis na PINGGAN. Ang niligpit ay napupunta sa lababo. Tap ang HUGASAN (kaliwa) at KUSKUSIN ang bawat pinggan (3 kuskos). Walang malinis na pinggan = take-out na lang ang customer.\n" +
+"· Ikaw mismo ang naglilinis: PUNASAN ang mesa (i-drag ang basahan sa mantsa) at WALISIN ang kalat (i-drag ang walis).\n" +
+"· May bilang ang malinis na PINGGAN. Ang niligpit ay napupunta sa lababo (sa sariling sulok sa likod). Tap ang HUGASAN: kuskusin ang dumi gamit ang espongha, tapos hawakan ang BANLAWAN. Walang malinis na pinggan = take-out na lang ang customer.\n" +
 "· TAKE-OUT: gumagamit ng SUPOT (bilhin sa Order). Walang supot = magrereklamo sila.\n" +
 "· Minsan humihingi ang kumakain ng \"Isa pa!\" (kanin o ulam) - dagdag na benta.\n" +
 "· Ang TAGALINIS (staff) ang magliligpit, magpupunas, magwawalis at maghuhugas.",
@@ -147,7 +154,8 @@ namespace Carinderia
 "Some customers eat HERE, some TAKE OUT.\n\n" +
 "· After eating they leave a PLATE and a stain on the table. Tap the button over the table: clear the plates, then wipe the table. Sweep any mess on the floor too.\n" +
 "· A clean dining area = bigger tips. Dirty = they take it to go and your reputation drops.\n" +
-"· You have a set number of clean PLATES. Cleared plates go to the sink. Tap WASH (left) and SCRUB each plate (3 scrubs). No clean plates = the customer takes it to go.\n" +
+"· You clean by hand: WIPE the table (drag the rag over the stains) and SWEEP the mess (drag the broom).\n" +
+"· You have a set number of clean PLATES. Cleared plates go to the sink (its own corner at the back). Tap WASH: scrub the dirt off with the sponge, then hold RINSE. No clean plates = the customer takes it to go.\n" +
 "· TAKE-OUT uses a PACK (buy them in Order). No packs = they complain.\n" +
 "· Diners sometimes ask for \"One more!\" (rice or ulam) - an extra sale.\n" +
 "· A CLEANER (staff) clears, wipes, sweeps and washes for you." },
@@ -193,6 +201,7 @@ namespace Carinderia
 "· KAHERA: bayad at sukli, at naniningil ng utang (kailangan: business permit at 150 na customer).\n" +
 "· KUSINERO: nagluluto ng ulam na paubos na, at naglilipat ng lutong kaldero sa tray (kailangan: renobasyon at sanitary permit).\n" +
 "· WEYTER: sa restaurant - kumukuha ng order at naghahain sa mesa.\n" +
+"· Minsan TAMAD ang staff (nagse-cellphone, natutulog). Tap sila (\"Gisingin!\") para bumalik sa trabaho.\n" +
 "· Pwede mong ayusin ang itsura nila (damit, buhok, mata) sa \"Ayusin ang itsura ng staff\".",
                 bodyEn =
 "At first you do everything yourself. As the stall grows, hire staff so you only MANAGE. Each costs a hiring fee and a daily wage.\n\n" +
@@ -203,6 +212,7 @@ namespace Carinderia
 "· CASHIER: payment and change, and collects utang (needs: business permit and 150 customers).\n" +
 "· HEAD COOK: cooks ulam that's running low and moves finished pots to the trays (needs: renovation and sanitary permit).\n" +
 "· WAITER: in the restaurant - takes orders and serves the tables.\n" +
+"· Sometimes staff SLACK OFF (on their phone, dozing). Tap them (\"Wake up!\") to get them back to work.\n" +
 "· You can change how they look (clothes, hair, eyes) in \"Edit staff looks\"." },
 
             new HandbookChapter { pic = "ui:icon_upgrade",
