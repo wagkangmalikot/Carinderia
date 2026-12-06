@@ -2478,6 +2478,67 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T78_Interview_Fire_ManualOpening_Barya()
+        {
+            // Interview: 3 applicants, questions reveal them, haggling only once, hire one
+            gm.Data.money = 5000;
+            var apps = gm.ApplicantsFor(StaffRole.Cleaner);
+            Assert.AreEqual(3, apps.Count);
+            Assert.AreSame(apps, gm.ApplicantsFor(StaffRole.Cleaner), "same applicants all day");
+            var a = apps[0];
+            gm.AskWhy(a);
+            Assert.IsTrue(a.askedWhy);
+            Assert.IsNotEmpty(a.answer);
+            gm.Haggle(a);
+            Assert.IsFalse(gm.Haggle(a), "you can only haggle once");
+            Assert.IsTrue(gm.HireApplicant(StaffRole.Cleaner, a));
+            Assert.IsTrue(gm.Data.staffCleaner);
+            var p = gm.ProfileOf(StaffRole.Cleaner);
+            Assert.AreEqual(a.name, p.name);
+            Assert.AreEqual(a.wage, gm.DailyWages, "the agreed pay is the wage");
+            Assert.IsFalse(gm.HireApplicant(StaffRole.Cleaner, apps[1]), "the job is taken");
+            gm.OpenInterview(StaffRole.Stocker);
+            Assert.AreEqual(Modal.Interview, gm.ActiveModal);
+            yield return null;   // draws the interview
+            gm.ActiveModal = Modal.None;
+
+            // Caught slacking, then fired (last pay)
+            gm.NoteStaffLazy(StaffRole.Cleaner);
+            Assert.AreEqual(1, gm.ProfileOf(StaffRole.Cleaner).lazyCount);
+            int money = gm.Data.money;
+            Assert.IsTrue(gm.FireStaff(StaffRole.Cleaner));
+            Assert.IsFalse(gm.Data.staffCleaner);
+            Assert.AreEqual(money - a.wage, gm.Data.money, "last day's pay");
+            Assert.IsNull(gm.Builder.GetStaff(StaffRole.Cleaner), "they leave");
+            Assert.AreEqual(0, gm.DailyWages);
+
+            // Barya: sukli 46 -> ask for 4 -> give back a round 50
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(Modal.Payment, gm.ActiveModal);
+            gm.Payment.Test_SetPaid(96);   // P50 adobo, paid 96 -> change 46
+            Assert.AreEqual(4, gm.Payment.Test_BaryaToAsk);
+            Assert.IsTrue(gm.Payment.AskForBarya(true));
+            Assert.AreEqual(50, gm.Payment.Test_Due);
+            Assert.AreEqual(0, gm.Payment.Test_BaryaToAsk, "asked already");
+            GameManager.RealisticProgress = true;
+            gm.BaryaLeft = 3;
+            Assert.IsFalse(gm.Payment.Test_CanGive(5), "not enough coins left");
+            Assert.IsTrue(gm.Payment.Test_CanGive(50), "bills are always there");
+            gm.Payment.TakeFromDrawer(50);
+            gm.Payment.Test_GiveCurrent();
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            Assert.AreEqual(13, gm.BaryaLeft, "their P6 and the P4 came in, nothing went out");
+            GameManager.RealisticProgress = false;
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
         {
             gm.Test_GoToStall();

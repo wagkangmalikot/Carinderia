@@ -29,6 +29,7 @@ namespace Carinderia
             attempts = 0;
             openedAt = Time.unscaledTime;
             given.Clear();
+            ResetBarya();
             if (utangNote != "") c.Say(utangNote.Trim('"'));
             feedback = utangNote != "" ? utangNote : paid == total ? Lang.T("Sakto ang bayad - walang sukli.", "Exact payment - no change needed.") : "";
             gm.ActiveModal = Modal.Payment;
@@ -54,6 +55,7 @@ namespace Carinderia
         public void TakeFromDrawer(int value)
         {
             if (customer == null) return;
+            if (!CanGive(value)) { Sfx.Play("wrong"); feedback = Lang.T("Ubos na ang barya! Humingi ng barya sa customer.", "Out of coins! Ask the customer for coins."); return; }
             given.Add(value);
             Sfx.Play(value >= 50 ? "tap" : "coin", 0.6f);
             feedback = "";
@@ -295,7 +297,7 @@ namespace Carinderia
             // Which coin or bill to tap next (shown while learning, after a mistake, or when stuck for a bit)
             int suggest = 0;
             bool helping = !hide && left > 0 && (gm.Data.day <= 7 || attempts > 0 || t - openedAt > 8f);
-            if (helping) foreach (int v in SukliMoney) if (v <= left) suggest = v;
+            if (helping) foreach (int v in SukliMoney) if (v <= left && CanGive(v)) suggest = v;
 
             // Big, finger-sized money buttons in two rows: coins on top, bills below (the 3D drawer still works too).
             // Pictures look like real Philippine money (New Generation colours and coin shapes), simplified.
@@ -317,7 +319,10 @@ namespace Carinderia
                     GUI.Box(new Rect(b.x - pulse, b.y - pulse, b.width + 2f * pulse, b.height + 2f * pulse), GUIContent.none,
                             UiKit.Slice(new Color(1f, 0.85f, 0.25f), 18f, 18));
                 }
+                bool can = CanGive(v);
+                GUI.enabled = can;
                 if (GUI.Button(b, GUIContent.none, UiKit.Button(UiKit.Card, 20))) TakeFromDrawer(v);
+                GUI.enabled = true;
                 if (v == suggest)
                     GUI.Box(new Rect(b.center.x - 46f, b.y - 22f, 92f, 26f), Lang.T("ITO", "THIS"), UiKit.Button(UiKit.Orange, 16));
                 var tex = MoneyPic(v);
@@ -339,6 +344,9 @@ namespace Carinderia
             if (GUI.Button(new Rect(bottomPanel.x + 214f, bottomPanel.y + 8f, 200f, 72f), Lang.T("Ulitin", "Clear"), UiKit.Button(UiKit.Gray, 26)))
             { given.Clear(); ChangeEdited(); }
             GUI.enabled = true;
+            DrawBaryaControls(new Rect(bottomPanel.x + 428f, bottomPanel.y + 8f, pw - 428f - 334f, 72f),
+                              new Rect(moneyRow.xMax - 280f, moneyRow.y - 40f, 280f, 34f));
+            if (customer == null) return;   // handed over candy
             bool ready = hide || left == 0 || due == 0;
             var giveR = new Rect(bottomPanel.xMax - 320f, bottomPanel.y + 8f, 320f, 72f);
             if (ready && !hide)
@@ -367,6 +375,7 @@ namespace Carinderia
             }
 
             Customer c = customer;
+            SettleBarya();
             customer = null;
             given.Clear();
             Drawer?.ShowChange(given);

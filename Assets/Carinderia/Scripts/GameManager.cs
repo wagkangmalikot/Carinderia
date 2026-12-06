@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -183,7 +183,7 @@ namespace Carinderia
                 else
                 {
                     // free look in the close-ups: a drag that starts over the 3D world moves the camera
-                    bool overWorld = ActiveModal == Modal.None && !TutorialBlocking && !feedbackOpen && !closeEarlyPrompt
+                    bool overWorld = ActiveModal == Modal.None && !openTaskManual && !TutorialBlocking && !feedbackOpen && !closeEarlyPrompt
                                      && TapInput.Pointer(out Vector2 pp, out _, out _, out _) && !TapIsOnHud(ScreenToGui(pp));
                     Rig.UpdateFreeLook(overWorld);
                     HandleWorldTap();
@@ -346,6 +346,7 @@ namespace Carinderia
         void OpenStall()
         {
             CurrentPhase = Phase.Service;
+            if (!floatSetToday) BaryaLeft = 150;   // the cashier (or day 1) set out the usual change
             MeriendaToday = GameDatabase.Recipes.Any(r => r.merienda && IsUnlocked(r.id));
             ServiceTimeLeft = ServiceLength;
             warnedHourLeft = warnedLastCall = announcedMerienda = false;
@@ -414,7 +415,7 @@ namespace Carinderia
         void HandleWorldTap()
         {
             if (ActiveModal == Modal.Payment) { HandleDrawerTap(); return; }
-            if (ActiveModal != Modal.None) return;
+            if (ActiveModal != Modal.None || openTaskManual) return;   // a hands-on morning job is up
             // A world tap happens when the finger lifts without having dragged (drags move the camera instead).
             if (!TapInput.Pointer(out Vector2 pos, out bool pDown, out _, out bool pUp)) return;
             if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = true; }
@@ -1285,6 +1286,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.StoreName) DrawStoreNameModal(w);
             else if (ActiveModal == Modal.Story) DrawStory(w);
             else if (ActiveModal == Modal.Staff) DrawStaffModal(w);
+            else if (ActiveModal == Modal.Interview) DrawInterviewModal(w);
             else if (ActiveModal == Modal.Decor) DrawDecorModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
@@ -1768,14 +1770,15 @@ namespace Carinderia
         }
 
         /// <summary>The list of things to buy (shared by the end-of-day screen and the prep Upgrades button). Scrolls.</summary>
-        public int DailyWages =>
-            (Data.staffCleaner ? GameDatabase.CleanerWage : 0) +
-            (Data.staffStocker ? GameDatabase.StockerWage : 0) +
-            (Data.staffCook ? GameDatabase.CookWage : 0) +
-            (Data.staffWaiter ? GameDatabase.WaiterWage : 0) +
-            (Data.staffServer ? GameDatabase.ServerWage : 0) +
-            (Data.staffCashier ? GameDatabase.CashierWage : 0) +
-            (Data.staffHeadCook ? GameDatabase.HeadCookWage : 0);
+        public int DailyWages
+        {
+            get
+            {
+                int sum = 0;
+                foreach (StaffRole r in System.Enum.GetValues(typeof(StaffRole))) sum += WageOf(r);   // each person's agreed pay
+                return sum;
+            }
+        }
 
         void PayWages()
         {

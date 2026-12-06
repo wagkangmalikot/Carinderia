@@ -227,6 +227,16 @@ namespace Carinderia
         public string eyes;
     }
 
+    /// <summary>Who you hired for a job (from the interview): their name, how hardworking and fast they are, their pay,
+    /// and how often you caught them slacking.</summary>
+    [Serializable]
+    public class StaffProfile
+    {
+        public string role, name;
+        public int age, sipag = 3, bilis = 3, wage;
+        public int lazyCount, hiredDay;
+    }
+
     [Serializable]
     public class IntEntry
     {
@@ -281,6 +291,9 @@ namespace Carinderia
         public List<PlacedDecor> decor = new List<PlacedDecor>();
         /// <summary>How each staff member looks (Customize staff).</summary>
         public List<StaffLookData> staffLooks = new List<StaffLookData>();
+        /// <summary>The hired staff members themselves (name, sipag, bilis, wage) - GameManager.Hiring.cs.</summary>
+        public List<StaffProfile> staffProfiles = new List<StaffProfile>();
+        public int firedCount;
         public List<IntEntry> regularVisits = new List<IntEntry>();   // times each regular has been served
         // ---- realistic growth (GameManager.Permits.cs) ----
         public List<string> permits = new List<string>();             // approved: barangay, business, dti, sanitary, fire

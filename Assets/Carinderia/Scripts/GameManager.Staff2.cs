@@ -221,9 +221,10 @@ namespace Carinderia
             {
                 ActiveModal = Modal.None;   // the list steps aside so you can watch
                 if (Rig != null) Rig.SetView(view);
-                Builder.Owner.Show(stand, face, clip, OpenTaskActSeconds + 0.3f);
-                openTaskEnds = Time.unscaledTime + OpenTaskActSeconds;
-                openTaskSfxAt = 0f;
+                Builder.Owner.Show(stand, face, clip, 0f);   // stays there until you finish the job by hand
+                openTaskEnds = float.MaxValue;
+                openTaskSfxAt = float.MaxValue;
+                BeginManualTask(id);                         // GameManager.OpenTasks.cs
             }
             else openTaskEnds = Time.unscaledTime + OpenTaskSeconds;
             Sfx.Play(id == "sweep" || id == "wipe" ? "clean" : id == "float" ? "coin" : "tap", 0.7f);
@@ -232,6 +233,8 @@ namespace Carinderia
         void UpdateOpenTask()
         {
             if (openTaskDoing == null) return;
+            // Closed the sweep/wipe screen without finishing: back to the list.
+            if (openTaskManual && IsChoreTask(openTaskDoing) && ActiveModal != Modal.Wash) { CancelOpenTask(); return; }
             if (openTaskActing && Time.unscaledTime >= openTaskSfxAt)   // little sounds while working
             {
                 openTaskSfxAt = Time.unscaledTime + 0.6f;
@@ -258,6 +261,7 @@ namespace Carinderia
         void DrawOpenTaskBanner(float w)
         {
             if (openTaskDoing == null || !openTaskActing) return;
+            if (openTaskManual) { if (!IsChoreTask(openTaskDoing)) DrawManualOpenTask(w); return; }
             float bw = Mathf.Min(720f, w - 40f);
             var r = new Rect(w / 2f - bw / 2f, 96f, bw, 86f);
             GUI.Box(r, GUIContent.none, UiKit.Panel);
@@ -271,9 +275,9 @@ namespace Carinderia
         }
 
         /// <summary>For tests: tick every task off at once.</summary>
-        public void Test_FinishChecklist() { foreach (var t in OpenTasks) openTasksDone.Add(t); openTaskDoing = null; openTaskActing = false; }
+        public void Test_FinishChecklist() { foreach (var t in OpenTasks) openTasksDone.Add(t); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
 
-        void ResetOpeningChecklist() { openTasksDone.Clear(); openTaskDoing = null; openTaskActing = false; }
+        void ResetOpeningChecklist() { floatSetToday = false; openTasksDone.Clear(); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
 
         void DrawOpenChecklist(float w)
         {

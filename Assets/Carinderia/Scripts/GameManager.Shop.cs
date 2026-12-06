@@ -199,6 +199,7 @@ namespace Carinderia
         {
             if (ActiveModal != Modal.None || (CurrentPhase != Phase.Prep && CurrentPhase != Phase.Upgrades)) return;
             ActiveModal = Modal.Staff;
+            fireConfirm = null;
             Sfx.Play("tap");
         }
 
@@ -207,33 +208,22 @@ namespace Carinderia
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
             float pw = Mathf.Min(900f, w - 40f), ph = Mathf.Min(760f, VirtualHeight - 40f);
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
-            string sub = Lang.T("Sahod araw-araw: ", "Daily wages: ") + GameDatabase.Peso(DailyWages) + "   ·   " + Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money);
+            string sub = Lang.T("Interview bago mag-hire  ·  Sahod araw-araw: ", "Interview before hiring  ·  Daily wages: ") + GameDatabase.Peso(DailyWages) + "   ·   " + Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money);
             if (UiKit.PanelWithHeader(r, "Staff", sub, UiKit.DarkGreen, "staff")) { ActiveModal = Modal.None; return; }
             float x = 0f, lw = pw - 56f, y = 0f;
             string day = Lang.T("/araw", "/day");
             // The list scrolls (7 staff + the looks button); the newer ones need the store to grow first.
             var area = new Rect(r.x + 28f, r.y + 112f, lw, r.yMax - 20f - (r.y + 112f));
-            float contentH = 8 * 72f + 80f;
+            float contentH = 7 * StaffRowH + 80f;
             UiKit.DragScroll(area, ref staffScroll, contentH, "staff");
             staffScroll = GUI.BeginScrollView(area, staffScroll, new Rect(0, 0, lw, contentH));
-            y = UpgradeRow(x, y, lw, Lang.T("Tagalinis: pinggan, mesa, kalat  (", "Cleaner: plates, tables, spills  (") + GameDatabase.Peso(GameDatabase.CleanerWage) + day + ")",
-                           GameDatabase.CleanerHire, Data.staffCleaner, () => Data.staffCleaner = true, Lang.T("Naka-hire", "Hired"));
-            y = UpgradeRow(x, y, lw, Lang.T("Taga-bodega: nagtatabi ng delivery  (", "Stocker: unpacks deliveries  (") + GameDatabase.Peso(GameDatabase.StockerWage) + day + ")",
-                           GameDatabase.StockerHire, Data.staffStocker, () => Data.staffStocker = true, Lang.T("Naka-hire", "Hired"));
-            y = UpgradeRow(x, y, lw, Lang.T("Tagasaing: laging may kanin  (", "Rice cook: keeps rice going  (") + GameDatabase.Peso(GameDatabase.CookWage) + day + ")",
-                           GameDatabase.CookHire, Data.staffCook, () => Data.staffCook = true, Lang.T("Naka-hire", "Hired"));
-            y = UpgradeRow(x, y, lw, Lang.T("Weyter: order at hain sa mesa  (", "Waiter: takes orders, serves tables  (") + GameDatabase.Peso(GameDatabase.WaiterWage) + day + ")",
-                           GameDatabase.WaiterHire, Data.staffWaiter, () => Data.staffWaiter = true, Lang.T("Naka-hire", "Hired"),
-                           locked: !Data.restaurant, lockedText: Lang.T("Restaurant muna", "Restaurant first"));
-            y = UpgradeRow(x, y, lw, Lang.T("Taga-hain: naghahain sa counter  (", "Server: serves at the counter  (") + GameDatabase.Peso(GameDatabase.ServerWage) + day + ")",
-                           GameDatabase.ServerHire, Data.staffServer, () => Data.staffServer = true, Lang.T("Naka-hire", "Hired"),
-                           locked: HireBlocker(StaffRole.Server) != null, lockedText: HireBlocker(StaffRole.Server));
-            y = UpgradeRow(x, y, lw, Lang.T("Kahera: bayad at sukli  (", "Cashier: payment and change  (") + GameDatabase.Peso(GameDatabase.CashierWage) + day + ")",
-                           GameDatabase.CashierHire, Data.staffCashier, () => Data.staffCashier = true, Lang.T("Naka-hire", "Hired"),
-                           locked: HireBlocker(StaffRole.Cashier) != null, lockedText: HireBlocker(StaffRole.Cashier));
-            y = UpgradeRow(x, y, lw, Lang.T("Kusinero: nagluluto ng ulam  (", "Head cook: cooks the ulam  (") + GameDatabase.Peso(GameDatabase.HeadCookWage) + day + ")",
-                           GameDatabase.HeadCookHire, Data.staffHeadCook, () => Data.staffHeadCook = true, Lang.T("Naka-hire", "Hired"),
-                           locked: HireBlocker(StaffRole.HeadCook) != null, lockedText: HireBlocker(StaffRole.HeadCook));
+            y = StaffRow(x, y, lw, StaffRole.Cleaner, false, null);
+            y = StaffRow(x, y, lw, StaffRole.Stocker, false, null);
+            y = StaffRow(x, y, lw, StaffRole.Cook, false, null);
+            y = StaffRow(x, y, lw, StaffRole.Waiter, !Data.restaurant, Lang.T("Restaurant muna", "Restaurant first"));
+            y = StaffRow(x, y, lw, StaffRole.Server, HireBlocker(StaffRole.Server) != null, HireBlocker(StaffRole.Server));
+            y = StaffRow(x, y, lw, StaffRole.Cashier, HireBlocker(StaffRole.Cashier) != null, HireBlocker(StaffRole.Cashier));
+            y = StaffRow(x, y, lw, StaffRole.HeadCook, HireBlocker(StaffRole.HeadCook) != null, HireBlocker(StaffRole.HeadCook));
 
             bool anyStaff = StaffCount > 0;
             bool canDress = anyStaff && CurrentPhase == Phase.Prep && CanDecorate;

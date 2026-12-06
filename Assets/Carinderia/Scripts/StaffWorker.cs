@@ -37,6 +37,7 @@ namespace Carinderia
         // ---- Tamad: now and then (realistic, while open) a staff member slacks off — sits, plays on their phone —
         //      and does nothing until you tap them ("Gisingin!"). Then they get back to work: "Opo, boss!"
         public bool Lazy { get; private set; }
+        float SpeedMul => GameManager.Instance != null ? GameManager.Instance.StaffSpeed(Role) : 1f;   // experience (interview)
         float nextLazyAt = -1f;
         string lazyLine;
         static readonly string[] LazyFil = { "Nagse-cellphone...", "Zzz... natutulog", "Nakikipagkwentuhan...", "Nagmemeryenda..." };
@@ -46,7 +47,7 @@ namespace Carinderia
         {
             if (!Lazy) return;
             Lazy = false;
-            nextLazyAt = Time.time + UnityEngine.Random.Range(60f, 130f);
+            nextLazyAt = Time.time + UnityEngine.Random.Range(60f, 130f) * GameManager.Instance.StaffLazyGap(Role);
             Sfx.Play("tap");
             GameManager.Instance.FloatText(transform.position + Vector3.up * 2.1f, Lang.T("Opo, boss!", "Yes, boss!"), UiKit.DarkGreen, "staff");
         }
@@ -54,10 +55,11 @@ namespace Carinderia
         void UpdateLazy(GameManager gm)
         {
             if (!GameManager.RealisticProgress || gm.CurrentPhase != Phase.Service || gm.TutorialActive) { if (gm.CurrentPhase != Phase.Service) Lazy = false; return; }
-            if (nextLazyAt < 0f) nextLazyAt = Time.time + UnityEngine.Random.Range(40f, 100f);
+            if (nextLazyAt < 0f) nextLazyAt = Time.time + UnityEngine.Random.Range(40f, 100f) * gm.StaffLazyGap(Role);
             if (!Lazy && (state == State.Idle || state == State.Returning) && Time.time >= nextLazyAt)
             {
                 Lazy = true;
+                gm.NoteStaffLazy(Role);   // counted on the Staff screen (fire them if it keeps happening)
                 int i = UnityEngine.Random.Range(0, LazyFil.Length);
                 lazyLine = Lang.T(LazyFil[i], LazyEn[i]);
                 state = State.Returning;   // drifts home and slacks there
@@ -297,7 +299,7 @@ namespace Carinderia
             job = doIt;
             stillNeeded = needed;
             workClip = clip;
-            workTime = seconds;
+            workTime = seconds / SpeedMul;
             faceAt = face ?? new Vector3(float.NaN, 0f, 0f);
         }
 
@@ -343,7 +345,7 @@ namespace Carinderia
             Vector3 d = to - transform.position;
             d.y = 0f;
             if (d.sqrMagnitude > 0.0004f) Face(d);
-            transform.position = Vector3.MoveTowards(transform.position, to, Speed * dt);
+            transform.position = Vector3.MoveTowards(transform.position, to, Speed * SpeedMul * dt);
             return (transform.position - to).sqrMagnitude < 0.0004f;
         }
 

@@ -129,6 +129,7 @@ namespace Carinderia
 "· Makikita ang Total, ang Bayad nila, at ang Sukli. Tap ang mga barya at pera para buuin ang sukli, tapos IBIGAY.\n" +
 "· Kulang ang sukli = kailangang ayusin. Sobra = mawawala ang sobra (maliban kung tapat ang customer).\n" +
 "· Tamang sukli sa unang subok = mas masaya ang customer at may tip.\n" +
+"· TIPID SA BARYA: limitado ang barya (P1, P5, P10) sa kaha - ang inilagay mo sa umaga. Kapag alanganin ang sukli (hal. P46), tap ang \"May P4 po ba kayo?\" - kapag nagbigay ang customer, P50 na lang ang isusukli mo. Ubos na ang barya at kulang ng ilang piso? \"Kendi na lang\" - pero hindi matutuwa ang customer.\n" +
 "· UTANG (pa-lista): minsan ang suki ay hihingi ng \"Pa-lista muna po\". Kapag pumayag ka, babayaran nila sa susunod na punta - kadalasan. Kapag tumanggi ka, medyo malulungkot sila.\n" +
 "· Ang KAHERA (staff) ang bahala sa bayad at sukli kapag nag-hire ka.",
                 bodyEn =
@@ -136,6 +137,7 @@ namespace Carinderia
 "· You see the Total, what they Paid, and the Change. Tap coins and bills to make the change, then GIVE.\n" +
 "· Short change = you have to fix it. Too much = you lose the extra (unless the customer is honest).\n" +
 "· Right change on the first try = a happier customer and a tip.\n" +
+"· SAVE YOUR COINS: the drawer only has the coins (P1, P5, P10) you put in that morning. When the change is awkward (e.g. P46), tap \"Got P4?\" - if the customer has it, you just give back P50. Out of coins and a few pesos short? \"Give candy\" - but the customer won't like it.\n" +
 "· UTANG (pay later): sometimes a regular asks \"Can you put it on my tab?\" Say yes and they usually pay on their next visit. Say no and they're a little disappointed.\n" +
 "· A CASHIER (staff) takes care of payments once you hire one." },
 
@@ -163,13 +165,13 @@ namespace Carinderia
             new HandbookChapter { pic = "ui:icon_store",
                 titleFil = "Pagbubukas at pagsasara", titleEn = "Opening and closing",
                 bodyFil =
-"· CHECKLIST: bago magbukas (mula ika-2 araw), gawin ang listahan: walisin ang harap, punasan ang counter at mesa, ilabas ang tray at sandok, buksan ang gas, maglagay ng barya sa kaha, at isabit ang \"BUKAS\". Ang staff ang gagawa ng kanilang bahagi.\n" +
+"· CHECKLIST: bago magbukas (mula ika-2 araw), gawin ang listahan: walisin ang harap, punasan ang counter at mesa, ilabas ang tray at sandok, buksan ang gas, maglagay ng barya sa kaha, at isabit ang \"BUKAS\". Ikaw mismo ang gagawa: i-drag ang walis at basahan, ilipat ang tray at sandok, ikutin ang balbula ng gas at sindihan, bilangin ang barya papunta sa kaha, at itaas at baligtarin ang karatula. Ang staff ang gagawa ng kanilang bahagi.\n" +
 "· Tap ang BUKSAN NA! kapag handa na. Mas mabuti kung may luto nang ulam at kanin bago magbukas.\n" +
 "· MAGSARA nang maaga: lalabas ang button kapag wala nang customer at wala nang pagkaing ibebenta.\n" +
 "· Sa pagsasara: binabayaran ang sahod ng staff at ang hulog sa 5-6. Ang tirang ulam ay tinatapon - maliban kung may REF (malamig ito kinabukasan, kaya magluto para uminit).\n" +
 "· Pagkatapos magsara, pwede pang umorder para bukas (libre ang delivery).",
                 bodyEn =
-"· CHECKLIST: before opening (from day 2), do the list: sweep the front, wipe the counter and tables, set out the trays and ladles, open the gas, put change in the drawer, and hang the \"OPEN\" sign. Staff do their part.\n" +
+"· CHECKLIST: before opening (from day 2), do the list: sweep the front, wipe the counter and tables, set out the trays and ladles, open the gas, put change in the drawer, and hang the \"OPEN\" sign. You do each by hand: drag the broom and rag, move the trays and ladles, turn the gas valve and light it, count the change into the drawer, and lift and flip the sign. Staff do their part.\n" +
 "· Tap OPEN THE STALL! when you're ready. It's best to have ulam and rice cooked before you open.\n" +
 "· CLOSE early: the button appears when there are no customers left and no food left to sell.\n" +
 "· At closing: staff wages and the 5-6 payment are paid. Leftover ulam is thrown out - unless you have a FRIDGE (it's cold the next day, so cook to warm it).\n" +
@@ -194,6 +196,8 @@ namespace Carinderia
                 titleFil = "Staff", titleEn = "Staff",
                 bodyFil =
 "Sa simula, ikaw ang gagawa ng lahat. Habang lumalaki ang tindahan, mag-hire ng staff para ikaw ay MAG-MANAGE na lang. May bayad sa pag-hire at sahod araw-araw.\n\n" +
+"· INTERVIEW: sa Staff, tap ang \"Mag-interview\". Tatlong aplikante ang darating. Tanungin sila (bakit gusto nila ang trabaho = SIPAG; may karanasan ba = BILIS), at subukang tumawad sa sahod. Pumili ng isa at i-hire.\n" +
+"· TANGGALIN: kapag madalas tamad ang staff (\"Nahuling tamad\"), pwede mo siyang tanggalin sa Staff - bibigyan siya ng huling sahod. Tapos mag-interview ulit.\n" +
 "· TAGALINIS: pinggan, mesa, kalat, at paghuhugas.\n" +
 "· TAGA-BODEGA: nagtatabi ng mga kahon ng delivery.\n" +
 "· TAGASAING: laging may kanin; siya rin ang naghihiwa ng sangkap.\n" +
@@ -205,6 +209,8 @@ namespace Carinderia
 "· Pwede mong ayusin ang itsura nila (damit, buhok, mata) sa \"Ayusin ang itsura ng staff\".",
                 bodyEn =
 "At first you do everything yourself. As the stall grows, hire staff so you only MANAGE. Each costs a hiring fee and a daily wage.\n\n" +
+"· INTERVIEW: in Staff, tap \"Interview\". Three applicants come in. Ask them questions (why they want the job = HARDWORK; experience = SPEED), and try to haggle the pay. Pick one and hire them.\n" +
+"· FIRE: if someone slacks off a lot (\"Caught slacking\"), you can fire them in Staff - they get their last day's pay. Then interview again.\n" +
 "· CLEANER: plates, tables, spills and washing up.\n" +
 "· STOCKER: unpacks the delivery boxes.\n" +
 "· RICE COOK: keeps the rice going; also chops the ingredients.\n" +
