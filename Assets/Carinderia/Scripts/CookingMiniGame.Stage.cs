@@ -73,11 +73,14 @@ namespace Carinderia
                 if (dish != null) GUI.DrawTexture(new Rect(s.center.x - 80f, s.y + 5f, 160f, 160f), dish, ScaleMode.ScaleToFit);
                 return;
             }
-            float t = Time.unscaledTime;
-            float bounce = Mathf.Max(0f, 1f - (t - resultTime) * 4f) * (lastHit ? 1f : 0.4f);   // a good tap bounces
+            var act = ActionFor(stepText);
+            // The knife, kawali, sandok and sprinkle move with YOUR hand (manualT advances as you swipe / shake / stir);
+            // boiling and dropping in keep their own clock.
+            float t = act == Action.Boil || act == Action.Add ? Time.unscaledTime : manualT;
+            float bounce = Mathf.Max(0f, 1f - (Time.unscaledTime - resultTime) * 4f) * (lastHit ? 1f : 0.4f);   // a good step bounces
             var oldMatrix = GUI.matrix;
             var oldColor = GUI.color;
-            switch (ActionFor(stepText))
+            switch (act)
             {
                 case Action.Chop: DrawChop(s, t, bounce, stepText); break;
                 case Action.Fry: DrawFry(s, t, bounce, stepText); break;
