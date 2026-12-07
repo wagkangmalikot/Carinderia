@@ -612,8 +612,35 @@ namespace Carinderia
             }
         }
 
+        /// <summary>Free-play steps ("Ikaw na!"): a slim strip at the bottom, between Hawak and Kita, so the table and
+        /// stove buttons in the middle of the screen stay tappable.</summary>
+        void DrawFreeStrip(float w, TutorialStep s, string text)
+        {
+            float left = M + 270f * K, right = w - M - 300f * K;
+            float cw = Mathf.Max(420f, right - left), ch = 62f;
+            float x = left + (right - left - cw) / 2f, y = VirtualHeight - M - ch;
+            tutorialCardRect = new Rect(x, y, cw, ch);
+            GUI.Box(tutorialCardRect, GUIContent.none, UiKit.Slice(UiKit.Card, 20f, 20, UiKit.Orange, 3f));
+            UiKit.DrawIcon(new Rect(x + 12f, y + 13f, 36f, 36f), s.icon ?? "store", UiKit.Orange);
+            float skipW = 130f;
+            string line = Lang.T("Gabay ", "Guide ") + (TutorialIndex + 1) + "/" + tutorial.Length + ":  " + text;
+            float tw = cw - 60f - skipW - 10f;
+            GUI.Label(new Rect(x + 56f, y, tw, ch), line, FitLabelPublic(UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleLeft, true), line, tw, 13));
+            bool prev = GUI.enabled;
+            GUI.enabled = true;
+            bool armed = Time.unscaledTime < skipArmedUntil;
+            var sr = new Rect(tutorialCardRect.xMax - skipW - 8f, y + 8f, skipW, ch - 16f);
+            if (GUI.Button(sr, armed ? Lang.T("Tap ulit", "Tap again") : Lang.T("Laktawan ›", "Skip ›"), UiKit.Label(armed ? 16 : 17, armed ? UiKit.Red : UiKit.Muted, TextAnchor.MiddleCenter, true)))
+            {
+                if (armed) { skipArmedUntil = -1f; EndTutorial(); }
+                else skipArmedUntil = Time.unscaledTime + 3f;
+            }
+            GUI.enabled = prev;
+        }
+
         void DrawCoachCard(float w, TutorialStep s, string text, bool inModal, bool orderScreen = false, bool dockLow = false)
         {
+            if (s.free && !inModal && !s.intro && s.done != null) { DrawFreeStrip(w, s, text); return; }
             // Under the goal pill normally; a slim strip at the very top over modals. Zoomed in on the counter the
             // customers and their bubbles fill the top half, so the card docks at the bottom over the counter front.
             bool dockBottom = !inModal && (dockLow || (CurrentPhase == Phase.Service && Rig != null

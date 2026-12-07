@@ -2757,9 +2757,12 @@ namespace Carinderia.Tests
             gm.ActiveModal = Modal.None;
 
             // a table diner who isn't asking for the bill has nothing to bring
+            GameManager.RealisticProgress = false;
             gm.Test_OpenStall();
-            Customer c = null;
-            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Spawner.Spawning = false;
+            var c = gm.Spawner.Test_Spawn(Order(("adobo", 1)));   // (in a restaurant they may head to a table: no need to wait)
+            Assert.IsNotNull(c);
+            yield return null;
             gm.BringBill(c, false);
             Assert.AreEqual(Modal.None, gm.ActiveModal);
             Assert.AreEqual(Mathf.RoundToInt(c.Total * GameManager.ServiceChargeRate), gm.ServiceChargeFor(c));
