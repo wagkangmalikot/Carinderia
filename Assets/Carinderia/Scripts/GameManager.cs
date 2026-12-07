@@ -1128,7 +1128,11 @@ namespace Carinderia
             return null;
         }
 
-        public void CounterTag(Vector3 world, string name, string count, float span, bool selected, bool empty, bool above = false, Tappable tap = null, bool cold = false)
+        /// <summary>Counter tags: ulam get an orange strip, rice and drinks a blue one, so the two groups read apart.</summary>
+        public static readonly Color UlamTagAccent = new Color(0.96f, 0.55f, 0.2f), SideTagAccent = new Color(0.3f, 0.6f, 0.9f);
+
+        public void CounterTag(Vector3 world, string name, string count, float span, bool selected, bool empty, bool above = false, Tappable tap = null, bool cold = false,
+                               Color? accent = null, bool waiting = false)
         {
             if (Event.current.type == EventType.Repaint && Time.frameCount != tagTapsFrame)
             {
@@ -1145,11 +1149,13 @@ namespace Carinderia
             if (r.x < o.x - 0.5f && Mathf.Abs(r.y - o.y) < 0.5f) r = new Rect(o.x, o.y, Mathf.Max(56f, r.xMax - o.x), h);
             Color fill = selected ? UiKit.Yellow : empty ? new Color(1f, 0.86f, 0.82f) : cold ? new Color(0.8f, 0.9f, 1f) : UiKit.Card;
             GUI.Box(r, GUIContent.none, UiKit.Slice(fill, 14f, 14, empty ? UiKit.Red : UiKit.CardEdge, 2f));
+            if (accent.HasValue && !empty)
+                GUI.Box(new Rect(r.x + 10f, r.y + 2f, r.width - 20f, 5f), GUIContent.none, UiKit.Slice(accent.Value, 3f, 3));
             // one line, shrunk to fit if the name is long (no "Softdrin / ks" wrapping)
             GUI.Label(new Rect(r.x + 4f, r.y + 3f, r.width - 8f, 22f), name, FitLabel(UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter, true), name, r.width - 8f, 12));
             string ctext = cold && !empty ? count + Lang.T(" lamig", " cold") : count;
             GUI.Label(new Rect(r.x + 2f, r.y + 23f, r.width - 4f, 28f), ctext,
-                      FitLabel(UiKit.Label(22, empty ? UiKit.Red : cold ? UiKit.Blue : UiKit.DarkGreen, TextAnchor.MiddleCenter, true), ctext, r.width - 6f, 14));
+                      FitLabel(UiKit.Label(22, empty ? UiKit.Red : waiting ? UiKit.Orange : cold ? UiKit.Blue : UiKit.DarkGreen, TextAnchor.MiddleCenter, true), ctext, r.width - 6f, 14));
             if (tap != null && Event.current.type == EventType.Repaint) tagTaps.Add((r, tap));
         }
 

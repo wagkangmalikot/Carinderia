@@ -30,6 +30,12 @@ namespace Carinderia
             if (gm == null || gm.RicePot == null) return;
             if (gm.RicePot.Cups > 0) { gm.Select(GameDatabase.RiceId); return; }
             Sfx.Play("wrong");
+            if (gm.RicePot.IsCooking)
+            {
+                gm.Toast(Lang.T("Nagsasaing pa ang kanin... " + gm.RicePot.SecondsLeft + "s. Ibigay muna ang ulam!",
+                                "The rice is still cooking... " + gm.RicePot.SecondsLeft + "s. Serve the ulam first!"));
+                return;
+            }
             gm.Toast(Lang.T("Walang kanin! Magsaing sa kaldero sa kusina.", "No rice! Cook some in the rice pot in the kitchen."));
         }
 
@@ -47,18 +53,23 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (gm == null || gm.RicePot == null) return;
             int cups = gm.RicePot.Cups;
+            bool cooking = cups <= 0 && gm.RicePot.IsCooking;   // empty, but a pot is on: say so instead of a red 0
             if (gm.CompactLabels)
             {
+                if (cooking) { gm.WorldChip(transform.position + Vector3.up * 0.35f, "clock", gm.RicePot.SecondsLeft + "s", UiKit.Orange); return; }
                 gm.WorldChip(transform.position + Vector3.up * 0.35f, null, cups.ToString(),
                     cups > 0 ? (gm.SelectedItem == GameDatabase.RiceId ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
                 return;
             }
             string text = cups > 0 ? Lang.T("Kanin\n" + cups + " tasa", "Rice\n" + cups + (cups == 1 ? " cup" : " cups"))
+                                   : cooking ? Lang.T("Kanin\nniluluto " + gm.RicePot.SecondsLeft + "s", "Rice\ncooking " + gm.RicePot.SecondsLeft + "s")
                                    : Lang.T("Kanin\nubos", "Rice\nempty");
             if (gm.Rig != null && gm.Rig.FacingCustomers)
             {
-                gm.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), Lang.T("Kanin", "Rice"), cups.ToString(), counterSpan,
-                              gm.SelectedItem == GameDatabase.RiceId, cups <= 0, counterTagAbove, GetComponent<Tappable>(), gm.RicePot != null && gm.RicePot.IsCold);
+                gm.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), Lang.T("Kanin", "Rice"),
+                              cooking ? Lang.T("luto ", "cook ") + gm.RicePot.SecondsLeft + "s" : cups.ToString(), counterSpan,
+                              gm.SelectedItem == GameDatabase.RiceId, cups <= 0 && !cooking, counterTagAbove, GetComponent<Tappable>(),
+                              gm.RicePot != null && gm.RicePot.IsCold, GameManager.SideTagAccent, cooking);
                 return;
             }
             gm.WorldLabel(transform.position + Vector3.up * labelHeight, text, labelWidth, gm.SelectedItem == GameDatabase.RiceId);

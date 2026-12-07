@@ -68,6 +68,8 @@ namespace Carinderia
 
         /// <summary>Dine-in at the counter: is there a clean plate? (uses nothing; the seated diner counts as a plate)</summary>
         bool HasCleanPlateForDiner() => !RealisticProgress || CleanPlates > 0;
+        /// <summary>For the spawner: can someone sit down to eat right now? (a clean plate is free)</summary>
+        public bool PlateFreeForDineIn => HasCleanPlateForDiner();
 
         /// <summary>Food to go: one take-out pack. Returns a complaint to add to the message (or "").</summary>
         string UseTakeoutPack()

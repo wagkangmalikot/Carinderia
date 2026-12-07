@@ -28,6 +28,7 @@ namespace Carinderia
             public bool free;                // free play: nothing blocked, customers lose patience as normal
             public bool autoSkip;            // target can't be found for a while (e.g. nothing affordable): move on
             public Func<IEnumerable<Vector2>> alsoAllow;   // other GUI points that may be tapped too (no arrow)
+            public Func<string> note;        // extra live line under the text (e.g. "rice still cooking 12s"); null/empty = none
         }
 
         TutorialStep[] tutorial;
@@ -216,7 +217,8 @@ namespace Carinderia
         /// <summary>Where the food for an order sits: rice counter, drinks or the dish's tray.</summary>
         Vector3? StationOf(string id)
         {
-            if (id == GameDatabase.RiceId) return Builder.RiceCounter != null ? Builder.RiceCounter.transform.position : (Vector3?)null;
+            if (id == GameDatabase.RiceId)   // no rice on the counter yet (still cooking): don't point at an empty bowl
+                return Builder.RiceCounter != null && RicePot != null && RicePot.Cups > 0 ? Builder.RiceCounter.transform.position : (Vector3?)null;
             if (GameDatabase.IsDrink(id)) { var ds = Builder.DrinkFor(id); return ds != null ? ds.transform.position : (Vector3?)null; }
             return Trays.TryGetValue(id, out var t) && t.gameObject.activeInHierarchy ? t.transform.position : (Vector3?)null;
         }
@@ -234,6 +236,7 @@ namespace Carinderia
                     var st = StationOf(id);
                     if (st.HasValue) return WorldPoint(st.Value + Vector3.up * 0.3f);
                 }
+            if (c != null && RiceWaitNote() != null) return null;   // only rice left and it's still cooking: no arrow, the note explains
             var tray = Trays.Values.FirstOrDefault(x => x.Servings > 0 && x.gameObject.activeInHierarchy);
             return tray != null ? WorldPoint(tray.transform.position + Vector3.up * 0.3f) : null;
         }
@@ -252,6 +255,17 @@ namespace Carinderia
                 var p = WorldPoint(st.Value + Vector3.up * 0.3f);
                 if (p.HasValue) yield return p.Value;
             }
+        }
+
+        /// <summary>Serving step: the customer wants rice but the counter has none yet. Tell the player why.</summary>
+        string RiceWaitNote()
+        {
+            var c = ServeCustomer;
+            if (c == null || RicePot == null || RicePot.Cups > 0 || !c.Needs(GameDatabase.RiceId)) return null;
+            if (RicePot.IsCooking)
+                return Lang.T("Nagsasaing pa ang KANIN (" + RicePot.SecondsLeft + "s). Ibigay muna ang ulam, tapos ang kanin pagkaluto.",
+                              "The RICE is still cooking (" + RicePot.SecondsLeft + "s). Serve the ulam first, then the rice when it's done.");
+            return Lang.T("Walang kanin! Pumunta sa KUSINA at tap ang RICE POT.", "No rice! Go to the KITCHEN and tap the RICE POT.");
         }
 
         void BuildTutorial()
@@ -352,7 +366,7 @@ namespace Carinderia
                                    en = "Tap the FOOD, then tap the CUSTOMER.",
                                    skip = () => CurrentPhase != Phase.Service, views = counter,
                                    done = () => ActiveModal == Modal.Payment || served > 0 || Spawner.PayLineCount > 0,
-                                   target = ServeTarget, alsoAllow = ServeStations },
+                                   target = ServeTarget, alsoAllow = ServeStations, note = RiceWaitNote },
                 new TutorialStep { icon = "coin",
                                    fil = "Tapos na siya! Tap ang customer na may BAYAD.",
                                    en = "All done! Tap the customer showing PAY.",
@@ -449,6 +463,8 @@ namespace Carinderia
             var s = tutorial[TutorialIndex];
             bool inModal = ActiveModal != Modal.None || CurrentPhase == Phase.Closing || CurrentPhase == Phase.Upgrades;
             string text = Lang.T(s.fil, s.en);
+            string note = s.note?.Invoke();
+            if (!string.IsNullOrEmpty(note)) text += "\n" + note;
             bool targetHigh = false;   // a world target up where the card sits: move the card to the bottom
             bool wantsTarget = s.target != null || s.rect != null;
             bool found = false;

@@ -128,7 +128,10 @@ namespace Carinderia
             float dineChance = gm.IsMerienda ? 0.3f : gm.TodayEvent == DayEvent.Fiesta ? 0.75f : 0.6f;
             bool dineIn = forceTable || Random.value < dineChance;   // decided first: dine-in customers order bigger
             Seat table = null;
-            if (forceTable || gm.WantsTableService(dineIn, regular != null)) table = layout.FreeSeatNear(spawn);
+            // Sitting down needs a clean plate. No plate = no table: they queue at the counter, and if they still
+            // wanted to eat here they take it to go when they pay (GameManager: "No clean plates!").
+            bool plateFree = gm.PlateFreeForDineIn || (forceTable && forcedOrder != null);   // tests force a table with a set order
+            if (plateFree && (forceTable || gm.WantsTableService(dineIn, regular != null))) table = layout.FreeSeatNear(spawn);
             if (table == null && queued && queue.Count >= MaxQueue) return null;   // no table, and the line is too long
             var order = forcedOrder ?? (regular == null ? GenerateOrder(gm, dineIn) : null);
             if (forcedOrder == null && regular == null && order == null) return null;      // nothing left to sell: they walk by

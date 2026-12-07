@@ -164,6 +164,7 @@ namespace Carinderia
             if (criticToday) Morning(Lang.T("Usap-usapan: may food critic daw na kakain sa lugar ngayon. Galingan ang serbisyo!", "Word is a food critic is eating around here today. Give your best service!"));
         }
 
+        float resPlateWarnAt;
         void UpdateRestaurant()
         {
             if (!BillOutOn || CurrentPhase != Phase.Service) return;
@@ -171,6 +172,11 @@ namespace Carinderia
             {
                 if (res.done || res.spawned && res.arrived >= res.party) continue;
                 if (ServiceElapsed < res.at * ServiceSeconds || Time.time < nextResSpawn) continue;
+                if (!PlateFreeForDineIn)   // no clean plate to seat them with: they wait outside until one is washed
+                {
+                    if (Time.time >= resPlateWarnAt) { resPlateWarnAt = Time.time + 20f; Toast(Lang.T("Naghihintay ang reserbasyon - walang malinis na PINGGAN! Hugasan.", "The reservation is waiting - no clean PLATES! Wash some.")); }
+                    continue;
+                }
                 if (!res.spawned) { res.spawned = true; Toast(Lang.T("Dumating ang reserbasyon: " + res.name + " (" + res.party + ").", "The reservation's here: " + res.name + " (" + res.party + ").")); Sfx.Play("bell", 0.6f); }
                 var c = Spawner.SpawnTableGuest();
                 nextResSpawn = Time.time + 1.2f;

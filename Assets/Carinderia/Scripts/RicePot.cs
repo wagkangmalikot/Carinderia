@@ -112,6 +112,8 @@ namespace Carinderia
         }
 
         public bool IsCooking => cooking;
+        /// <summary>Seconds until the pot is done (0 when not cooking).</summary>
+        public int SecondsLeft => cooking ? Mathf.Max(1, Mathf.CeilToInt(timer)) : 0;
 
         public bool TryStartCooking()
         {
