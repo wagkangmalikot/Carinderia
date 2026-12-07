@@ -37,7 +37,7 @@
   <div id="loading">
     <img src="logo.png" alt="Kain Na!">
     <div id="bar"><div id="fill"></div></div>
-    <div id="msg">Loading the carinderia...</div>
+    <div id="msg">Naglo-load... Kain na!</div>
   </div>
   <div id="rotate">
     <div class="phone"></div>
@@ -48,9 +48,9 @@
     var canvas = document.querySelector("#unity-canvas");
     var buildUrl = "Build";
     var config = {
-      dataUrl: buildUrl + "/d0f92afe0746d033ba7cf4d7f92a1ceb.data.unityweb",
+      dataUrl: buildUrl + "/98b4c4fd5e954f67fdbc2ba92ec5a52b.data.unityweb",
       frameworkUrl: buildUrl + "/d8988787259bb71c2c8293ca464ac868.framework.js.unityweb",
-      codeUrl: buildUrl + "/f1a34de9672fc0a7f73e052e1477fc10.wasm.unityweb",
+      codeUrl: buildUrl + "/ad34dd29571b6e0de8a6924f8eaa7d8f.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "wagkangmalikot",
       productName: "Kain Na!",
@@ -89,7 +89,7 @@
     }
 
     var script = document.createElement("script");
-    script.src = buildUrl + "/c5ad97bace6cf1817900fc1c98e98cff.loader.js";
+    script.src = buildUrl + "/8ce1469dd907121084e4fb6afa4ec4ec.loader.js";
     script.onload = function () {
       createUnityInstance(canvas, config, function (p) {
         document.querySelector("#fill").style.width = (100 * p) + "%";
