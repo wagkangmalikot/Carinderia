@@ -121,6 +121,7 @@ namespace Carinderia
 
             float bw = 420f, bh = 78f, gap = 16f, x = w / 2f - bw / 2f, y = 20f + lh + 8f;
             if (menuConfirmNew) { DrawNewGameConfirm(w); return; }
+            if (menuShare) { DrawShare(w); return; }
             if (menuSettings) { DrawMenuSettings(w, x, y, bw); return; }
 
             if (HasProgress)
@@ -137,17 +138,19 @@ namespace Carinderia
             MenuInEnd();
             y += bh + gap;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            // In a browser there is nothing to quit to (closing the tab does that): Gabay and Settings share the row.
-            float half = (bw - gap) / 2f;
-            if (GUI.Button(MenuRow(new Rect(x, y, half, bh - 10f), 2), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 24))) OpenHandbook();
-            if (GUI.Button(MenuRow(new Rect(x + half + gap, y, half, bh - 10f), 2), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 24)))
-            { menuSettings = true; Sfx.Play("tap"); }
-#else
+            // In a browser there is nothing to quit to (closing the tab does that): Gabay, Settings and Share share the row.
             float third = (bw - 2f * gap) / 3f;
             if (GUI.Button(MenuRow(new Rect(x, y, third, bh - 10f), 2), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 22))) OpenHandbook();
             if (GUI.Button(MenuRow(new Rect(x + third + gap, y, third, bh - 10f), 3), Lang.T("Settings", "Settings"), UiKit.Button(UiKit.Blue, 22)))
             { menuSettings = true; Sfx.Play("tap"); }
-            if (GUI.Button(MenuRow(new Rect(x + 2f * (third + gap), y, third, bh - 10f), 4), Lang.T("Lumabas", "Exit"), UiKit.Button(UiKit.Gray, 22)))
+            if (GUI.Button(MenuRow(new Rect(x + 2f * (third + gap), y, third, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Button(UiKit.Green, 22))) OpenShare();
+#else
+            float q4 = (bw - 3f * gap) / 4f;
+            if (GUI.Button(MenuRow(new Rect(x, y, q4, bh - 10f), 2), Lang.T("Gabay", "Guide"), UiKit.Button(UiKit.Orange, 20))) OpenHandbook();
+            if (GUI.Button(MenuRow(new Rect(x + q4 + gap, y, q4, bh - 10f), 3), "Settings", UiKit.Button(UiKit.Blue, 20)))
+            { menuSettings = true; Sfx.Play("tap"); }
+            if (GUI.Button(MenuRow(new Rect(x + 2f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Button(UiKit.Green, 20))) OpenShare();
+            if (GUI.Button(MenuRow(new Rect(x + 3f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("Lumabas", "Exit"), UiKit.Button(UiKit.Gray, 20)))
                 Application.Quit();
 #endif
             MenuInEnd();

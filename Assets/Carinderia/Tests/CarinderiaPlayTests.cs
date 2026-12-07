@@ -2658,6 +2658,12 @@ namespace Carinderia.Tests
             gm.OpenPhone();
             Assert.AreEqual(Modal.Phone, gm.ActiveModal);
             gm.ActiveModal = Modal.None;
+            gm.OpenShare();   // the QR code screen
+            Assert.AreEqual(Modal.Share, gm.ActiveModal);
+            yield return null;
+            gm.CopyShareLink();
+            Assert.AreEqual(GameManager.ShareUrl, GUIUtility.systemCopyBuffer);
+            gm.ActiveModal = Modal.None;
 
             // menu prices
             gm.ChangePrice("adobo", 5);

@@ -115,6 +115,7 @@ namespace Carinderia
                 ("Recipe Lab", UiKit.Purple, "pot", () => phoneApp = PhoneApp.Lab, null),
                 ("Catering", UiKit.Pink, "table", () => phoneApp = PhoneApp.Catering, PendingCatering != null ? "!" : null),
                 ("Backup", UiKit.Gray, "box", () => phoneApp = PhoneApp.Backup, null),
+                (Lang.T("I-share", "Share"), UiKit.Green, "star", () => { ActiveModal = Modal.None; OpenShare(); }, null),
             };
             if (Data.restaurant) apps.Add(("Restaurant", new Color(0.55f, 0.15f, 0.18f), "table", () => phoneApp = PhoneApp.Restaurant, Reservations.Count(r => !r.done) > 0 ? Reservations.Count(r => !r.done).ToString() : null));
             if (takeout != null && takeout.accepted && !takeout.pickedUp)
