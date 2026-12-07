@@ -52,7 +52,7 @@ namespace Carinderia
         /// <summary>How fast customers lose patience. Frozen while the first-day guide is teaching.</summary>
         public static float PatienceRate => FreezePatienceInGuide && Instance != null && Instance.TutorialActive
                                             && !Instance.tutorial[Instance.TutorialIndex].free
-                                            && Instance.Data != null && Instance.Data.day == 1 ? 0f : 1f;
+                                            && Instance.Data != null && Instance.Data.day == 1 ? 0f : (Instance != null ? Instance.LifePatienceMul : 1f);
         public static bool FreezePatienceInGuide = true;   // tests turn it off (they play day 1 with the guide on)
 
         public void StartTutorial()

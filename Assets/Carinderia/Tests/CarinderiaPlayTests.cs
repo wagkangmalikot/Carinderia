@@ -32,6 +32,7 @@ namespace Carinderia.Tests
             GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
             GameManager.LoanScenes = false;
             PaymentController.ForceUtangAsk = PaymentController.ForceUtangPayBack = null;
+            PaymentController.ForceGcash = PaymentController.ForceGcashFake = PaymentController.ForceTawad = null;
             GameManager.RealisticProgress = false;            // Mang Kanor's scenes would pause money tests; T64 plays them
             GameManager.GuideBlocksInput = false;      // tests drive the game directly; T66 checks the guided input
             PlayerPrefs.DeleteKey("ui_size");          // Auto text size (Normal in the editor); T65 changes it
@@ -2543,6 +2544,100 @@ namespace Carinderia.Tests
             Assert.AreEqual(2, gm.CashCount(20), "their P96 came in as P50 + 2x P20 + coins");
             GameManager.RealisticProgress = false;
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T79_CarinderiaLife()
+        {
+            // calendar: day 1 = June 1 (school opening), Christmas lands on Dec 25
+            Assert.AreEqual(Holiday.SchoolOpening, GameManager.HolidayFor(1));
+            int xmas = (new System.DateTime(2026, 12, 25) - GameManager.StartDate).Days + 1;
+            Assert.AreEqual(Holiday.Christmas, GameManager.HolidayFor(xmas));
+            Assert.AreEqual(Holiday.None, GameManager.HolidayFor(20));
+            // bills every 7th day
+            Assert.Greater(gm.BillsDueAt(7), 0);
+            Assert.AreEqual(0, gm.BillsDueAt(8));
+
+            // ipon jar: reaching the goal
+            gm.Data.money = 10000;
+            int goal = gm.CurrentIponGoal.cost;
+            Assert.IsTrue(gm.PutInIpon(500));
+            Assert.AreEqual(500, gm.Data.ipon);
+            Assert.IsTrue(gm.TakeFromIpon(100));
+            Assert.AreEqual(400, gm.Data.ipon);
+            gm.PutInIpon(goal - 400);
+            Assert.AreEqual(1, gm.Data.iponDone, "goal reached");
+            Assert.AreEqual(0, gm.Data.ipon);
+
+            // tumawad once a day
+            Assert.IsTrue(gm.TryTawad(true));
+            Assert.AreEqual(0.1f, gm.CartDiscount, 0.001f);
+            Assert.IsFalse(gm.TryTawad(true), "once a day");
+
+            // staff: raise refused twice -> quits; sick day -> no wage
+            Assert.IsTrue(gm.HireStaff(StaffRole.Stocker));
+            var p = gm.ProfileOf(StaffRole.Stocker);
+            p.raiseAsk = 10;
+            gm.AnswerRaise(StaffRole.Stocker, false);
+            Assert.IsTrue(gm.Data.staffStocker);
+            p.raiseAsk = 10;
+            gm.AnswerRaise(StaffRole.Stocker, false);
+            Assert.IsFalse(gm.Data.staffStocker, "quit after two no's");
+            Assert.IsTrue(gm.HireStaff(StaffRole.Cleaner));
+            int wage = gm.WageOf(StaffRole.Cleaner);
+            p = gm.ProfileOf(StaffRole.Cleaner);
+            p.raiseAsk = 15;
+            gm.AnswerRaise(StaffRole.Cleaner, true);
+            Assert.AreEqual(wage + 15, gm.WageOf(StaffRole.Cleaner), "raise");
+            gm.Test_MakeAbsent(StaffRole.Cleaner);
+            Assert.IsTrue(gm.IsAbsent(StaffRole.Cleaner));
+            Assert.IsNotNull(gm.ProfileOf(StaffRole.Cleaner), "still employed");
+            Assert.AreEqual(0, gm.DailyWages, "no work, no pay");
+
+            // spoilage + takeout
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            var tray = gm.Trays["adobo"];
+            GameManager.RealisticProgress = true;
+            gm.Test_AgeTray("adobo", GameManager.Test_SpoilSeconds("adobo") + 1f);
+            Assert.IsTrue(gm.IsSpoiled(tray));
+            gm.SniffTray(tray);
+            gm.ThrowOutTray(tray);
+            Assert.AreEqual(0, tray.Servings, "thrown out");
+            GameManager.RealisticProgress = false;
+            yield return CookToTray("adobo");
+            gm.RingTakeout();
+            Assert.AreEqual(Modal.Takeout, gm.ActiveModal);
+            yield return null;   // draws the call
+            gm.AnswerTakeout(true);
+            Assert.IsTrue(gm.CurrentTakeout.accepted);
+            int before = tray.Servings;
+            Assert.IsTrue(gm.PackAdd("ulam"));
+            Assert.AreEqual(before - 1, tray.Servings);
+            Assert.IsFalse(gm.PackAdd("ulam"), "rice next");
+            gm.OpenPacking();
+            yield return null;   // draws the packing screen
+            gm.ActiveModal = Modal.None;
+
+            // GCash: a fake caught by checking the app, then they pay cash
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(Modal.Payment, gm.ActiveModal);
+            GameManager.RealisticProgress = true;
+            PaymentController.ForceGcash = true; PaymentController.ForceGcashFake = true; PaymentController.ForceTawad = false;
+            gm.Payment.Open(c);
+            Assert.IsTrue(gm.Payment.PayingGcash);
+            yield return null;   // draws the phone
+            gm.Payment.CheckGcash();
+            gm.Payment.RefuseGcash();
+            Assert.IsFalse(gm.Payment.PayingGcash, "pays cash instead");
+            GameManager.RealisticProgress = false;
+            gm.Payment.Test_SetPaid(50);
+            gm.Payment.Test_GiveCurrent();
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
         }
 
         [UnityTest]

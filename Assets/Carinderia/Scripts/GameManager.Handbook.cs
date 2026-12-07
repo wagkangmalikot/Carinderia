@@ -223,6 +223,37 @@ namespace Carinderia
 "· Sometimes staff SLACK OFF (on their phone, dozing). Tap them (\"Wake up!\") to get them back to work.\n" +
 "· You can change how they look (clothes, hair, eyes) in \"Edit staff looks\"." },
 
+            new HandbookChapter { pic = "ui:icon_clock",
+                titleFil = "Buhay sa karinderya", titleEn = "Carinderia life",
+                bodyFil =
+"Parang totoong negosyo ang bawat araw:\n\n" +
+"· KALENDARYO: Hunyo 1 (pasukan) ang unang araw. May Undas, Simbang Gabi, Pasko at Bagong Taon - iba-iba ang dami ng customer. Sweldo tuwing ika-15 at ika-30.\n" +
+"· PANAHON: kapag umuulan, mas kaunti ang customer. May BROWNOUT minsan - walang electric fan, kaya mainipin ang customer.\n" +
+"· BAYARIN: tuwing ika-7 araw, upa + kuryente + tubig (at barangay fee tuwing ika-30). Kapag hindi nabayaran, puputulin ang kuryente hanggang mabayaran.\n" +
+"· PANIS: ang ulam na matagal nang nakalabas ay napapanis (lalo na ang sabaw at gulay). Tap ang \"Amuyin?\" sa tray; kapag panis, \"Itapon\". Ang customer na nakakain ng panis ay sasakit ang tiyan - bababa ang reputasyon. Huwag ihalo ang luma sa bago!\n" +
+"· INSPEKSYON: minsan may darating na inspektor ng barangay. May ilang segundo ka para maglinis. Pasado = +reputasyon; bagsak = multa.\n" +
+"· STAFF: humihingi sila ng dagdag sahod (sa Staff screen), nagkakasakit (absent - ikaw muna ang gagawa), at may birthday (ibili ng pancit!). Kapag dalawang beses mong tinanggihan ang dagdag sahod, magre-resign sila.\n" +
+"· SUKI: may sariling kuwento ang bawat suki - umuusad habang bumabalik sila. Nakikipagkwentuhan din ang ibang customer.\n" +
+"· TAWAD: may customer na hihingi ng kaunting bawas o libreng kanin. Payag = mas masaya; hindi = medyo malulungkot.\n" +
+"· GCASH: may magbabayad sa QR. Tap \"Tingnan muna sa app\" bago sila paalisin - minsan peke ang screenshot!\n" +
+"· TAKEOUT: may tatawag para sa malaking order (hal. 12 adobo + kanin). I-pack isa-isa: i-drag ang ulam, tapos ang kanin, sa lalagyan. Kumpleto bago ang oras ng pick-up = buong bayad + tip.\n" +
+"· PALENGKE: sa Order, tap ang \"Tumawad\" isang beses kada araw - minsan may 10% bawas. Minsan may bulok sa delivery.\n" +
+"· KUWADERNO (berdeng button sa itaas): benta, gastos, sahod, bayarin at kita ng bawat araw, ang susunod na bayarin, at ang IPON para sa pamilya (tuition, balikbayan box, Noche Buena...).",
+                bodyEn =
+"Every day is like a real business:\n\n" +
+"· CALENDAR: day 1 is June 1 (school opening). Undas, Simbang Gabi, Christmas and New Year change the crowd. Payday is on the 15th and 30th.\n" +
+"· WEATHER: rainy days bring fewer customers. Sometimes there's a BROWNOUT - no electric fans, so customers get impatient.\n" +
+"· BILLS: every 7th day, rent + power + water (and the barangay fee every 30th). Unpaid = the power is cut until you pay.\n" +
+"· SPOILAGE: ulam left out too long goes sour (soups and vegetables first). Tap \"Sniff it?\" on the tray; if it's sour, \"Throw out\". A customer who eats spoiled food gets sick - your reputation drops. Don't mix old food with new!\n" +
+"· INSPECTION: a barangay inspector drops by now and then. You get a few seconds to clean. Pass = +reputation; fail = a fine.\n" +
+"· STAFF: they ask for raises (in the Staff screen), get sick (absent - you do their job), and have birthdays (buy them pancit!). Say no to a raise twice and they quit.\n" +
+"· SUKI: each regular has their own story that moves along as they keep coming. Other customers make small talk too.\n" +
+"· HAGGLING: some customers ask for a little off or free rice. Yes = happier; no = a little disappointed.\n" +
+"· GCASH: some pay by QR. Tap \"Check my app first\" before letting them go - sometimes the screenshot is fake!\n" +
+"· TAKEOUT: someone calls with a big order (e.g. 12 adobo + rice). Pack them one by one: drag the ulam, then the rice, into the box. Done before pick-up = full pay + a tip.\n" +
+"· MARKET: in Order, tap \"Haggle\" once a day - sometimes you get 10% off. Sometimes a pack in the delivery is bad.\n" +
+"· KUWADERNO (the green button at the top): each day's sales, spending, wages, bills and profit, the next bills, and SAVINGS for the family (school fees, a balikbayan box, Noche Buena...)." },
+
             new HandbookChapter { pic = "ui:icon_upgrade",
                 titleFil = "Upgrades, permit at paglago", titleEn = "Upgrades, permits and growing",
                 bodyFil =

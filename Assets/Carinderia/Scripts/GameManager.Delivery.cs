@@ -32,7 +32,7 @@ namespace Carinderia
 
         bool DayDelivery => CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
         public int OrderFeeNow => DayDelivery ? DeliveryFee : 0;
-        public int CartTotal => orderCart.Sum(kv => PriceOf(GameDatabase.GetIngredient(kv.Key)) * kv.Value);
+        public int CartTotal => Mathf.RoundToInt(orderCart.Sum(kv => PriceOf(GameDatabase.GetIngredient(kv.Key)) * kv.Value) * (1f - cartDiscount));   // tumawad: GameManager.Life.cs
         public int CartCount => orderCart.Values.Sum();
         public int InTransitCount => inTransit.Count;
         public int CartOf(string id) => orderCart.TryGetValue(id, out int n) ? n : 0;
@@ -166,6 +166,7 @@ namespace Carinderia
             Builder.RemoveDeliveryBox(box);
             Sfx.Play("buy");
             Toast(Lang.T("Naitabi: ", "Put away: ") + list);
+            CheckBadProduce(box.items);
         }
 
         /// <summary>Closing time: anything on the way or still boxed goes straight to the pantry.</summary>
@@ -424,8 +425,11 @@ namespace Carinderia
                       UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleRight));
 
             tutOrderPlace = new Rect(rx, by, rightW, 84);
+            float tawadW = CanTawad ? 150f : 0f;
+            if (CanTawad && GUI.Button(new Rect(rx, by, tawadW - 10f, 84), Lang.T("Tumawad", "Haggle"), UiKit.Button(UiKit.Purple, 22))) TryTawad();
+            else if (cartDiscount > 0f) GUI.Label(new Rect(tot.x + 16, tot.y - 30f, rightW, 26f), Lang.T("Suki discount: -10% ngayong araw", "Suki discount: -10% today"), UiKit.Label(17, UiKit.Purple, TextAnchor.MiddleLeft, true));
             GUI.enabled = CartCount > 0;
-            if (GUI.Button(new Rect(rx, by, rightW, 84), Lang.T("I-order (", "Place order (") + CartCount + ")", UiKit.Button(UiKit.Green, 30)))
+            if (GUI.Button(new Rect(rx + tawadW, by, rightW - tawadW, 84), Lang.T("I-order (", "Place order (") + CartCount + ")", UiKit.Button(UiKit.Green, 30)))
                 PlaceOrder();
             GUI.enabled = true;
         }

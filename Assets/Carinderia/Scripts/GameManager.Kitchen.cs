@@ -52,6 +52,7 @@ namespace Carinderia
         public float ServeStarsFor(DishTray tray, float stars)
         {
             if (!RealisticProgress || tray == null) return stars;
+            if (IsSpoiled(tray)) return SpoiledServe(tray, stars);   // panis (GameManager.Life.cs)
             stars = PortionStars(stars);
             if (tray.Heat > 0f) return stars;
             if (!coldToastShown)

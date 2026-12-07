@@ -35,5 +35,30 @@ namespace Carinderia
         }
 
         public static float Volume => source != null ? source.volume : 0f;
+
+        // ---- rain on the tin roof, and a radio playing in the stall (GameManager.Life.cs)
+        static AudioSource rain, radio;
+        static AudioSource Loop(string clip, string name)
+        {
+            if (source == null) return null;
+            var go = new GameObject(name);
+            go.transform.SetParent(source.transform.parent, false);
+            var s = go.AddComponent<AudioSource>();
+            s.playOnAwake = false; s.loop = true; s.spatialBlend = 0f; s.volume = 0f;
+            s.clip = Resources.Load<AudioClip>("CarinderiaAudio/" + clip);
+            return s;
+        }
+
+        static void Fade(AudioSource s, bool on, float max)
+        {
+            if (s == null || s.clip == null) return;
+            float target = on && !Sfx.Muted ? max : 0f;
+            s.volume = Mathf.MoveTowards(s.volume, target, Time.unscaledDeltaTime * 0.2f);
+            if (s.volume > 0.001f && !s.isPlaying) s.Play();
+            else if (s.volume <= 0.001f && s.isPlaying) s.Pause();
+        }
+
+        public static void SetRain(bool on) { if (rain == null && on) rain = Loop("rain_loop", "Rain"); Fade(rain, on, 0.22f); }
+        public static void SetRadio(bool on) { if (radio == null && on) radio = Loop("radio_loop", "Radio"); Fade(radio, on, 0.05f); }
     }
 }

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -175,6 +175,7 @@ namespace Carinderia
             UpdateLoanScene();
             UpdateAutoWash();
             UpdateOpenTask();   // opening checklist: a task being acted out
+            UpdateLife();       // weather, spoilage, inspection, takeout, street sounds (GameManager.Life.cs)
             CheckSoldOutOrders();
             if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
@@ -270,9 +271,11 @@ namespace Carinderia
             lenderShortToday = false;
             PickDailyGoal();
             SetupDayEvent();
+            StartLifeDay();           // weather, holidays, staff life, takeout calls (GameManager.Life.cs)
             MarketNewsToast();
             ApplyMorningProgress();   // finished construction opens today; approved permits announced
             TakeLeftoversFromFridge();
+            AgeFridgeLeftovers();     // day-old: closer to spoiling
             coldToastShown = false;
             loanSceneOn = false; rajArrived = false; sukiCheckAfterLender = false; storyLines = null;
             // Not enough money to cook? Mang Kanor (5-6) rides in and offers a loan (the suki vendor still steps in
@@ -373,6 +376,7 @@ namespace Carinderia
             SettleGoalAndCozy();
             RepaySukiLoan();
             CollectLenderHulog();
+            EndLifeDay();             // takeout pick-up, bills, the day in the kuwaderno
             CurrentPhase = Phase.Closing;
         }
 
@@ -912,7 +916,9 @@ namespace Carinderia
         {
             Data.pantry = pantry.Select(kv => new IntEntry { id = kv.Key, value = kv.Value }).ToList();
             Data.mastery = mastery.Select(kv => new IntEntry { id = kv.Key, value = kv.Value }).ToList();
+            foreach (var r in absentToday) SetHired(r, true);    // off sick today, still employed
             string json = JsonUtility.ToJson(Data, true);
+            foreach (var r in absentToday) SetHired(r, false);
             try
             {
                 string tmp = SavePath + ".tmp";
@@ -1248,6 +1254,8 @@ namespace Carinderia
                 DrawTableServiceLabels();
                 Builder.DrawDeliveryLabels();
                 Builder.DrawStaffLabels();
+                DrawLifeWorld();          // sniff / throw out old trays, birthday pancit
+                DrawLifeOverlay(w);       // rain, brownout, inspector, takeout chip
             }
 
             if (InMainMenu) { DrawMainMenu(w); return; }
@@ -1287,6 +1295,8 @@ namespace Carinderia
             else if (ActiveModal == Modal.Story) DrawStory(w);
             else if (ActiveModal == Modal.Staff) DrawStaffModal(w);
             else if (ActiveModal == Modal.Interview) DrawInterviewModal(w);
+            else if (ActiveModal == Modal.Takeout) DrawTakeoutModal(w);
+            else if (ActiveModal == Modal.Kuwaderno) DrawKuwaderno(w);
             else if (ActiveModal == Modal.Decor) DrawDecorModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
@@ -1374,8 +1384,14 @@ namespace Carinderia
             // "?" = the Gabay (full guide), any time
             var help = new Rect(M + TopH + 12f + repW + 12f, M, TopH, TopH);
             if (GUI.Button(help, "?", UiKit.Button(UiKit.Orange, 30)) && ActiveModal == Modal.None) OpenHandbook();
+            // the kuwaderno (money notebook + ipon)
+            var book = new Rect(help.xMax + 12f, M, TopH, TopH);
+            if (GUI.Button(book, GUIContent.none, UiKit.Button(UiKit.Teal, 20)) && ActiveModal == Modal.None) OpenKuwaderno();
+            UiKit.DrawIcon(new Rect(book.x + book.width * 0.2f, book.y + book.height * 0.2f, book.width * 0.6f, book.height * 0.6f), "coin", Color.white);
 
-            string day = Lang.T("Araw ", "Day ") + Data.day + (TodayEvent != DayEvent.None ? "  ·  " + EventName(TodayEvent) : "")
+            string day = Lang.T("Araw ", "Day ") + Data.day + "  ·  " + DateText(Data.day)
+                         + (RainToday ? Lang.T("  ·  Maulan", "  ·  Rainy") : "")
+                         + (TodayHoliday != Holiday.None ? "  ·  " + HolidayName(TodayHoliday) : "") + (TodayEvent != DayEvent.None ? "  ·  " + EventName(TodayEvent) : "")
                          + (CurrentPhase == Phase.Service ? "  ·  " + ClockText() : "");
             string tag; Color tagColor;
             switch (CurrentPhase)

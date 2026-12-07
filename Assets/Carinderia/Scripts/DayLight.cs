@@ -63,13 +63,20 @@ namespace Carinderia
             else if (DayT < 0.75f) { a = Noon; b = Late; u = (DayT - 0.4f) / 0.35f; }
             else { a = Late; b = Dusk; u = (DayT - 0.75f) / 0.25f; }
             sun.color = Color.Lerp(a.sun, b.sun, u);
-            sun.intensity = Mathf.Lerp(a.intensity, b.intensity, u);
+            sun.intensity = Mathf.Lerp(a.intensity, b.intensity, u) * Dim;
+            if (Dim < 1f) sun.color = Color.Lerp(sun.color, new Color(0.7f, 0.75f, 0.85f), 1f - Dim);   // grey rainy light
             sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(a.pitch, b.pitch, u), Mathf.Lerp(a.yaw, b.yaw, u), 0f);
-            RenderSettings.ambientLight = Color.Lerp(a.ambient, b.ambient, u);
+            RenderSettings.ambientLight = Color.Lerp(a.ambient, b.ambient, u) * (Brownout ? 0.75f : 1f) * Mathf.Lerp(1f, Dim, 0.5f);
             if (cam != null) cam.backgroundColor = Color.Lerp(a.sky, b.sky, u);
             float lampOn = Mathf.Clamp01((DayT - 0.72f) / 0.2f);
+            if (Brownout) lampOn = 0f;   // no power, no bulbs
             foreach (var l in lamps) if (l != null) l.intensity = lampOn * 1.6f;
         }
+
+        /// <summary>Rainy day: dimmer, greyer light (1 = normal). Set by GameManager.Life.cs.</summary>
+        public static float Dim = 1f;
+        /// <summary>Brownout: the bulbs are off and the inside is darker.</summary>
+        public static bool Brownout;
 
         public bool LampsOn => lamps.Length > 0 && lamps[0] != null && lamps[0].intensity > 0.5f;
     }

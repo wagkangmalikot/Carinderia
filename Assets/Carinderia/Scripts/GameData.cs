@@ -235,6 +235,14 @@ namespace Carinderia
         public string role, name;
         public int age, sipag = 3, bilis = 3, wage;
         public int lazyCount, hiredDay;
+        public int lastRaiseDay, raiseAsk, refusals, happyUntilDay;   // staff life (GameManager.Life.cs)
+    }
+
+    /// <summary>One day in the kuwaderno (notebook): what came in and went out.</summary>
+    [Serializable]
+    public class DayLedger
+    {
+        public int day, sales, tips, spent, wages, bills, profit, endMoney;
     }
 
     [Serializable]
@@ -294,6 +302,11 @@ namespace Carinderia
         /// <summary>The hired staff members themselves (name, sipag, bilis, wage) - GameManager.Hiring.cs.</summary>
         public List<StaffProfile> staffProfiles = new List<StaffProfile>();
         public int firedCount;
+        // Life (GameManager.Life.cs): bills, the kuwaderno and the ipon jar
+        public int billsOwed;
+        public bool powerCut;
+        public List<DayLedger> ledger = new List<DayLedger>();
+        public int ipon, iponGoal, iponDone;
         public List<IntEntry> regularVisits = new List<IntEntry>();   // times each regular has been served
         // ---- realistic growth (GameManager.Permits.cs) ----
         public List<string> permits = new List<string>();             // approved: barangay, business, dti, sanitary, fire

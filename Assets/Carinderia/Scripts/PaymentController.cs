@@ -30,8 +30,10 @@ namespace Carinderia
             openedAt = Time.unscaledTime;
             given.Clear();
             ResetBarya();
+            LifeAtPayment(gm, c, utangNote == "");   // GCash, tawad (PaymentController.Life.cs)
             if (utangNote != "") c.Say(utangNote.Trim('"'));
             feedback = utangNote != "" ? utangNote : paid == total ? Lang.T("Sakto ang bayad - walang sukli.", "Exact payment - no change needed.") : "";
+            if (payingGcash || askingTawad) feedback = "";
             gm.ActiveModal = Modal.Payment;
             Drawer?.ShowChange(given);
             if (Drawer != null && gm.Rig != null && gm.Rig.HasCashierShot) gm.Rig.SetView(CameraView.Cashier);
@@ -142,6 +144,8 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (customer == null) { gm.ActiveModal = Modal.None; return; }
             if (askingUtang) { DrawUtangAsk(w); return; }
+            if (askingTawad) { DrawTawadAsk(w); return; }
+            if (payingGcash) { DrawGcash(w); return; }
             if (Drawer != null) { DrawDrawerModal(w); return; }
 
             float pw = 880f, ph = 560f;

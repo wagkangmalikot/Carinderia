@@ -108,7 +108,7 @@ namespace Carinderia
         /// <summary>The person doing this job (made up for older saves that hired before interviews existed).</summary>
         public StaffProfile ProfileOf(StaffRole r)
         {
-            if (!Hired(r)) return null;
+            if (!Hired(r) && !IsAbsent(r)) return null;
             string key = r.ToString();
             var p = Data.staffProfiles.FirstOrDefault(x => x.role == key);
             if (p == null)
@@ -121,13 +121,13 @@ namespace Carinderia
             return p;
         }
 
-        public int WageOf(StaffRole r) { var p = ProfileOf(r); return p == null ? 0 : p.wage; }
+        public int WageOf(StaffRole r) { var p = ProfileOf(r); return p == null || IsAbsent(r) ? 0 : p.wage; }   // no work, no pay
 
         /// <summary>Walk/work speed multiplier from experience (bilis 1 = 0.875x ... 5 = 1.375x).</summary>
         public float StaffSpeed(StaffRole r) { var p = ProfileOf(r); return p == null ? 1f : 0.75f + 0.125f * p.bilis; }
 
         /// <summary>How long until they slack again, as a multiplier (sipag 1 = 0.75x ... 5 = 1.75x).</summary>
-        public float StaffLazyGap(StaffRole r) { var p = ProfileOf(r); return p == null ? 1f : 0.5f + 0.25f * p.sipag; }
+        public float StaffLazyGap(StaffRole r) { var p = ProfileOf(r); return p == null ? 1f : (0.5f + 0.25f * p.sipag) * MoraleGap(p); }
 
         public void NoteStaffLazy(StaffRole r) { var p = ProfileOf(r); if (p != null) p.lazyCount++; }
 
@@ -205,7 +205,7 @@ namespace Carinderia
         /// <summary>Hire this applicant for the job: pays the hiring cost, they start tomorrow... well, right away.</summary>
         public bool HireApplicant(StaffRole r, Applicant a)
         {
-            if (Hired(r) || HireBlocker(r) != null) return false;
+            if (Hired(r) || IsAbsent(r) || HireBlocker(r) != null) return false;
             if (r == StaffRole.Waiter && !Data.restaurant) return false;
             Data.staffProfiles.RemoveAll(p => p.role == r.ToString());
             bool ok = TryBuyUpgrade(HireCost(r), () =>
@@ -258,6 +258,23 @@ namespace Carinderia
             UiKit.RowCard(new Rect(x, y, lw, StaffRowH - 8f));
             float bw = 220f;
             var p = ProfileOf(r);
+            if (p != null && IsAbsent(r))
+            {
+                GUI.Label(new Rect(x + 16, y + 6, lw - 30, 30), JobText(r), UiKit.Label(19, UiKit.Muted, TextAnchor.MiddleLeft));
+                GUI.Label(new Rect(x + 16, y + 34, lw - 30, 56), p.name + Lang.T("  ·  Absent ngayon (may sakit). Babalik bukas.", "  ·  Off sick today. Back tomorrow."),
+                          UiKit.Label(20, UiKit.Orange, TextAnchor.MiddleLeft, true));
+                return y + StaffRowH;
+            }
+            if (p != null && p.raiseAsk > 0)
+            {
+                GUI.Label(new Rect(x + 16, y + 6, lw - bw - 30, 30), p.name + "  ·  " + GameDatabase.Peso(p.wage) + Lang.T("/araw", "/day"), UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
+                GUI.Label(new Rect(x + 16, y + 36, lw - bw - 30, 56), Lang.T("\"Boss, pwede po bang dagdag na " + GameDatabase.Peso(p.raiseAsk) + " sa sahod?\"",
+                                                                             "\"Boss, could I get " + GameDatabase.Peso(p.raiseAsk) + " more a day?\""),
+                          UiKit.Label(18, UiKit.Purple, TextAnchor.MiddleLeft, true));
+                if (GUI.Button(new Rect(x + lw - bw - 8, y + 6, bw, 40), Lang.T("Payag", "Yes"), UiKit.ButtonH(40, UiKit.Green, 18))) AnswerRaise(r, true);
+                if (GUI.Button(new Rect(x + lw - bw - 8, y + 50, bw, 40), Lang.T("Hindi muna", "Not now"), UiKit.ButtonH(40, UiKit.Gray, 18))) AnswerRaise(r, false);
+                return y + StaffRowH;
+            }
             if (p != null)
             {
                 GUI.Label(new Rect(x + 16, y + 6, lw - bw - 30, 30), JobText(r), UiKit.Label(19, UiKit.Muted, TextAnchor.MiddleLeft));
