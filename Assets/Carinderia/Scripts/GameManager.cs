@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno, News, Phone }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno, News, Phone, Bill }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -1292,7 +1292,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.Wash) { var m = BeginFit(w, 660f); DrawWashScreen(w); EndFit(m); }
             else if (ActiveModal == Modal.Handbook) DrawHandbook(w);
             else if (ActiveModal == Modal.Listahan) { var m = BeginFit(w, 640f); DrawListahan(w); EndFit(m); }
-            else if (ActiveModal == Modal.OpenChecklist) { var m = BeginFit(w, 112f + 6 * 76f + 130f); DrawOpenChecklist(w); EndFit(m); }
+            else if (ActiveModal == Modal.OpenChecklist) { var m = BeginFit(w, 112f + OpenTasksNow.Length * 76f + 130f); DrawOpenChecklist(w); EndFit(m); }
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);   // not scaled: its panels are hit-tested against raw taps
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
             else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);
@@ -1305,6 +1305,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.Kuwaderno) DrawKuwaderno(w);
             else if (ActiveModal == Modal.News) DrawNews(w);
             else if (ActiveModal == Modal.Phone) DrawPhone(w);
+            else if (ActiveModal == Modal.Bill) DrawBillModal(w);
             else if (ActiveModal == Modal.Decor) DrawDecorModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;

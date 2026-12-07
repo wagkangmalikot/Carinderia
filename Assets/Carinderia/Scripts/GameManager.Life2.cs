@@ -398,6 +398,7 @@ namespace Carinderia
                 }
             }
             DrawStaffLifeButtons();
+            DrawBillButtons();
         }
 
         /// <summary>Screen overlays: rain, the brownout banner, the inspector countdown, the takeout chip.</summary>
@@ -436,6 +437,7 @@ namespace Carinderia
                         UiKit.Button(UiKit.Red, 20));
             }
             DrawTakeoutChip(w);
+            DrawTickets(w);
         }
     }
 }

@@ -186,6 +186,9 @@ namespace Carinderia
             return c;
         }
 
+        /// <summary>A diner who goes straight to a table (restaurant reservations).</summary>
+        public Customer SpawnTableGuest() => TrySpawn(null, true);
+
         int FreeSlot()
         {
             for (int i = 0; i < slots.Length; i++) if (slots[i] == null) return i;

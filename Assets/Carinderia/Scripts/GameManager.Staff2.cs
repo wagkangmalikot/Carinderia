@@ -145,7 +145,10 @@ namespace Carinderia
 
         /// <summary>Realistic days after the first: the checklist comes before "Open the stall!".</summary>
         public bool NeedsOpeningChecklist => RealisticProgress && !TutorialActive && Data.day >= 2;
-        public bool ChecklistComplete => OpenTasks.All(OpenTaskDone);
+        public bool ChecklistComplete => OpenTasksNow.All(OpenTaskDone);
+        /// <summary>A restaurant also sets the tables (GameManager.Restaurant2.cs).</summary>
+        string[] OpenTasksNow => Data != null && Data.restaurant ? RestoOpenTasks : OpenTasks;
+        static readonly string[] RestoOpenTasks = { "sweep", "wipe", "tables", "trays", "gas", "float", "sign" };
         bool OpenTaskDone(string id) => openTasksDone.Contains(id) || OpenTaskStaff(id) != null;
 
         /// <summary>Who on the staff does this every morning (null: it's yours).</summary>
@@ -155,6 +158,7 @@ namespace Carinderia
             {
                 case "sweep": case "wipe": return Data.staffCleaner ? RoleName(StaffRole.Cleaner) : null;
                 case "trays": return Data.staffServer ? RoleName(StaffRole.Server) : null;
+                case "tables": return Data.staffWaiter ? RoleName(StaffRole.Waiter) : null;
                 case "gas": return Data.staffHeadCook ? RoleName(StaffRole.HeadCook) : Data.staffCook ? RoleName(StaffRole.Cook) : null;
                 case "float": return Data.staffCashier ? RoleName(StaffRole.Cashier) : null;
                 default: return null;
@@ -168,13 +172,14 @@ namespace Carinderia
                 case "sweep": return Lang.T("Walisin ang harap ng tindahan", "Sweep the front of the stall");
                 case "wipe": return Lang.T("Punasan ang counter at mga mesa", "Wipe the counter and tables");
                 case "trays": return Lang.T("Ilabas ang mga tray at sandok", "Set out the trays and ladles");
+                case "tables": return Lang.T("Ayusin ang mga mesa (plato at kubyertos)", "Set the tables (plates and cutlery)");
                 case "gas": return Lang.T("Buksan ang gas, tingnan ang tangke", "Open the gas, check the tank");
                 case "float": return Lang.T("Maglagay ng barya sa kaha", "Put change in the cash drawer");
                 default: return Lang.T("Isabit ang karatulang \"BUKAS\"", "Hang the \"OPEN\" sign");
             }
         }
 
-        static string OpenTaskIcon(string id) => id == "sweep" || id == "wipe" ? "broom" : id == "trays" ? "basket" : id == "gas" ? "pot"
+        static string OpenTaskIcon(string id) => id == "sweep" || id == "wipe" ? "broom" : id == "trays" ? "basket" : id == "tables" ? "table" : id == "gas" ? "pot"
                                                 : id == "float" ? "coin" : "store";
 
         /// <summary>The "Open the stall!" button: the checklist first if anything's left, else open.</summary>
@@ -201,6 +206,13 @@ namespace Carinderia
                     view = CameraView.Counter; stand = new Vector3(-0.8f, fy, -4.3f); face = stand + new Vector3(1f, 0f, -0.4f); clip = "Work"; break;
                 case "wipe":    // the display counter, from behind
                     view = CameraView.Counter; stand = new Vector3(-0.4f, fy, -1.85f); face = new Vector3(-0.4f, fy, -2.6f); clip = "Wash"; break;
+                case "tables":  // place settings on the dining tables
+                    view = CameraView.Dining;
+                    {
+                        var tb = Builder.Tables.Count > 0 ? Builder.Tables[0].center : new Vector3(0f, fy, 0f);
+                        stand = new Vector3(tb.x, fy, tb.z - 0.7f); face = new Vector3(tb.x, fy, tb.z);
+                    }
+                    clip = "Place"; break;
                 case "trays":   // trays and sandok onto the display
                     view = CameraView.Counter; stand = new Vector3(1.0f, fy, -1.85f); face = new Vector3(1.0f, fy, -2.6f); clip = "Place"; break;
                 case "gas":     // the LPG tank in the kitchen
@@ -276,20 +288,20 @@ namespace Carinderia
         }
 
         /// <summary>For tests: tick every task off at once.</summary>
-        public void Test_FinishChecklist() { foreach (var t in OpenTasks) openTasksDone.Add(t); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
+        public void Test_FinishChecklist() { foreach (var t in OpenTasksNow) openTasksDone.Add(t); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
 
         void ResetOpeningChecklist() { floatSetToday = false; gasOpenedByCooking = false; openTasksDone.Clear(); openTaskDoing = null; openTaskActing = false; openTaskManual = false; }
 
         void DrawOpenChecklist(float w)
         {
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
-            float pw = Mathf.Min(860f, w - 40f), ph = 112f + OpenTasks.Length * 76f + 110f;
+            float pw = Mathf.Min(860f, w - 40f), ph = 112f + OpenTasksNow.Length * 76f + 110f;
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
-            int done = OpenTasks.Count(OpenTaskDone);
-            if (UiKit.PanelWithHeader(r, Lang.T("Bago magbukas", "Before opening"), done + " / " + OpenTasks.Length + Lang.T(" tapos", " done"), UiKit.Red, "store"))
+            int done = OpenTasksNow.Count(OpenTaskDone);
+            if (UiKit.PanelWithHeader(r, Lang.T("Bago magbukas", "Before opening"), done + " / " + OpenTasksNow.Length + Lang.T(" tapos", " done"), UiKit.Red, "store"))
             { ActiveModal = Modal.None; if (!openTaskActing) openTaskDoing = null; return; }
             float x = r.x + 28f, lw = pw - 56f, y = r.y + 108f;
-            foreach (var id in OpenTasks)
+            foreach (var id in OpenTasksNow)
             {
                 var row = new Rect(x, y, lw, 66f);
                 UiKit.RowCard(row);

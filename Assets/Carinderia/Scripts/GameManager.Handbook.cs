@@ -248,6 +248,7 @@ namespace Carinderia
 "· CATERING: kasal, binyag, birthday o lamay - tanggapin sa cellphone (may paunang bayad), tapos ipadala ang lahat sa araw mismo bago magsara.\n" +
 "· PAMILYA: may baon sina Miko at Ella tuwing may pasok; tumutulong sila maghugas tuwing Sabado at Linggo.\n" +
 "· SENIOR/PWD: 20% discount - tap ang \"Senior/PWD: -20%\" sa kahera. Kapag nakalimutan, magrereklamo sila.\n" +
+"· RESTAURANT: kapag tapos kumain ang nasa mesa, hihingi sila ng \"Bill out\". Tap ang button, tingnan ang resibo (may 10% service charge) at iabot - ang weyter ang gagawa nito kapag may weyter ka. Nasa kaliwang itaas ang mga order ticket ng bawat mesa. May mga reserbasyon (asikasuhin ang buong grupo para sa dagdag na tip), at minsan may food critic na palihim na kumakain. Sa cellphone > Restaurant, piliin kung hahatiin ang service charge sa staff. Mabibili ang aircon sa Upgrades.\n" +
 "· HAPUNAN: sa Upgrades, \"Bukas hanggang gabi\" - may hapunan pagkatapos ng merienda hanggang 8 PM.\n" +
 "· BACKUP: sa cellphone, kopyahin ang backup code at itabi; i-load ito sa ibang device.",
                 bodyEn =
@@ -273,6 +274,7 @@ namespace Carinderia
 "· CATERING: weddings, baptisms, birthdays, wakes - accept on the phone (with a deposit), then send everything on the day before closing.\n" +
 "· FAMILY: Miko and Ella need school allowance on school days; they help wash dishes on weekends.\n" +
 "· SENIOR/PWD: 20% off - tap \"Senior/PWD: -20%\" at the cashier. Forget it and they'll complain.\n" +
+"· RESTAURANT: when table diners finish they ask for the \"Bill out\". Tap the button, check the receipt (with a 10% service charge) and hand it over - a waiter does this for you. Each table's order ticket hangs at the top-left. Parties make reservations (look after the whole group for a bonus tip), and sometimes a food critic eats in secret. In Phone > Restaurant, choose whether to share the service charge with the staff. Aircon is in Upgrades.\n" +
 "· DINNER: in Upgrades, \"Open until night\" - a dinner rush after merienda until 8 PM.\n" +
 "· BACKUP: on the phone, copy your backup code and keep it; load it on another device." },
 

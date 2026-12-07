@@ -190,6 +190,17 @@ namespace Carinderia
             bool found = false;
             foreach (var c in gm.Spawner.Active)
             {
+                if (c != null && c.WaitingBill && c.TableSeat != null)
+                {   // bring the bill
+                    float db = (c.TableSeat.position - transform.position).sqrMagnitude;
+                    if (db < best)
+                    {
+                        best = db; found = true;
+                        var bc = c;
+                        Set(StandNear(c.TableSeat.position, 0.6f), () => gm.BringBill(bc, true), () => bc != null && bc.WaitingBill);
+                    }
+                    continue;
+                }
                 if (c == null || c.State != CustomerState.AtTable || c.TableSeat == null) continue;
                 bool take = !c.OrderTaken;
                 if (!take && !gm.CanServeTable(c)) continue;

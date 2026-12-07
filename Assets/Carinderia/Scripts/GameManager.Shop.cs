@@ -58,7 +58,7 @@ namespace Carinderia
             GUI.EndScrollView();
         }
 
-        float StallTabHeight => ((RealisticProgress ? 8 : 5) + (RealisticProgress && UtangTotal > 0 ? 1 : 0)) * 80f + (Data.renovated ? 72f : 0f) + 76f + (Building ? ChecklistHeight(0) : NextBigUpgradeReqs() is List<Req> r ? ChecklistHeight(r.Count) : 0f);
+        float StallTabHeight => ((RealisticProgress ? 9 : 5) + (RealisticProgress && UtangTotal > 0 ? 1 : 0)) * 80f + (Data.renovated ? 72f : 0f) + 76f + (Building ? ChecklistHeight(0) : NextBigUpgradeReqs() is List<Req> r ? ChecklistHeight(r.Count) : 0f);
 
         /// <summary>Checklist shown under the Store row for the next big step (realistic progress only).</summary>
         List<Req> NextBigUpgradeReqs()
@@ -113,6 +113,7 @@ namespace Carinderia
             if (RealisticProgress) y = PortionRow(x, y, lw);   // serving size: tipid / tama / busog
             if (RealisticProgress) y = ListahanRow(x, y, lw);   // who still owes you (pa-lista)
             if (RealisticProgress) y = NightRow(x, y, lw) + 8f;   // open until 8 PM (GameManager.Life3.cs)
+            if (RealisticProgress) y = AirconRow(x, y, lw) + 8f;  // restaurant aircon (GameManager.Restaurant2.cs)
 
             // Customers: fan (they wait longer) → tarp sign (more of them)
             int aLv = (Data.hasFan ? 1 : 0) + (Data.hasSignage ? 1 : 0);

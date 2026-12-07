@@ -175,6 +175,7 @@ namespace Carinderia
         {
             lost++;
             ReviewLost();
+            ReservationLost(c);
             ChangeReputation(-0.15f);
             Sfx.Play("leave");
             c.LeaveTable(false);
@@ -184,7 +185,9 @@ namespace Carinderia
         /// <summary>A table diner finished: they pay the bill at the table plus a service tip.</summary>
         void PayTableBill(Customer c)
         {
-            int bill = c.Total;
+            int bill = c.Total + ServiceChargeOnBill(c);   // + 10% service charge (GameManager.Restaurant2.cs)
+            ReservationPaid(c);
+            MaybeCritic(c);
             int tip = Mathf.RoundToInt(bill * (0.05f + 0.1f * c.Happiness) * EventTipBonus);
             Data.money += bill + tip;
             dayEarnings += bill;

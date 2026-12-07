@@ -63,7 +63,7 @@ namespace Carinderia
         }
 
         // ================================================================== the phone
-        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup }
+        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup, Restaurant }
         PhoneApp phoneApp;
         Vector2 phoneScroll;
         string backupMsg = "";
@@ -83,7 +83,7 @@ namespace Carinderia
             float pw = Mathf.Min(900f, w - 40f), ph = Mathf.Min(840f, VirtualHeight - 30f);
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             string title = phoneApp == PhoneApp.Home ? "Cellphone" : phoneApp == PhoneApp.Reviews ? "Reviews" : phoneApp == PhoneApp.Prices ? Lang.T("Presyo", "Prices")
-                         : phoneApp == PhoneApp.Lab ? "Recipe Lab" : phoneApp == PhoneApp.Catering ? "Catering" : "Backup";
+                         : phoneApp == PhoneApp.Lab ? "Recipe Lab" : phoneApp == PhoneApp.Catering ? "Catering" : phoneApp == PhoneApp.Restaurant ? "Restaurant" : "Backup";
             if (UiKit.PanelWithHeader(r, title, Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), new Color(0.2f, 0.2f, 0.26f), "point"))
             {
                 if (phoneApp == PhoneApp.Home) ActiveModal = Modal.None; else phoneApp = PhoneApp.Home;
@@ -97,6 +97,7 @@ namespace Carinderia
                 case PhoneApp.Prices: DrawPricesApp(area); break;
                 case PhoneApp.Lab: DrawLabApp(area); break;
                 case PhoneApp.Catering: DrawCateringApp(area); break;
+                case PhoneApp.Restaurant: DrawRestaurantApp(area); break;
                 default: DrawBackupApp(area); break;
             }
         }
@@ -115,6 +116,7 @@ namespace Carinderia
                 ("Catering", UiKit.Pink, "table", () => phoneApp = PhoneApp.Catering, PendingCatering != null ? "!" : null),
                 ("Backup", UiKit.Gray, "box", () => phoneApp = PhoneApp.Backup, null),
             };
+            if (Data.restaurant) apps.Add(("Restaurant", new Color(0.55f, 0.15f, 0.18f), "table", () => phoneApp = PhoneApp.Restaurant, Reservations.Count(r => !r.done) > 0 ? Reservations.Count(r => !r.done).ToString() : null));
             if (takeout != null && takeout.accepted && !takeout.pickedUp)
                 apps.Insert(0, ("Takeout", UiKit.Blue, "box", () => { ActiveModal = Modal.None; OpenPacking(); }, takeout.packed + "/" + takeout.packs));
             int cols = 3;
@@ -653,6 +655,7 @@ namespace Carinderia
             if (tc != null) Morning(Lang.T("Ngayon ang catering (" + tc.kind + "): " + tc.servings + " na " + RecipeName(tc.recipeId) + ". Ipadala mula sa cellphone > Catering.",
                                            "Catering today (" + tc.kind + "): " + tc.servings + " " + RecipeName(tc.recipeId) + ". Send it from Phone > Catering."));
             MaybeBookCatering();
+            StartRestaurantDay();     // reservations, food critic (GameManager.Restaurant2.cs)
             FamilyMorning();
             SetupSeasonDecor();
         }

@@ -50,6 +50,7 @@ namespace Carinderia
         }
 
         readonly Dictionary<string, int> ordered = new Dictionary<string, int>();
+        public IReadOnlyDictionary<string, int> OrderedItems => ordered;   // the resibo
         readonly Dictionary<string, int> needed = new Dictionary<string, int>();
         float starSum;
         int starCount;
@@ -119,10 +120,19 @@ namespace Carinderia
             target = path.Dequeue();
         }
 
+        /// <summary>When the order was taken (the kitchen ticket's timer, GameManager.Restaurant2.cs).</summary>
+        public float OrderTakenAt { get; private set; }
+        /// <summary>Restaurant: finished eating and asked for the bill ("Bill out po!"); stays seated until it comes.</summary>
+        public bool WaitingBill { get; private set; }
+        bool billDone;
+        float billWait;
+        public void BillPaid() { billDone = true; WaitingBill = false; }
+
         public void TakeOrder()
         {
             if (State != CustomerState.AtTable || OrderTaken) return;
             OrderTaken = true;
+            OrderTakenAt = Time.time;
             Patience = Mathf.Max(Patience, MaxPatience * 0.8f);
             Sfx.Play("tap");
         }
@@ -405,7 +415,23 @@ namespace Carinderia
                         extraWaitLeft = 14f;
                         if (ExtraWant != null) Sfx.Play("bell", 0.5f);
                     }
-                    if (eatTime <= 0f) StandUpAndLeave();
+                    if (eatTime <= 0f)
+                    {
+                        if (TableService && GameManager.Instance.BillOutOn && !billDone)
+                        {   // restaurant: they wait for the bill (the resibo), then pay and go
+                            if (!WaitingBill)
+                            {
+                                WaitingBill = true;
+                                billWait = 25f;
+                                Say(Lang.T("Bill out po!", "Bill, please!"));
+                                Sfx.Play("bell", 0.4f);
+                            }
+                            billWait -= Time.deltaTime * GameManager.PatienceRate;
+                            if (billWait <= 0f) { Happiness = Mathf.Max(0f, Happiness - 0.3f); frownUntil = Time.time + 1f; BillPaid(); }
+                            break;
+                        }
+                        StandUpAndLeave();
+                    }
                     break;
 
                 case CustomerState.Leaving:

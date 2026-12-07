@@ -2728,6 +2728,39 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T81_RunningARestaurant()
+        {
+            gm.Test_GoToStall();
+            if (!gm.Builder.HasAnnexSite) Assert.Ignore("restaurant needs the Blender-model layout");
+            MakeRestaurant();
+            Assert.IsFalse(gm.BillOutOn, "only with realistic progress");
+            GameManager.RealisticProgress = true;
+            Assert.IsTrue(gm.BillOutOn);
+            Assert.IsFalse(gm.ChecklistComplete, "a restaurant sets its tables too");
+            gm.Test_FinishChecklist();
+            Assert.IsTrue(gm.ChecklistComplete);
+
+            // aircon: diners wait longer
+            Assert.AreEqual(1f, gm.AirconPatience, 0.001f);
+            gm.Data.aircon = true;
+            Assert.Less(gm.AirconPatience, 1f);
+
+            // the phone's Restaurant app draws
+            gm.Test_PhoneApp(6);
+            yield return null;
+            gm.ActiveModal = Modal.None;
+
+            // a table diner who isn't asking for the bill has nothing to bring
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.BringBill(c, false);
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+            Assert.AreEqual(Mathf.RoundToInt(c.Total * GameManager.ServiceChargeRate), gm.ServiceChargeFor(c));
+            GameManager.RealisticProgress = false;
+        }
+
+        [UnityTest]
         public IEnumerator T68_WrongDrink_SwapsToTheOneOrdered_AndStaffDecorScreens()
         {
             gm.Test_GoToStall();

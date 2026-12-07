@@ -94,7 +94,7 @@ namespace Carinderia
         }
 
         /// <summary>Brownout: no electric fan, so people get impatient faster.</summary>
-        public float LifePatienceMul => RealisticProgress && BrownoutNow ? 1.3f : 1f;
+        public float LifePatienceMul => RealisticProgress && BrownoutNow ? 1.3f : AirconPatience;
 
         void SetupWeather()
         {
@@ -158,6 +158,7 @@ namespace Carinderia
         {
             if (takeout != null && !takeout.pickedUp) TakeoutPickup();
             if (RealisticProgress) SettleCatering();
+            SettleServiceCharge();
             ReturnAbsentStaff();
             if (RealisticProgress) SettleBills();
             var entry = new DayLedger
@@ -185,6 +186,7 @@ namespace Carinderia
             UpdateTakeout();
             UpdateFamily();
             UpdateNight();
+            UpdateRestaurant();
         }
 
         // ================================================================== street sounds

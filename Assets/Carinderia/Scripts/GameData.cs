@@ -334,6 +334,9 @@ namespace Carinderia
         public List<string> labTried = new List<string>();
         public List<CateringJob> catering = new List<CateringJob>();
         public bool nightShift;
+        // Restaurant (GameManager.Restaurant2.cs)
+        public bool aircon, shareServiceCharge = true;
+        public string criticNote = "";
         public List<IntEntry> regularVisits = new List<IntEntry>();   // times each regular has been served
         // ---- realistic growth (GameManager.Permits.cs) ----
         public List<string> permits = new List<string>();             // approved: barangay, business, dti, sanitary, fire

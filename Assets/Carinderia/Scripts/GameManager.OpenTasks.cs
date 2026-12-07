@@ -72,7 +72,7 @@ namespace Carinderia
             {
                 case "sweep": StartChore(ChoreKind.Sweep, () => FinishOpenTask()); break;
                 case "wipe": StartChore(ChoreKind.Table, () => FinishOpenTask()); break;
-                case "trays": for (int i = 0; i < trayPlacedAt.Length; i++) trayPlacedAt[i] = -1; trayDragIdx = -1; break;
+                case "trays": case "tables": for (int i = 0; i < trayPlacedAt.Length; i++) trayPlacedAt[i] = -1; trayDragIdx = -1; break;
                 case "gas": valveTurned = 0f; igniteHeld = 0f; break;
                 case "float":
                     drawer.Clear();
@@ -133,7 +133,7 @@ namespace Carinderia
             var area = new Rect(r.x + 20f, r.y + 90f, r.width - 40f, r.height - 106f);
             switch (id)
             {
-                case "trays": DrawTraysTask(area); break;
+                case "trays": case "tables": DrawTraysTask(area); break;
                 case "gas": DrawGasTask(area); break;
                 case "float": DrawFloatTask(area); break;
                 default: DrawSignTask(area); break;
@@ -145,6 +145,7 @@ namespace Carinderia
             switch (id)
             {
                 case "trays": return Lang.T("I-drag ang bawat tray at sandok sa lugar nito sa counter", "Drag each tray and ladle to its place on the counter");
+                case "tables": return Lang.T("I-drag ang plato at kubyertos sa bawat puwesto sa mesa", "Drag the plates and cutlery to each place on the table");
                 case "gas": return otStep == 0 ? Lang.T("Ikutin ang balbula ng tangke - i-drag paikot", "Turn the tank valve - drag around it")
                                                : Lang.T("Pindutin nang matagal para sindihan ang kalan", "Hold to light the stove");
                 case "float": return Lang.T("Eksaktong " + GameDatabase.Peso(floatTarget) + " sa kaha - halu-haluin ang pera at barya para may maisukli",
