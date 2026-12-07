@@ -54,7 +54,7 @@ namespace Carinderia
             {
                 case Phase.Prep: target = 0.1f; break;
                 case Phase.Service:
-                    target = gm.ServiceTimeLeft > 0f ? Mathf.Lerp(0.3f, gm.MeriendaToday ? 0.72f : 0.62f, 1f - gm.ServiceTimeLeft / gm.ServiceLength) : 0.78f; break;
+                    target = gm.ServiceTimeLeft > 0f ? Mathf.Lerp(0.3f, gm.NightToday ? 0.97f : gm.MeriendaToday ? 0.72f : 0.62f, 1f - gm.ServiceTimeLeft / gm.ServiceLength) : 0.78f; break;
                 default: target = 1f; break;
             }
             DayT = Mathf.MoveTowards(DayT, target, Time.deltaTime * 0.25f);

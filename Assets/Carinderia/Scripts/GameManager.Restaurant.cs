@@ -174,6 +174,7 @@ namespace Carinderia
         public void OnTableDinerLost(Customer c)
         {
             lost++;
+            ReviewLost();
             ChangeReputation(-0.15f);
             Sfx.Play("leave");
             c.LeaveTable(false);

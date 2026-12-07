@@ -238,7 +238,18 @@ namespace Carinderia
 "· GCASH: may magbabayad sa QR. Tap \"Tingnan muna sa app\" bago sila paalisin - minsan peke ang screenshot!\n" +
 "· TAKEOUT: may tatawag para sa malaking order (hal. 12 adobo + kanin). I-pack isa-isa: i-drag ang ulam, tapos ang kanin, sa lalagyan. Kumpleto bago ang oras ng pick-up = buong bayad + tip.\n" +
 "· PALENGKE: sa Order, tap ang \"Tumawad\" isang beses kada araw - minsan may 10% bawas. Minsan may bulok sa delivery.\n" +
-"· KUWADERNO (berdeng button sa itaas): benta, gastos, sahod, bayarin at kita ng bawat araw, ang susunod na bayarin, at ang IPON para sa pamilya (tuition, balikbayan box, Noche Buena...).",
+"· CELLPHONE (button sa itaas, katabi ng ?): Order, Kuwaderno, Listahan, Balita, Reviews, Presyo, Recipe Lab, Catering at Backup.\n" +
+"· KUWADERNO: benta, gastos, sahod, bayarin at kita ng bawat araw, ang susunod na bayarin, at ang IPON para sa pamilya (tuition, balikbayan box, Noche Buena...).\n" +
+"· BALITA SA UMAGA: isang ulat tuwing umaga - panahon, okasyon, staff, catering at iba pa.\n" +
+"· REVIEWS: nagre-review ang mga customer. Mataas na average = mas maraming customer (at baka ma-feature ka ng vlogger!); mababa = mas kaunti.\n" +
+"· KAKUMPITENSYA: mula Araw 15, may karinderya sa tapat. Galingan (4+ na review) o mag-mura para hindi maagawan ng customer.\n" +
+"· PRESYO: ikaw ang magtatakda ng presyo ng ulam. Mura = mas maraming bibili; mahal = mas kaunti.\n" +
+"· RECIPE LAB: subukan ang isang sangkap sa ulam. Kapag tama, magiging SPECIALTY mo ito (+P10, mas masarap).\n" +
+"· CATERING: kasal, binyag, birthday o lamay - tanggapin sa cellphone (may paunang bayad), tapos ipadala ang lahat sa araw mismo bago magsara.\n" +
+"· PAMILYA: may baon sina Miko at Ella tuwing may pasok; tumutulong sila maghugas tuwing Sabado at Linggo.\n" +
+"· SENIOR/PWD: 20% discount - tap ang \"Senior/PWD: -20%\" sa kahera. Kapag nakalimutan, magrereklamo sila.\n" +
+"· HAPUNAN: sa Upgrades, \"Bukas hanggang gabi\" - may hapunan pagkatapos ng merienda hanggang 8 PM.\n" +
+"· BACKUP: sa cellphone, kopyahin ang backup code at itabi; i-load ito sa ibang device.",
                 bodyEn =
 "Every day is like a real business:\n\n" +
 "· CALENDAR: day 1 is June 1 (school opening). Undas, Simbang Gabi, Christmas and New Year change the crowd. Payday is on the 15th and 30th.\n" +
@@ -252,7 +263,18 @@ namespace Carinderia
 "· GCASH: some pay by QR. Tap \"Check my app first\" before letting them go - sometimes the screenshot is fake!\n" +
 "· TAKEOUT: someone calls with a big order (e.g. 12 adobo + rice). Pack them one by one: drag the ulam, then the rice, into the box. Done before pick-up = full pay + a tip.\n" +
 "· MARKET: in Order, tap \"Haggle\" once a day - sometimes you get 10% off. Sometimes a pack in the delivery is bad.\n" +
-"· KUWADERNO (the green button at the top): each day's sales, spending, wages, bills and profit, the next bills, and SAVINGS for the family (school fees, a balikbayan box, Noche Buena...)." },
+"· PHONE (the button at the top, next to ?): Order, Kuwaderno, Tab list, News, Reviews, Prices, Recipe Lab, Catering and Backup.\n" +
+"· KUWADERNO: each day's sales, spending, wages, bills and profit, the next bills, and SAVINGS for the family (school fees, a balikbayan box, Noche Buena...).\n" +
+"· MORNING NEWS: one report each morning - weather, occasions, staff, catering and more.\n" +
+"· REVIEWS: customers review you. A high average = more customers (and maybe a vlogger feature!); a low one = fewer.\n" +
+"· RIVAL: from day 15 there's a carinderia across the street. Be good (4+ reviews) or cheaper so they don't take your customers.\n" +
+"· PRICES: you set your dish prices. Cheap = more buyers; pricey = fewer.\n" +
+"· RECIPE LAB: try an ingredient in a dish. Get it right and it's your SPECIALTY (+P10, tastier).\n" +
+"· CATERING: weddings, baptisms, birthdays, wakes - accept on the phone (with a deposit), then send everything on the day before closing.\n" +
+"· FAMILY: Miko and Ella need school allowance on school days; they help wash dishes on weekends.\n" +
+"· SENIOR/PWD: 20% off - tap \"Senior/PWD: -20%\" at the cashier. Forget it and they'll complain.\n" +
+"· DINNER: in Upgrades, \"Open until night\" - a dinner rush after merienda until 8 PM.\n" +
+"· BACKUP: on the phone, copy your backup code and keep it; load it on another device." },
 
             new HandbookChapter { pic = "ui:icon_upgrade",
                 titleFil = "Upgrades, permit at paglago", titleEn = "Upgrades, permits and growing",

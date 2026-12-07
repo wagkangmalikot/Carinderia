@@ -189,6 +189,8 @@ namespace Carinderia
 
         /// <summary>Menu prices go up after the renovation (1.2). Set from the save when it loads.</summary>
         public static float PriceMultiplier = 1f;
+        /// <summary>Your own menu price changes and specialty mark-up, per dish (set by GameManager.Life3.cs).</summary>
+        public static System.Func<string, int> PriceAdjust;
 
         public static int ItemPrice(string itemId)
         {
@@ -196,7 +198,7 @@ namespace Carinderia
             if (itemId == RiceId) p = RicePrice;
             else if (itemId == SoftdrinksId) p = SoftdrinksPrice;
             else if (itemId == GulamanId) p = GulamanPrice;
-            else { var r = GetRecipe(itemId); p = r != null ? r.pricePerServing : 0; }
+            else { var r = GetRecipe(itemId); p = r != null ? r.pricePerServing + (PriceAdjust != null ? PriceAdjust(itemId) : 0) : 0; }
             return Marked(p);
         }
 
@@ -236,6 +238,23 @@ namespace Carinderia
         public int age, sipag = 3, bilis = 3, wage;
         public int lazyCount, hiredDay;
         public int lastRaiseDay, raiseAsk, refusals, happyUntilDay;   // staff life (GameManager.Life.cs)
+    }
+
+    /// <summary>A customer's review of the stall (the Reviews app).</summary>
+    [Serializable]
+    public class ReviewEntry
+    {
+        public int day, stars;
+        public string name, fil, en;
+    }
+
+    /// <summary>A catering job booked ahead (kasal, binyag, birthday, lamay).</summary>
+    [Serializable]
+    public class CateringJob
+    {
+        public int day, servings, delivered, price, deposit;
+        public string recipeId, client, kind;
+        public bool accepted, settled;
     }
 
     /// <summary>One day in the kuwaderno (notebook): what came in and went out.</summary>
@@ -307,6 +326,14 @@ namespace Carinderia
         public bool powerCut;
         public List<DayLedger> ledger = new List<DayLedger>();
         public int ipon, iponGoal, iponDone;
+        // More life (GameManager.Life3.cs)
+        public List<ReviewEntry> reviews = new List<ReviewEntry>();
+        public int featuredDay = -100, competitorDay;
+        public List<IntEntry> priceAdj = new List<IntEntry>();   // recipe id -> pesos added to the menu price
+        public List<string> specialties = new List<string>();     // dishes with your own twist (Recipe Lab)
+        public List<string> labTried = new List<string>();
+        public List<CateringJob> catering = new List<CateringJob>();
+        public bool nightShift;
         public List<IntEntry> regularVisits = new List<IntEntry>();   // times each regular has been served
         // ---- realistic growth (GameManager.Permits.cs) ----
         public List<string> permits = new List<string>();             // approved: barangay, business, dti, sanitary, fire

@@ -89,7 +89,7 @@ namespace Carinderia
                     case Holiday.Christmas: k *= 1.5f; break;
                     case Holiday.NewYear: k *= 0.6f; break;
                 }
-                return k;
+                return k * Life3Crowd;
             }
         }
 
@@ -114,6 +114,8 @@ namespace Carinderia
         /// <summary>Called from StartDay.</summary>
         void StartLifeDay()
         {
+            newsLines.Clear();
+            collectingNews = true;    // morning messages go into the Balita (GameManager.Life3.cs)
             SetupWeather();
             moneyAtStart = Data.money;
             billsPaidToday = 0;
@@ -128,12 +130,13 @@ namespace Carinderia
                 if (Random.value < chance) takeoutCallAt = Random.value < 0.4f ? 0f : Random.Range(0.05f, 0.25f);   // 0 = during prep
             }
             StaffLifeMorning();
+            StartLife3();             // reviews, rival, catering, family, decor (GameManager.Life3.cs)
             nextStreetSound = Time.time + Random.Range(4f, 12f);
             if (RealisticProgress)
             {
-                if (TodayHoliday != Holiday.None) Toast(HolidayToast(TodayHoliday));
-                if (RainToday) Toast(Lang.T("Umuulan ngayon - mas kaunti ang customer. Mas mabenta ang mainit na sabaw!", "It's raining today - fewer customers. Hot soup sells!"));
-                if (Data.powerCut) Toast(Lang.T("Naputol ang kuryente - hindi bayad ang bill! Bayaran sa pagsara para bumalik.", "The power's cut - the bill wasn't paid! Pay it at closing to get it back."));
+                if (TodayHoliday != Holiday.None) Morning(HolidayToast(TodayHoliday));
+                if (RainToday) Morning(Lang.T("Umuulan ngayon - mas kaunti ang customer. Mas mabenta ang mainit na sabaw!", "It's raining today - fewer customers. Hot soup sells!"));
+                if (Data.powerCut) Morning(Lang.T("Naputol ang kuryente - hindi bayad ang bill! Bayaran sa pagsara para bumalik.", "The power's cut - the bill wasn't paid! Pay it at closing to get it back."));
             }
         }
 
@@ -154,6 +157,7 @@ namespace Carinderia
         void EndLifeDay()
         {
             if (takeout != null && !takeout.pickedUp) TakeoutPickup();
+            if (RealisticProgress) SettleCatering();
             ReturnAbsentStaff();
             if (RealisticProgress) SettleBills();
             var entry = new DayLedger
@@ -179,6 +183,8 @@ namespace Carinderia
             UpdateSpoilage();
             UpdateInspection();
             UpdateTakeout();
+            UpdateFamily();
+            UpdateNight();
         }
 
         // ================================================================== street sounds
@@ -373,20 +379,20 @@ namespace Carinderia
                 if (p.raiseAsk == 0 && Data.day - Mathf.Max(p.hiredDay, p.lastRaiseDay) >= 10 && Random.value < 0.5f)
                 {
                     p.raiseAsk = Round5(p.wage * 0.15f);
-                    Toast(Lang.T(p.name + " ay humihingi ng dagdag sahod. Tingnan sa Staff.", p.name + " is asking for a raise. Check Staff."));
+                    Morning(Lang.T(p.name + " ay humihingi ng dagdag sahod. Tingnan sa Staff.", p.name + " is asking for a raise. Check Staff."));
                 }
                 // birthday
                 if (Data.day > p.hiredDay && (Data.day - p.hiredDay) % 30 == 20 && birthdayRole == null)
                 {
                     birthdayRole = r;
-                    Toast(Lang.T("Birthday ni " + p.name + " ngayon! Ibili mo kaya ng pancit?", "It's " + p.name + "'s birthday! Maybe buy them pancit?"));
+                    Morning(Lang.T("Birthday ni " + p.name + " ngayon! Ibili mo kaya ng pancit?", "It's " + p.name + "'s birthday! Maybe buy them pancit?"));
                 }
                 // sick day
                 else if (Random.value < 0.05f)
                 {
                     absentToday.Add(r);
                     SetHired(r, false);
-                    Toast(Lang.T("Absent si " + p.name + " ngayon - may sakit daw. Ikaw muna ang gagawa ng trabaho niya.",
+                    Morning(Lang.T("Absent si " + p.name + " ngayon - may sakit daw. Ikaw muna ang gagawa ng trabaho niya.",
                                  p.name + " is off sick today. You'll have to do their job."));
                 }
             }

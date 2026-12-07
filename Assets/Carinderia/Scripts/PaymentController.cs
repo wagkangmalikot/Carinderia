@@ -366,6 +366,7 @@ namespace Carinderia
         void Give()
         {
             var gm = GameManager.Instance;
+            SeniorCheckOnGive();   // PaymentController.Life.cs
             int correct = paid - total;
             int g = GivenSum;
             attempts++;

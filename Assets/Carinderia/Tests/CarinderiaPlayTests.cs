@@ -32,7 +32,8 @@ namespace Carinderia.Tests
             GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
             GameManager.LoanScenes = false;
             PaymentController.ForceUtangAsk = PaymentController.ForceUtangPayBack = null;
-            PaymentController.ForceGcash = PaymentController.ForceGcashFake = PaymentController.ForceTawad = null;
+            PaymentController.ForceGcash = PaymentController.ForceGcashFake = PaymentController.ForceTawad = PaymentController.ForceSenior = null;
+            GameDatabase.PriceAdjust = null;
             GameManager.RealisticProgress = false;            // Mang Kanor's scenes would pause money tests; T64 plays them
             GameManager.GuideBlocksInput = false;      // tests drive the game directly; T66 checks the guided input
             PlayerPrefs.DeleteKey("ui_size");          // Auto text size (Normal in the editor); T65 changes it
@@ -2636,6 +2637,91 @@ namespace Carinderia.Tests
             Assert.IsFalse(gm.Payment.PayingGcash, "pays cash instead");
             GameManager.RealisticProgress = false;
             gm.Payment.Test_SetPaid(50);
+            gm.Payment.Test_GiveCurrent();
+            Assert.AreEqual(Modal.None, gm.ActiveModal);
+        }
+
+        [UnityTest]
+        public IEnumerator T80_Phone_Reviews_Prices_Lab_Catering_Senior_Night()
+        {
+            gm.Data.money = 10000;
+            GameDatabase.PriceAdjust = gm.PriceAdjOf;
+            int basePrice = GameDatabase.ItemPrice("adobo");
+
+            // every phone app and the morning news draw
+            gm.Test_News("Umuulan ngayon.", "Birthday ni Jun!");
+            Assert.AreEqual(Modal.News, gm.ActiveModal);
+            yield return null;
+            for (int app = 0; app < 6; app++) { gm.Test_PhoneApp(app); yield return null; }
+            gm.ActiveModal = Modal.None;
+            gm.OpenPhone();
+            Assert.AreEqual(Modal.Phone, gm.ActiveModal);
+            gm.ActiveModal = Modal.None;
+
+            // menu prices
+            gm.ChangePrice("adobo", 5);
+            Assert.AreEqual(basePrice + 5, GameDatabase.ItemPrice("adobo"));
+            GameManager.RealisticProgress = true;
+            Assert.Less(gm.PriceCrowd, 1f, "pricier = fewer customers");
+            gm.ChangePrice("adobo", -10);
+            Assert.Greater(gm.PriceCrowd, 1f, "cheaper = more customers");
+            gm.ChangePrice("adobo", 5);
+
+            // reviews
+            gm.Test_AddReviews(5, 5);
+            Assert.AreEqual(5f, gm.ReviewAverage, 0.01f);
+            Assert.Greater(gm.ReviewCrowd, 1f);
+
+            // night shift adds dinner to the day
+            gm.Data.nightShift = true;
+            Assert.IsTrue(gm.NightToday);
+            Assert.AreEqual(GameManager.ServiceSeconds + (gm.MeriendaToday ? GameManager.MeriendaSeconds : 0f) + GameManager.NightSeconds, gm.ServiceLength, 0.01f);
+            gm.Data.nightShift = false;
+            GameManager.RealisticProgress = false;
+
+            // recipe lab: a wrong twist costs money, the right one makes a specialty (+P10)
+            int right = GameManager.Test_RightTwist("adobo"), wrong = (right + 1) % GameManager.Twists.Length;
+            int m = gm.Data.money;
+            Assert.IsFalse(gm.TryTwist("adobo", wrong));
+            Assert.AreEqual(m - GameManager.LabCost, gm.Data.money);
+            Assert.IsFalse(gm.TryTwist("adobo", wrong), "can't retry the same twist");
+            Assert.IsTrue(gm.TryTwist("adobo", right));
+            Assert.AreEqual(basePrice + GameManager.SpecialtyMarkup, GameDatabase.ItemPrice("adobo"));
+            gm.Data.specialties.Clear();
+
+            // backup code
+            string code = gm.ExportSaveCode();
+            StringAssert.StartsWith("KAINNA1:", code);
+            Assert.IsFalse(gm.ImportSaveCode("hello"), "garbage is rejected");
+
+            // catering: send from the tray, paid at closing
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            var job = new CateringJob { day = gm.Data.day, servings = 2, price = 100, deposit = 20, recipeId = "adobo", client = "pamilya Test", kind = "Kasal", accepted = true };
+            gm.Data.catering.Add(job);
+            Assert.AreSame(job, gm.TodayCatering);
+            Assert.AreEqual(2, gm.SendCatering());
+            m = gm.Data.money;
+            gm.Test_SettleCatering();
+            Assert.AreEqual(m + 80, gm.Data.money, "the balance after the deposit");
+            Assert.IsTrue(job.settled);
+
+            // senior citizen: 20% off when you apply it
+            gm.Test_OpenStall();
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(c);
+            Assert.AreEqual(Modal.Payment, gm.ActiveModal);
+            GameManager.RealisticProgress = true;
+            PaymentController.ForceGcash = false; PaymentController.ForceTawad = false; PaymentController.ForceSenior = true;
+            gm.Payment.Open(c);
+            Assert.IsTrue(gm.Payment.IsSenior);
+            yield return null;
+            gm.Payment.ApplySenior();
+            Assert.AreEqual(Mathf.RoundToInt(basePrice * 0.8f), gm.Payment.Test_TotalNow);
+            GameManager.RealisticProgress = false;
+            gm.Payment.Test_SetPaid(gm.Payment.Test_TotalNow);
             gm.Payment.Test_GiveCurrent();
             Assert.AreEqual(Modal.None, gm.ActiveModal);
         }

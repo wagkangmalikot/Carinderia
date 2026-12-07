@@ -13,11 +13,14 @@ namespace Carinderia
     {
         bool payingGcash, gcashFake, gcashChecked;
         bool askingTawad;
+        bool isSenior, seniorApplied, seniorComplained;
         int tawadAmount;
         string tawadLine;
 
         /// <summary>For tests: force (or stop) a GCash payment / a tawad request (null = random).</summary>
-        public static bool? ForceGcash, ForceGcashFake, ForceTawad;
+        public static bool? ForceGcash, ForceGcashFake, ForceTawad, ForceSenior;
+        public bool IsSenior => isSenior;
+        public int Test_TotalNow => total;
         public bool PayingGcash => payingGcash;
         public bool AskingTawad => askingTawad;
 
@@ -26,6 +29,7 @@ namespace Carinderia
         {
             payingGcash = gcashFake = gcashChecked = false;
             askingTawad = false;
+            isSenior = seniorApplied = seniorComplained = false;
             if (!allowed || !GameManager.RealisticProgress || askingUtang || (gm.Data.day < 3 && ForceGcash == null && ForceTawad == null)) return;
             if (ForceTawad ?? Random.value < 0.1f)
             {
@@ -50,7 +54,36 @@ namespace Carinderia
                 gcashFake = ForceGcashFake ?? Random.value < 0.12f;
                 paid = total;
                 c.Say(Lang.T("GCash na lang po. Na-send ko na!", "I'll pay by GCash. Sent it!"));
+                return;
             }
+            if (ForceSenior ?? Random.value < 0.1f)
+            {   // senior citizen / PWD: 20% off by law - show the ID, expect the discount
+                isSenior = true;
+                c.Say(Lang.T("Senior citizen po ako, eto ang ID ko.", "I'm a senior citizen, here's my ID."));
+            }
+        }
+
+        /// <summary>Take the 20% senior / PWD discount off (the change gets bigger).</summary>
+        public void ApplySenior()
+        {
+            if (!isSenior || seniorApplied || customer == null) return;
+            seniorApplied = true;
+            total = Mathf.RoundToInt(total * 0.8f);
+            given.Clear();
+            ChangeEdited();
+            Sfx.Play("tap");
+            customer.Say(Lang.T("Salamat, iho/iha.", "Thank you, dear."));
+            feedback = Lang.T("Senior discount: bagong total ", "Senior discount: new total ") + GameDatabase.Peso(total);
+        }
+
+        /// <summary>Handing over change without the senior discount: they notice.</summary>
+        void SeniorCheckOnGive()
+        {
+            if (!isSenior || seniorApplied || seniorComplained || customer == null) return;
+            seniorComplained = true;
+            customer.Frown();
+            customer.Say(Lang.T("Hindi niyo po binawas ang senior discount ko...", "You didn't take off my senior discount..."));
+            GameManager.Instance.ChangeReputation(-0.05f);
         }
 
         public void AnswerTawad(bool yes)

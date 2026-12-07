@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno, News, Phone }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -25,18 +25,21 @@ namespace Carinderia
         const int OpenMinute = 630, ServiceGameMinutes = 270, MeriendaGameMinutes = 120;
         /// <summary>Does today's service include the 3-5 PM merienda rush? (any merienda snack unlocked)</summary>
         public bool MeriendaToday { get; private set; }
-        public float ServiceLength => ServiceSeconds + (MeriendaToday ? MeriendaSeconds : 0f);
+        public float ServiceLength => ServiceSeconds + (MeriendaToday ? MeriendaSeconds : 0f) + (NightToday ? NightSeconds : 0f);   // + dinner (GameManager.Life3.cs)
         float ServiceElapsed => ServiceLength - Mathf.Max(0f, ServiceTimeLeft);
         /// <summary>Lunch is over and it's merienda time (customers want snacks, not ulam).</summary>
-        public bool IsMerienda => MeriendaToday && CurrentPhase == Phase.Service && ServiceTimeLeft > 0f && ServiceElapsed >= ServiceSeconds;
+        public bool IsMerienda => MeriendaToday && CurrentPhase == Phase.Service && ServiceTimeLeft > 0f && ServiceElapsed >= ServiceSeconds
+                                  && (!NightToday || ServiceElapsed < ServiceSeconds + MeriendaSeconds);
         /// <summary>The afternoon part of the day has started (and stays so through the last customers after 5:00):
         /// what the counter shows. IsMerienda alone turns off when the clock runs out, which put the lunch trays back.</summary>
-        public bool MeriendaPeriod => MeriendaToday && CurrentPhase == Phase.Service && ServiceElapsed >= ServiceSeconds;
+        public bool MeriendaPeriod => MeriendaToday && CurrentPhase == Phase.Service && ServiceElapsed >= ServiceSeconds
+                                      && (!NightToday || ServiceElapsed < ServiceSeconds + MeriendaSeconds);
         /// <summary>Real seconds of lunch left (0 during merienda).</summary>
         public float LunchSecondsLeft => Mathf.Max(0f, ServiceSeconds - ServiceElapsed);
         /// <summary>Game minutes left in the current period (lunch, or merienda once lunch is over).</summary>
-        public int LunchMinutesLeft => IsMerienda
-            ? Mathf.CeilToInt(Mathf.Max(0f, ServiceTimeLeft) / MeriendaSeconds * MeriendaGameMinutes)
+        public int LunchMinutesLeft => NightNow ? Mathf.CeilToInt(Mathf.Max(0f, ServiceTimeLeft) / NightSeconds * NightGameMinutes)
+            : IsMerienda
+            ? Mathf.CeilToInt(Mathf.Max(0f, ServiceSeconds + MeriendaSeconds - ServiceElapsed) / MeriendaSeconds * MeriendaGameMinutes)
             : Mathf.CeilToInt(LunchSecondsLeft / ServiceSeconds * ServiceGameMinutes);
         bool announcedMerienda;
         /// <summary>Real seconds a pot needs to be worth it: cooking + the mini-game + time to actually serve it.</summary>
@@ -293,6 +296,7 @@ namespace Carinderia
             else
                 Toast(Lang.T("Tap ang kusina para lumapit, tapos tap ang kalan para magluto.", "Tap the kitchen to zoom in, then tap a stove to cook."));
             AnnounceDayEvent();
+            if (!brokeScene) ShowMorningNews(); else collectingNews = false;   // one morning report (GameManager.Life3.cs)
             if (brokeScene) StartLoanScene(true);
         }
 
@@ -775,6 +779,7 @@ namespace Carinderia
             int usual = RewardRegular(c);
             if (usual > 0) { tip += usual; message += Lang.T("  \"Natandaan mo ang dati ko!\"", "  \"You remembered my usual!\""); }
             Data.money += moneyIn + tip;
+            MaybeReview(c, moneyIn);   // GameManager.Life3.cs
             dayEarnings += moneyIn;
             dayTips += tip;
             served++;
@@ -862,6 +867,7 @@ namespace Carinderia
         public void OnCustomerLost(Customer c)
         {
             lost++;
+            ReviewLost();
             ChangeReputation(-0.15f);
             Sfx.Play("leave");
             c.Leave(false);
@@ -1297,6 +1303,8 @@ namespace Carinderia
             else if (ActiveModal == Modal.Interview) DrawInterviewModal(w);
             else if (ActiveModal == Modal.Takeout) DrawTakeoutModal(w);
             else if (ActiveModal == Modal.Kuwaderno) DrawKuwaderno(w);
+            else if (ActiveModal == Modal.News) DrawNews(w);
+            else if (ActiveModal == Modal.Phone) DrawPhone(w);
             else if (ActiveModal == Modal.Decor) DrawDecorModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
@@ -1384,10 +1392,13 @@ namespace Carinderia
             // "?" = the Gabay (full guide), any time
             var help = new Rect(M + TopH + 12f + repW + 12f, M, TopH, TopH);
             if (GUI.Button(help, "?", UiKit.Button(UiKit.Orange, 30)) && ActiveModal == Modal.None) OpenHandbook();
-            // the kuwaderno (money notebook + ipon)
-            var book = new Rect(help.xMax + 12f, M, TopH, TopH);
-            if (GUI.Button(book, GUIContent.none, UiKit.Button(UiKit.Teal, 20)) && ActiveModal == Modal.None) OpenKuwaderno();
-            UiKit.DrawIcon(new Rect(book.x + book.width * 0.2f, book.y + book.height * 0.2f, book.width * 0.6f, book.height * 0.6f), "coin", Color.white);
+            // the cellphone: order, kuwaderno, listahan, balita, reviews, prices, recipe lab, catering, backup
+            var phone = new Rect(help.xMax + 12f, M, TopH, TopH);
+            if (GUI.Button(phone, GUIContent.none, UiKit.Button(new Color(0.2f, 0.2f, 0.26f), 20)) && ActiveModal == Modal.None) OpenPhone();
+            GUI.Box(new Rect(phone.x + phone.width * 0.3f, phone.y + phone.height * 0.16f, phone.width * 0.4f, phone.height * 0.68f), GUIContent.none,
+                    UiKit.Slice(new Color(0.55f, 0.8f, 1f), 4f, 4, Color.white, 2f));
+            if ((PendingCatering != null || TodayCatering != null) && ActiveModal == Modal.None)
+                GUI.Box(new Rect(phone.xMax - 16f, phone.y - 4f, 20f, 20f), GUIContent.none, UiKit.Slice(UiKit.Red, 10f, 10));
 
             string day = Lang.T("Araw ", "Day ") + Data.day + "  ·  " + DateText(Data.day)
                          + (RainToday ? Lang.T("  ·  Maulan", "  ·  Rainy") : "")
@@ -1402,6 +1413,7 @@ namespace Carinderia
                     string lt = left >= 60 ? (left / 60) + "h " + (left % 60).ToString("00") + "m" : left + "m";
                     if (ServiceTimeLeft <= 0f) { tag = Lang.T("Huling customer", "Last customers"); tagColor = UiKit.Gray; }
                     else if (ServiceTimeLeft < 20f) { tag = Lang.T("Huling tawag · " + lt, "Last call · " + lt); tagColor = UiKit.Red; }
+                    else if (NightNow) { tag = Lang.T("Hapunan · ", "Dinner · ") + lt + Lang.T("", " left"); tagColor = UiKit.Purple; }
                     else if (IsMerienda) { tag = "Merienda · " + lt + Lang.T("", " left"); tagColor = UiKit.Pink; }
                     else if (left <= 60) { tag = Lang.T("Natitira: " + lt, lt + " left"); tagColor = UiKit.Orange; }
                     else { tag = Lang.T("Tanghalian · " + lt, "Lunch · " + lt + " left"); tagColor = UiKit.Green; }
@@ -1437,6 +1449,7 @@ namespace Carinderia
             float e = ServiceElapsed;
             int minutes = e <= ServiceSeconds
                 ? OpenMinute + Mathf.RoundToInt(e / ServiceSeconds * ServiceGameMinutes)                                 // 10:30 -> 3:00 PM
+                : NightNow ? 17 * 60 + Mathf.RoundToInt((e - NightStart) / NightSeconds * NightGameMinutes)             // 5:00 -> 8:00 PM
                 : OpenMinute + ServiceGameMinutes + Mathf.RoundToInt((e - ServiceSeconds) / MeriendaSeconds * MeriendaGameMinutes); // -> 5:00 PM
             int h = minutes / 60, m = minutes % 60;
             string ampm = h >= 12 ? "PM" : "AM";
@@ -1511,6 +1524,7 @@ namespace Carinderia
                 int left = LunchMinutesLeft;
                 string lt = left >= 60 ? (left / 60) + "h " + (left % 60).ToString("00") + "m" : left + "m";
                 string txt = over ? Lang.T("Tapos na ang benta", "Selling is over")
+                           : NightNow ? Lang.T("Hapunan hanggang 8:00 PM · " + lt + " pa", "Dinner until 8:00 PM · " + lt + " left")
                            : IsMerienda ? Lang.T("Merienda hanggang 5:00 PM · " + lt + " pa", "Merienda until 5:00 PM · " + lt + " left")
                            : Lang.T("Tanghalian hanggang 3:00 PM · " + lt + " pa", "Lunch until 3:00 PM · " + lt + " left");
                 var ts = UiKit.Label(18, Color.white, TextAnchor.MiddleCenter, true);
@@ -1533,7 +1547,7 @@ namespace Carinderia
             var layout = new List<(RecipeDef rec, float h, List<(string label, bool ok, Rect rc)> chips)>();
             // Dishes you can cook right now (all ingredients in) first, then ones missing something, locked last.
             int PickerRank(RecipeDef rc) => !IsUnlocked(rc.id) ? 3 : BatchesPossible(rc) <= 0 ? 2
-                                          : (lunch && (rc.merienda ? ServiceTimeLeft : MeriendaToday ? LunchSecondsLeft : ServiceTimeLeft) < SecondsToSell(rc)) ? 1 : 0;
+                                          : (lunch && (rc.merienda ? MeriendaSellLeft : UlamSellLeft) < SecondsToSell(rc)) ? 1 : 0;
             foreach (var rec in GameDatabase.Recipes.OrderBy(PickerRank))
             {
                 if (!IsUnlocked(rec.id)) { layout.Add((rec, 64f, null)); continue; }
@@ -1567,7 +1581,7 @@ namespace Carinderia
                 }
                 int can = BatchesPossible(rec);
                 // Won't be ready in time to sell: ulam only sell at lunch, merienda snacks until 5 PM
-                float sellLeft = rec.merienda ? ServiceTimeLeft : MeriendaToday ? LunchSecondsLeft : ServiceTimeLeft;
+                float sellLeft = rec.merienda ? MeriendaSellLeft : UlamSellLeft;
                 bool noTime = lunch && sellLeft < SecondsToSell(rec);
                 GUI.Label(new Rect(pad, y + 8f, 220f, 32f), rec.name, name);
                 string infoText = noTime

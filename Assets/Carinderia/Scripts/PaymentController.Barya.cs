@@ -202,6 +202,7 @@ namespace Carinderia
             int left = paid - total - GivenSum;
             bool stuck = LimitedCash && left > 0 && !CanMake(left);
             var buttons = new List<(string, Color, System.Action)>();
+            if (isSenior && !seniorApplied) buttons.Add((Lang.T("Senior/PWD: -20%", "Senior/PWD: -20%"), UiKit.Teal, ApplySenior));
             if (CanOfferCandy(left)) buttons.Add((Lang.T("Kendi na lang", "Give candy"), UiKit.Pink, GiveCandy));
             int ask = BaryaToAsk;
             if (ask > 0) buttons.Add((Lang.T("May " + GameDatabase.Peso(ask) + " po ba kayo?", "Got " + GameDatabase.Peso(ask) + "?"), UiKit.Purple, () => AskForBarya()));

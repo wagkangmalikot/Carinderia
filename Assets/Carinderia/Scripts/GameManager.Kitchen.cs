@@ -53,7 +53,7 @@ namespace Carinderia
         {
             if (!RealisticProgress || tray == null) return stars;
             if (IsSpoiled(tray)) return SpoiledServe(tray, stars);   // panis (GameManager.Life.cs)
-            stars = PortionStars(stars);
+            stars = SpecialtyStars(tray, PortionStars(stars));        // your own twist tastes better (Recipe Lab)
             if (tray.Heat > 0f) return stars;
             if (!coldToastShown)
             {
