@@ -452,6 +452,7 @@ namespace Carinderia
             bool targetHigh = false;   // a world target up where the card sits: move the card to the bottom
             bool wantsTarget = s.target != null || s.rect != null;
             bool found = false;
+            Rect tgt = Rect.zero;      // what the arrow points at: the guide strip must not cover it
 
             // Pointer: spotlight + arrow on the thing to tap. Wrong part of the stall? Point at its view button.
             if (ActiveModal == Modal.None && wantsTarget)
@@ -466,6 +467,7 @@ namespace Carinderia
                         Rect vb = ViewButtonRect(vi);
                         Spotlight(w, vb.center, vb.width + 18f, vb.height + 18f);
                         Pointer(new Vector2(vb.x - 6f, vb.center.y), true);
+                        tgt = vb;
                         text = Lang.T("Tap muna ang ", "First tap ") + ViewName(s.views[0]) + ".";
                         if (repaint) tutAllow.Add(vb);
                         found = true;
@@ -477,6 +479,7 @@ namespace Carinderia
                     if (r.width > 0f)
                     {
                         Spotlight(w, r.center, r.width + 16f, r.height + 16f);
+                        tgt = r;
                         // a button up where the card sits (e.g. clean-table buttons in the dining view): card goes to the bottom
                         targetHigh = r.yMin < M + TopH + 48f + 200f && r.center.x < w * 0.85f && r.center.x > w * 0.12f;
                         bool side = r.center.x > w * 0.78f && r.yMin < 190f;
@@ -492,6 +495,7 @@ namespace Carinderia
                     {
                         float hs = Mathf.Max(120f, s.holeSize);
                         Spotlight(w, p.Value, hs, hs);
+                        tgt = new Rect(p.Value.x - hs / 2f - 40f, p.Value.y - hs / 2f - 60f, hs + 80f, hs + 140f);   // + its label and bubble
                         targetHigh = p.Value.y < M + TopH + 48f + 200f;
                         bool side = p.Value.x > w * 0.78f || p.Value.y < 190f;   // no room above: point from the left
                         Pointer(side ? new Vector2(p.Value.x - hs / 2f, p.Value.y) : new Vector2(p.Value.x, p.Value.y - hs / 2f + 20f), side);
@@ -514,7 +518,57 @@ namespace Carinderia
                 else tutMissingSince = -1f;
             }
 
+            if (!inModal && !s.intro && s.done != null) { DrawGuideStrip(w, s, text, tgt); return; }
             DrawCoachCard(w, s, text, inModal, dockLow: targetHigh);
+        }
+
+        /// <summary>Steps where you DO something (tap a stove, a customer, a table...) and free play: a slim strip,
+        /// never over the thing to tap. Top by default (under the goal pill); at the bottom when the target is up
+        /// there. Only its Skip link catches taps - the rest of the strip lets them through to the stall.</summary>
+        void DrawGuideStrip(float w, TutorialStep s, string text, Rect target)
+        {
+            var body = UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleLeft, true);
+            body.wordWrap = true;
+            const float skipW = 120f;
+            bool service = CurrentPhase == Phase.Service;
+            // top slot: under the goal pill, between the left buttons and the right column
+            float tl = M + 150f * K, tr = w - M - 160f * K;
+            float tw = Mathf.Min(860f, tr - tl);
+            // bottom slot: between Hawak and Kita (service), or above the prep bar (prep)
+            float bl = M + 270f * K, br = w - M - 300f * K;
+            float bw = Mathf.Min(860f, br - bl);
+            float textWTop = tw - 60f - skipW - 10f;
+            float ch = Mathf.Clamp(body.CalcHeight(new GUIContent(text), textWTop) + 18f, 58f, 96f);
+            var top = new Rect(tl + (tr - tl - tw) / 2f, M + TopH + 48f, tw, ch);
+            var bottom = service ? new Rect(bl + (br - bl - bw) / 2f, VirtualHeight - M - ch, bw, ch)
+                                 : new Rect(top.x, VirtualHeight - M - 62f * K - 16f - ch, tw, ch);
+            Rect card = top;
+            if (target.width > 0f)
+            {
+                var t = new Rect(target.x - 16f, target.y - 16f, target.width + 32f, target.height + 32f);
+                if (t.Overlaps(top)) card = bottom;
+                if (card == bottom && t.Overlaps(bottom)) card = Mathf.Abs(t.center.y - top.center.y) > Mathf.Abs(t.center.y - bottom.center.y) ? top : bottom;
+            }
+            else if (s.free) card = bottom;   // free play: keep the middle of the stall clear
+            GUI.Box(card, GUIContent.none, UiKit.Slice(UiKit.Card, 20f, 20, UiKit.Orange, 3f));
+            UiKit.DrawIcon(new Rect(card.x + 12f, card.center.y - 18f, 36f, 36f), s.icon ?? "store", UiKit.Orange);
+            float textW = card.width - 60f - skipW - 10f;
+            string line = Lang.T("Gabay ", "Guide ") + (TutorialIndex + 1) + "/" + tutorial.Length + ":  " + text;
+            float need = body.CalcHeight(new GUIContent(line), textW);
+            if (need > card.height - 6f) body = FitLabelPublic(body, line, textW * 2f, 13);
+            GUI.Label(new Rect(card.x + 56f, card.y + 3f, textW, card.height - 6f), line, body);
+            bool prev = GUI.enabled;
+            GUI.enabled = true;
+            bool armed = Time.unscaledTime < skipArmedUntil;
+            var sr = new Rect(card.xMax - skipW - 8f, card.center.y - 22f, skipW, 44f);
+            tutorialCardRect = sr;   // only the Skip link blocks taps
+            if (GUI.Button(sr, armed ? Lang.T("Tap ulit", "Tap again") : Lang.T("Laktawan ›", "Skip ›"),
+                           UiKit.Label(armed ? 16 : 17, armed ? UiKit.Red : UiKit.Muted, TextAnchor.MiddleCenter, true)))
+            {
+                if (armed) { skipArmedUntil = -1f; EndTutorial(); }
+                else skipArmedUntil = Time.unscaledTime + 3f;
+            }
+            GUI.enabled = prev;
         }
 
         /// <summary>Order screen helper: rice first, then a quick-add, then place the order.</summary>
@@ -612,35 +666,8 @@ namespace Carinderia
             }
         }
 
-        /// <summary>Free-play steps ("Ikaw na!"): a slim strip at the bottom, between Hawak and Kita, so the table and
-        /// stove buttons in the middle of the screen stay tappable.</summary>
-        void DrawFreeStrip(float w, TutorialStep s, string text)
-        {
-            float left = M + 270f * K, right = w - M - 300f * K;
-            float cw = Mathf.Max(420f, right - left), ch = 62f;
-            float x = left + (right - left - cw) / 2f, y = VirtualHeight - M - ch;
-            tutorialCardRect = new Rect(x, y, cw, ch);
-            GUI.Box(tutorialCardRect, GUIContent.none, UiKit.Slice(UiKit.Card, 20f, 20, UiKit.Orange, 3f));
-            UiKit.DrawIcon(new Rect(x + 12f, y + 13f, 36f, 36f), s.icon ?? "store", UiKit.Orange);
-            float skipW = 130f;
-            string line = Lang.T("Gabay ", "Guide ") + (TutorialIndex + 1) + "/" + tutorial.Length + ":  " + text;
-            float tw = cw - 60f - skipW - 10f;
-            GUI.Label(new Rect(x + 56f, y, tw, ch), line, FitLabelPublic(UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleLeft, true), line, tw, 13));
-            bool prev = GUI.enabled;
-            GUI.enabled = true;
-            bool armed = Time.unscaledTime < skipArmedUntil;
-            var sr = new Rect(tutorialCardRect.xMax - skipW - 8f, y + 8f, skipW, ch - 16f);
-            if (GUI.Button(sr, armed ? Lang.T("Tap ulit", "Tap again") : Lang.T("Laktawan ›", "Skip ›"), UiKit.Label(armed ? 16 : 17, armed ? UiKit.Red : UiKit.Muted, TextAnchor.MiddleCenter, true)))
-            {
-                if (armed) { skipArmedUntil = -1f; EndTutorial(); }
-                else skipArmedUntil = Time.unscaledTime + 3f;
-            }
-            GUI.enabled = prev;
-        }
-
         void DrawCoachCard(float w, TutorialStep s, string text, bool inModal, bool orderScreen = false, bool dockLow = false)
         {
-            if (s.free && !inModal && !s.intro && s.done != null) { DrawFreeStrip(w, s, text); return; }
             // Under the goal pill normally; a slim strip at the very top over modals. Zoomed in on the counter the
             // customers and their bubbles fill the top half, so the card docks at the bottom over the counter front.
             bool dockBottom = !inModal && (dockLow || (CurrentPhase == Phase.Service && Rig != null
