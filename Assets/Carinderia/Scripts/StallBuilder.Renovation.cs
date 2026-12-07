@@ -120,6 +120,7 @@ namespace Carinderia
             bool boardOk = v != CameraView.Counter && v != CameraView.Cashier;
             if (renoBoard != null) renoBoard.SetActive(boardOk && !RestaurantShown);
             if (restoBoard != null) restoBoard.SetActive(boardOk && RestaurantShown);   // the restaurant's lit board replaces it
+            if (restoFront != null) restoFront.SetActive(RestaurantShown && (v == CameraView.Overview || v == CameraView.Storage));   // awning + sign block the close-ups
             if (renoSignText != null) renoSignText.gameObject.SetActive(v == CameraView.Overview && !RestaurantShown);
         }
 

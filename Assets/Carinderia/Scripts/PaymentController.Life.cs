@@ -12,6 +12,7 @@ namespace Carinderia
     public partial class PaymentController
     {
         bool payingGcash, gcashFake, gcashChecked;
+        int gcashRef;
         bool askingTawad;
         bool isSenior, seniorApplied, seniorComplained;
         int tawadAmount;
@@ -53,6 +54,7 @@ namespace Carinderia
                 payingGcash = true;
                 gcashFake = ForceGcashFake ?? Random.value < 0.12f;
                 paid = total;
+                gcashRef = Random.Range(100000, 999999);
                 c.Say(Lang.T("GCash na lang po. Na-send ko na!", "I'll pay by GCash. Sent it!"));
                 return;
             }
@@ -177,7 +179,7 @@ namespace Carinderia
             GUI.Label(new Rect(scr.x, scr.y + 20f, scr.width, 40f), Lang.T("Naipadala!", "Sent!"), UiKit.Label(28, Color.white, TextAnchor.MiddleCenter, true));
             GUI.Label(new Rect(scr.x, scr.y + 70f, scr.width, 50f), GameDatabase.Peso(total), UiKit.Label(40, Color.white, TextAnchor.MiddleCenter, true));
             GUI.Label(new Rect(scr.x, scr.y + 130f, scr.width, 60f), Lang.T("sa ", "to ") + GameManager.Instance.Data.StoreName, UiKit.Label(17, Color.white, TextAnchor.MiddleCenter));
-            GUI.Label(new Rect(scr.x, scr.yMax - 50f, scr.width, 40f), "Ref " + (1000 + (customer != null ? customer.GetInstanceID() & 0xFFFF : 0)) + "  ·  " + Lang.T("ngayon lang", "just now"),
+            GUI.Label(new Rect(scr.x, scr.yMax - 50f, scr.width, 40f), "Ref " + gcashRef + "  ·  " + Lang.T("ngayon lang", "just now"),
                       UiKit.Label(14, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter));
             // your side
             float x = phone.xMax + 30f, lw = r.xMax - 30f - x, y = r.y + 100f;

@@ -51,7 +51,7 @@ namespace Carinderia
             return go;
         }
 
-        GameObject restoLook, restoAnnexLook, restoBoard;
+        GameObject restoLook, restoAnnexLook, restoBoard, restoFront;
         TextMesh restoSignText;
         readonly List<Renderer> restoChairs = new List<Renderer>();
 
@@ -75,20 +75,24 @@ namespace Carinderia
             RestoWall(t, new Vector3(-3.78f, 0f, 0f), new Vector3(0.04f, 0f, 7.56f));
             RestoWall(t, new Vector3(3.78f, 0f, 0f), new Vector3(0.04f, 0f, 7.56f));
 
+            // the street front (awning + sign): only in the whole-store view, it would block the close-ups
+            restoFront = new GameObject("Restaurant front");
+            restoFront.transform.SetParent(t, false);
+            var front = restoFront.transform;
             // striped awning over the front
             const int stripes = 12;
             float aw = 7.4f, sw = aw / stripes;
             for (int i = 0; i < stripes; i++)
             {
-                var st = ABox("Awning stripe", new Vector3(-aw / 2f + (i + 0.5f) * sw, 2.06f, -4.32f), new Vector3(sw, 0.03f, 0.75f), i % 2 == 0 ? new Color(0.78f, 0.16f, 0.16f) : RestoCream, t);
+                var st = ABox("Awning stripe", new Vector3(-aw / 2f + (i + 0.5f) * sw, 2.06f, -4.32f), new Vector3(sw, 0.03f, 0.75f), i % 2 == 0 ? new Color(0.78f, 0.16f, 0.16f) : RestoCream, front);
                 st.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
             }
             for (int i = 0; i < stripes; i++)   // the scalloped edge
-                ABox("Awning valance", new Vector3(-aw / 2f + (i + 0.5f) * sw, 1.86f, -4.66f), new Vector3(sw * 0.96f, 0.14f, 0.02f), i % 2 == 0 ? new Color(0.78f, 0.16f, 0.16f) : RestoCream, t);
+                ABox("Awning valance", new Vector3(-aw / 2f + (i + 0.5f) * sw, 1.86f, -4.66f), new Vector3(sw * 0.96f, 0.14f, 0.02f), i % 2 == 0 ? new Color(0.78f, 0.16f, 0.16f) : RestoCream, front);
 
             // the lit signboard
             restoBoard = new GameObject("Restaurant signboard");
-            restoBoard.transform.SetParent(t, false);
+            restoBoard.transform.SetParent(front, false);
             var board = ABox("Resto board", new Vector3(0f, 2.55f, -4.1f), new Vector3(5.2f, 0.8f, 0.1f), RestoBlack, restoBoard.transform);
             ABox("Resto board trim", new Vector3(0f, 2.55f, -4.16f), new Vector3(5.0f, 0.66f, 0.01f), RestoGold, restoBoard.transform);
             ABox("Resto board face", new Vector3(0f, 2.55f, -4.17f), new Vector3(4.9f, 0.58f, 0.01f), RestoBlack, restoBoard.transform);
