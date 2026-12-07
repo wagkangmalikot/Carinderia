@@ -48,10 +48,45 @@ namespace Carinderia
             nextSpawn = Time.time + 2f;
         }
 
+        // ---- Guests that come on purpose: a suki's companions, a jeepney full of workers (GameManager.Visits.cs)
+        public class GuestSpec
+        {
+            public string model;                        // e.g. "Customer_Worker"; null = random
+            public string fil, en;                      // what they say on arrival
+            public bool takeout;                        // eat-and-run (jeepney passengers mostly)
+            public System.Action<Customer> onSpawn;     // told who they are once they walk in
+            public System.Action onGiveUp;              // never got in (line full / nothing left to sell)
+            public int tries;
+        }
+        readonly List<GuestSpec> guests = new List<GuestSpec>();
+        float nextGuest;
+        public int GuestsWaiting => guests.Count;
+
+        /// <summary>Send these people in one after another (about a second apart), ahead of the usual crowd.</summary>
+        public void QueueGuests(IEnumerable<GuestSpec> list)
+        {
+            guests.AddRange(list);
+            if (nextGuest < Time.time + 0.8f) nextGuest = Time.time + 0.8f;
+        }
+
+        void SpawnGuests()
+        {
+            if (guests.Count == 0 || !Spawning || Time.time < nextGuest) return;
+            var g = guests[0];
+            var c = TrySpawn(null, false, g.model, g.takeout, true);
+            if (c == null && ++g.tries < 6) { nextGuest = Time.time + 1.5f; return; }   // line full: wait a bit
+            guests.RemoveAt(0);
+            nextGuest = Time.time + 0.9f;
+            if (c == null) { g.onGiveUp?.Invoke(); return; }   // couldn't fit them in: they went elsewhere
+            if (!string.IsNullOrEmpty(g.fil)) c.Say(Lang.T(g.fil, g.en), 4f);
+            g.onSpawn?.Invoke(c);
+        }
+
         void Update()
         {
             Cleanup();
             AdvanceQueue();
+            SpawnGuests();
             if (!Spawning || Time.time < nextSpawn) return;
             TrySpawn();
 
@@ -106,7 +141,8 @@ namespace Carinderia
             return new Vector3(layout.CustomerSlotX + 0.85f * i, layout.CustomerY, layout.CustomerSlotZ - 0.4f);
         }
 
-        Customer TrySpawn(Dictionary<string, int> forcedOrder = null, bool forceTable = false)
+        Customer TrySpawn(Dictionary<string, int> forcedOrder = null, bool forceTable = false,
+                          string modelOverride = null, bool forceTakeout = false, bool isGuest = false)
         {
             var gm = GameManager.Instance;
             int free = FreeSlot();
@@ -122,16 +158,17 @@ namespace Carinderia
 
             GameObject go;
             bool isModel = false;
-            string pick = CustomerModels[Random.Range(0, CustomerModels.Length)];
-            var regular = forcedOrder == null && !gm.IsMerienda ? gm.PickRegular() : null;
+            string pick = modelOverride ?? CustomerModels[Random.Range(0, CustomerModels.Length)];
+            var regular = forcedOrder == null && !isGuest && !gm.IsMerienda ? gm.PickRegular() : null;
             if (regular != null && gm.FreeServings(regular.favorite) <= 0) regular = null;   // their usual is sold out today
             float dineChance = gm.IsMerienda ? 0.3f : gm.TodayEvent == DayEvent.Fiesta ? 0.75f : 0.6f;
-            bool dineIn = forceTable || Random.value < dineChance;   // decided first: dine-in customers order bigger
+            if (gm.RainToday) dineChance *= 0.55f;   // rainy day: most people take it home (GameManager.Visits.cs)
+            bool dineIn = !forceTakeout && (forceTable || Random.value < dineChance);   // decided first: dine-in customers order bigger
             Seat table = null;
             // Sitting down needs a clean plate. No plate = no table: they queue at the counter, and if they still
             // wanted to eat here they take it to go when they pay (GameManager: "No clean plates!").
             bool plateFree = gm.PlateFreeForDineIn || (forceTable && forcedOrder != null);   // tests force a table with a set order
-            if (plateFree && (forceTable || gm.WantsTableService(dineIn, regular != null))) table = layout.FreeSeatNear(spawn);
+            if (plateFree && !forceTakeout && (forceTable || gm.WantsTableService(dineIn, regular != null))) table = layout.FreeSeatNear(spawn);
             if (table == null && queued && queue.Count >= MaxQueue) return null;   // no table, and the line is too long
             var order = forcedOrder ?? (regular == null ? GenerateOrder(gm, dineIn) : null);
             if (forcedOrder == null && regular == null && order == null) return null;      // nothing left to sell: they walk by
@@ -184,7 +221,7 @@ namespace Carinderia
             }
             if (forcedOrder == null) c.SetDineIn(dineIn);
             if (regular != null) c.MakeRegular(regular.id, regular.name, gm.RegularVisits(regular.id) > 0);
-            if (forcedOrder == null) { string line = gm.ArrivalLine(c); if (line != null) c.Say(line, 5f); }   // suki stories, small talk
+            if (forcedOrder == null && !isGuest) { string line = gm.ArrivalLine(c); if (line != null) c.Say(line, 5f); }   // suki stories, small talk
             active.Add(c);
             return c;
         }

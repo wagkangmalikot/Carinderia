@@ -60,5 +60,16 @@ namespace Carinderia
 
         public static void SetRain(bool on) { if (rain == null && on) rain = Loop("rain_loop", "Rain"); Fade(rain, on, 0.22f); }
         public static void SetRadio(bool on) { if (radio == null && on) radio = Loop("radio_loop", "Radio"); Fade(radio, on, 0.05f); }
+
+        // ---- time of day (GameManager.Life.cs): birds in the morning, crickets in the evening, a pan sizzling
+        static AudioSource birds, crickets, sizzle;
+        public static void SetBirds(bool on) { if (birds == null && on) birds = Loop("birds_loop", "Birds"); Fade(birds, on, 0.07f); }
+        public static void SetCrickets(bool on) { if (crickets == null && on) crickets = Loop("crickets_loop", "Crickets"); Fade(crickets, on, 0.05f); }
+        /// <summary>0 = no pan on, up to 1 = several pans and you're in the kitchen.</summary>
+        public static void SetSizzle(float amount)
+        {
+            if (sizzle == null && amount > 0f) sizzle = Loop("sizzle_soft", "Sizzle");
+            Fade(sizzle, amount > 0f, 0.09f * Mathf.Clamp01(amount));
+        }
     }
 }

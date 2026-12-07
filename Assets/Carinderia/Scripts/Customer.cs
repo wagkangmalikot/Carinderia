@@ -227,6 +227,41 @@ namespace Carinderia
         {
             needed[id] = needed[id] - 1;
             if (id != GameDatabase.RiceId) { starSum += stars; starCount++; }
+            // Very good food: hearts or a "yum" face and a little hop. Bad (burnt / cold) food: a sad face.
+            if (id != GameDatabase.RiceId && !GameDatabase.IsDrink(id))
+            {
+                if (stars >= 2.8f) Emote(Random.value < 0.5f ? "heart" : "yum");
+                else if (stars <= 1.3f) Emote("sad");
+            }
+        }
+
+        // ---- Emotes: a round bubble with a face or a heart over the head for a moment
+        string emote;
+        float emoteAt = -10f;
+        public string CurrentEmote => Time.time - emoteAt < EmoteSeconds ? emote : null;
+        const float EmoteSeconds = 1.8f;
+
+        public void Emote(string icon)
+        {
+            emote = icon;
+            emoteAt = Time.time;
+            if (icon != "sad") Juice.Pop(this, 0.12f, 0.3f);
+        }
+
+        void DrawEmote(GameManager gm)
+        {
+            float age = Time.time - emoteAt;
+            if (emote == null || age >= EmoteSeconds) return;
+            Vector3 head = new Vector3(transform.position.x, HeadTopY() + 0.35f + age * 0.12f, transform.position.z);
+            if (!gm.WorldToGui(head, out Vector2 p)) return;
+            float grow = Mathf.Min(1f, age / 0.15f), fade = Mathf.Clamp01((EmoteSeconds - age) / 0.4f);
+            float s = 58f * (0.6f + 0.4f * grow) * (1f + 0.06f * Mathf.Sin(age * 12f));
+            var old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, fade);
+            var r = new Rect(p.x - s / 2f, p.y - s, s, s);
+            GUI.Box(r, GUIContent.none, UiKit.Slice(Color.white, s / 2f, 24, UiKit.CardEdge, 2f));
+            UiKit.DrawIcon(new Rect(r.x + s * 0.14f, r.y + s * 0.14f, s * 0.72f, s * 0.72f), emote);
+            GUI.color = old;
         }
 
         public void Frown()
@@ -624,6 +659,7 @@ namespace Carinderia
             var gm = GameManager.Instance;
             if (gm == null) return;
             if (Saying != null) { DrawSpeech(gm); return; }   // talking: the bubble shows what they say
+            if (CurrentEmote != null) { DrawEmote(gm); return; }   // a heart / face over the head for a moment
             DrawUtangTag(gm);
             if (State == CustomerState.AtTable) { DrawTableLabel(gm); return; }
             if (State == CustomerState.Eating)

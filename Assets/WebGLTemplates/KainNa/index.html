@@ -30,6 +30,18 @@
     #rotate .phone { width: 46px; height: 80px; border: 5px solid #6B4226; border-radius: 10px; animation: turn 1.6s ease-in-out infinite; }
     @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(90deg); } }
     @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+    /* "Add to Home Screen" card: bottom-left, small, easy to dismiss */
+    #install { position: fixed; left: 12px; bottom: 12px; max-width: min(380px, 70vw); display: none; gap: 10px;
+               align-items: center; background: #FFFDF7; color: #6B4226; border: 3px solid #E9C894; border-radius: 18px;
+               padding: 10px 12px; font-family: -apple-system, system-ui, sans-serif; box-shadow: 0 4px 0 rgba(107,66,38,0.18);
+               z-index: 4; touch-action: manipulation; }
+    #install img { width: 46px; height: 46px; border-radius: 10px; flex: none; }
+    #install .t { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    #install .s { font-size: 13px; opacity: 0.85; line-height: 1.25; margin-top: 2px; }
+    #install .b { display: flex; gap: 6px; margin-top: 8px; }
+    #install button { font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 12px; padding: 7px 12px; }
+    #install .yes { background: #F28C28; color: #fff; }
+    #install .no { background: #F1DFC0; color: #6B4226; }
   </style>
 </head>
 <body>
@@ -38,6 +50,14 @@
     <img src="logo.png" alt="Kain Na!">
     <div id="bar"><div id="fill"></div></div>
     <div id="msg">Naglo-load... Kain na!</div>
+  </div>
+  <div id="install">
+    <img src="icon.png" alt="">
+    <div>
+      <div class="t" id="install-t">I-install ang Kain Na!</div>
+      <div class="s" id="install-s">Parang totoong app: full screen at nasa home screen mo.</div>
+      <div class="b"><button class="yes" id="install-yes">I-install</button><button class="no" id="install-no">Mamaya na</button></div>
+    </div>
   </div>
   <div id="rotate">
     <div class="phone"></div>
@@ -131,6 +151,56 @@
       document.addEventListener("touchend", goFullscreen, { passive: true });
       document.addEventListener("click", goFullscreen);
     }
+
+    // ---- "Add to Home Screen": offer it once the game has been played for a minute (never when it's already
+    // installed, and not again for 3 days after "Mamaya na"). Android/Chrome gets the real install button; iPhone
+    // and iPad Safari can't install from a button, so the card shows the Share -> Add to Home Screen steps.
+    var installEvt = null;
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; });
+    window.addEventListener("appinstalled", function () { hideInstall(); try { localStorage.setItem("kn_installed", "1"); } catch (e) {} });
+    function isInstalled() {
+      return (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches && !document.fullscreenElement))
+             || window.navigator.standalone === true;
+    }
+    function isIos() {
+      var ua = navigator.userAgent || "";
+      return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+    }
+    function snoozed() {
+      try {
+        if (localStorage.getItem("kn_installed") === "1") return true;
+        var until = parseInt(localStorage.getItem("kn_install_snooze") || "0", 10);
+        return Date.now() < until;
+      } catch (e) { return false; }
+    }
+    function hideInstall() { document.querySelector("#install").style.display = "none"; }
+    function offerInstall() {
+      if (isInstalled() || snoozed()) return;
+      var ios = isIos();
+      if (!ios && !installEvt) return;   // this browser can't install (or already did)
+      if (ios) {
+        document.querySelector("#install-s").innerHTML = "Tap ang <b>Share</b> (&#x2B06;&#xFE0E;) sa ibaba, tapos <b>Add to Home Screen</b>.";
+        document.querySelector("#install-yes").textContent = "Sige";
+      }
+      document.querySelector("#install").style.display = "flex";
+    }
+    document.querySelector("#install-yes").addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (installEvt) {
+        installEvt.prompt();
+        installEvt.userChoice.then(function (r) { if (r && r.outcome === "accepted") { try { localStorage.setItem("kn_installed", "1"); } catch (x) {} } });
+        installEvt = null;
+      } else {
+        try { localStorage.setItem("kn_install_snooze", String(Date.now() + 14 * 864e5)); } catch (x) {}   // iPhone: they know how now
+      }
+      hideInstall();
+    });
+    document.querySelector("#install-no").addEventListener("click", function (e) {
+      e.stopPropagation();
+      try { localStorage.setItem("kn_install_snooze", String(Date.now() + 3 * 864e5)); } catch (x) {}
+      hideInstall();
+    });
+    setTimeout(offerInstall, 60000);
 
     script.onerror = function () { showError("Couldn't download the game. Check your connection and reload."); };
     document.body.appendChild(script);

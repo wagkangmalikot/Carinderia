@@ -72,15 +72,18 @@ namespace Carinderia
             Add(go.transform, (fromLeft ? 1f : -1f) * Random.Range(1.1f, 1.5f), fromLeft ? 13f : -13f);
         }
 
-        public void SpawnVehicle()
+        public void SpawnVehicle() => SpawnVehicle(Random.value < 0.55f);
+
+        /// <summary>A jeepney (or a tricycle) drives past on the street. The jeepney rush sends a slow one.</summary>
+        public void SpawnVehicle(bool jeepney, float speedMul = 1f)
         {
             bool fromLeft = Random.value < 0.5f;
-            var go = new GameObject(Random.value < 0.55f ? "Jeepney" : "Tricycle");
+            var go = new GameObject(jeepney ? "Jeepney" : "Tricycle");
             go.transform.position = new Vector3(fromLeft ? -16f : 16f, 0f, VehicleZ);
             go.transform.rotation = Quaternion.Euler(0f, fromLeft ? 90f : -90f, 0f);
             if (go.name == "Jeepney") BuildJeepney(go.transform); else BuildTricycle(go.transform);
             Outline.ApplyTo(go.transform);
-            Add(go.transform, (fromLeft ? 1f : -1f) * Random.Range(4.5f, 6f), fromLeft ? 16f : -16f);
+            Add(go.transform, (fromLeft ? 1f : -1f) * Random.Range(4.5f, 6f) * speedMul, fromLeft ? 16f : -16f);
         }
 
         void Add(Transform t, float speed, float endX)

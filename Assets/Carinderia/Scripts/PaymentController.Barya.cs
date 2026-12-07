@@ -202,6 +202,8 @@ namespace Carinderia
             int left = paid - total - GivenSum;
             bool stuck = LimitedCash && left > 0 && !CanMake(left);
             var buttons = new List<(string, Color, System.Action)>();
+            if (GameManager.Instance.EasyMode && left > 0 && CanMake(left))
+                buttons.Add((Lang.T("Sakto na sukli", "Exact change"), UiKit.Green, FillExactChange));   // easy mode helper
             if (isSenior && !seniorApplied) buttons.Add((Lang.T("Senior/PWD: -20%", "Senior/PWD: -20%"), UiKit.Teal, ApplySenior));
             if (CanOfferCandy(left)) buttons.Add((Lang.T("Kendi na lang", "Give candy"), UiKit.Pink, GiveCandy));
             int ask = BaryaToAsk;
@@ -220,6 +222,19 @@ namespace Carinderia
             }
             if (stuck && buttons.Count == 0 && string.IsNullOrEmpty(feedback))
                 feedback = Lang.T("Kulang ang pera sa kaha para sa sukli!", "Not enough in the drawer for this change!");
+        }
+
+        /// <summary>Easy mode: put the right change in the tray (biggest money first). The player still taps GIVE.</summary>
+        void FillExactChange()
+        {
+            int left = paid - total - GivenSum;
+            for (int i = SukliMoney.Length - 1; i >= 0 && left > 0; i--)
+            {
+                int v = SukliMoney[i];
+                while (v <= left && CanGive(v)) { given.Add(v); left -= v; }
+            }
+            Sfx.Play("coin", 0.6f);
+            ChangeEdited();
         }
 
         /// <summary>The "x3" on each money button (how many are left).</summary>

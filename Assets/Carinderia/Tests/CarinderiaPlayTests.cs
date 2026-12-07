@@ -31,6 +31,8 @@ namespace Carinderia.Tests
             GameManager.SoldOutSwaps = false;          // tests give set orders without stocking trays (T47 checks it)
             GameManager.FreezePatienceInGuide = false; // tests play day 1 with the guide on; T63 checks the freeze
             GameManager.LoanScenes = false;
+            GameManager.ForceRush = 0f;                // no surprise jeepney rush in other tests (T84 makes one)
+            GameManager.StoryVisitsOn = false;         // no suki guests changing customer counts
             PaymentController.ForceUtangAsk = PaymentController.ForceUtangPayBack = null;
             PaymentController.ForceGcash = PaymentController.ForceGcashFake = PaymentController.ForceTawad = PaymentController.ForceSenior = null;
             GameDatabase.PriceAdjust = null;
@@ -2731,6 +2733,94 @@ namespace Carinderia.Tests
             gm.Payment.Test_SetPaid(gm.Payment.Test_TotalNow);
             gm.Payment.Test_GiveCurrent();
             Assert.AreEqual(Modal.None, gm.ActiveModal);
+        }
+
+        [UnityTest]
+        public IEnumerator T85_Checklist_HalfDoneJobNeverBlocks()
+        {
+            GameManager.RealisticProgress = true;
+            gm.Test_GoToStall();
+            if (gm.TutorialActive) gm.EndTutorial();
+            gm.Data.day = 3;
+            gm.ActiveModal = Modal.None;
+            gm.DoOpenTask("trays");                    // start a hands-on job...
+            yield return null;
+            Assert.AreEqual("trays", gm.Test_OpenTaskDoing);
+            Assert.IsTrue(gm.Test_OpenTaskManual);
+            gm.Test_TryOpenStall();                    // ...then tap "Buksan na!" half-way
+            yield return null;                         // the list draws
+            Assert.AreEqual(Modal.OpenChecklist, gm.ActiveModal);
+            Assert.IsNull(gm.Test_OpenTaskDoing, "the half-done job is dropped");
+            Assert.IsFalse(gm.Test_OpenTaskManual, "nothing left blocking taps on the stall");
+            gm.DoOpenTask("sweep");                    // the Gawin buttons work again
+            yield return null;
+            Assert.AreEqual("sweep", gm.Test_OpenTaskDoing);
+            gm.ActiveModal = Modal.None;
+            GameManager.RealisticProgress = false;
+        }
+
+        [UnityTest]
+        public IEnumerator T82_Mastery_LevelsRaisePriceAndPlating()
+        {
+            gm.Test_GoToStall();
+            int basePrice = GameDatabase.ItemPrice("adobo");
+            GameDatabase.PriceAdjust = gm.PriceAdjOf;
+            Assert.AreEqual(1, gm.MasteryLevel("adobo"));
+            Assert.AreEqual(basePrice, GameDatabase.ItemPrice("adobo"), "a beginner dish keeps its price");
+            gm.Test_SetMastery("adobo", 5);
+            Assert.AreEqual(2, gm.MasteryLevel("adobo"));
+            Assert.AreEqual(basePrice + 5, GameDatabase.ItemPrice("adobo"), "Lv 2: +P5");
+            Assert.AreEqual(2, gm.Trays["adobo"].PlatingLevel, "the tray is dressed up");
+            gm.Test_SetMastery("adobo", 30);
+            Assert.AreEqual(4, gm.MasteryLevel("adobo"));
+            Assert.AreEqual(0, gm.PotsToNextLevel("adobo"));
+            Assert.AreEqual(basePrice + 15, GameDatabase.ItemPrice("adobo"), "Master: +P15");
+            Assert.AreEqual(0, GameDatabase.ItemPrice("adobo") % 5, "prices stay on 5s");
+            yield return null;
+            GameDatabase.PriceAdjust = null;
+        }
+
+        [UnityTest]
+        public IEnumerator T83_EasyMode_PatienceUtangChange()
+        {
+            gm.Test_GoToStall();
+            float normal = GameManager.PatienceRate;
+            gm.Data.hideChange = true;
+            Assert.IsTrue(gm.HideChange);
+            gm.Data.easyMode = true;
+            Assert.Less(GameManager.PatienceRate, normal, "customers wait longer in easy mode");
+            Assert.IsFalse(gm.HideChange, "easy mode always shows the change");
+            gm.Data.easyMode = false; gm.Data.hideChange = false;
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator T84_JeepneyRush_AndScrapbook()
+        {
+            GameManager.RealisticProgress = true;
+            gm.Test_GoToStall();
+            if (gm.TutorialActive) gm.EndTutorial();
+            gm.Test_OpenStall();
+            gm.Spawner.Spawning = false;
+            yield return null;
+            gm.Spawner.Spawning = true;
+            foreach (var t in gm.Trays.Values) if (gm.IsUnlocked(t.Recipe.id)) t.Add(10, 3);
+            gm.Test_TriggerRushNow();
+            Time.timeScale = 4f;
+            yield return WaitFor(() => gm.RushCrowdCount >= 3, 15f, "jeepney passengers to line up");
+            Time.timeScale = 1f;
+            Assert.IsTrue(gm.RushActive);
+
+            Assert.IsFalse(gm.HasMemory("rush"));
+            gm.AddMemory("rush");
+            gm.AddMemory("rush");
+            Assert.IsTrue(gm.HasMemory("rush"));
+            Assert.AreEqual(1, gm.Data.memories.FindAll(m => m.id == "rush").Count, "a page is added once");
+            gm.Test_OpenScrapbook();
+            yield return null;   // the scrapbook draws
+            Assert.AreEqual(Modal.Phone, gm.ActiveModal);
+            gm.ActiveModal = Modal.None;
+            GameManager.RealisticProgress = false;
         }
 
         [UnityTest]

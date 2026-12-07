@@ -150,6 +150,7 @@ namespace Carinderia
             LoadGame();
             Builder.Build(this);
             Builder.ApplyUpgrades(Data);
+            ApplyPlating();   // trays exist now: dress them for each dish's mastery level
             RebuildDecor();
             InitCameraViews();
             if (Builder.Drawer != null) Rig.SetCashierShot(Builder.Drawer.Focus, 0.95f);
@@ -161,6 +162,7 @@ namespace Carinderia
             Music.Init(gameObject);
             Ambience.Init(gameObject);
             Ambient = gameObject.AddComponent<AmbientLife>();
+            gameObject.AddComponent<FoodFx>();   // steam over hot food, oil sparks from the frying pan
             Daylight = gameObject.AddComponent<DayLight>();
             Daylight.Setup(Cam, new[] { new Vector3(-1.6f, 2.45f, -0.3f), new Vector3(1.6f, 2.45f, -0.3f), new Vector3(2.6f, 2.35f, -3.0f) });
             if (ShowMainMenuOnStart) EnterMainMenu();
@@ -169,6 +171,8 @@ namespace Carinderia
 
         void Update()
         {
+            UpdatePower();   // frame rate and screen-awake by what's on screen (GameManager.Battery.cs)
+            UpdateMemories();   // scrapbook milestones (GameManager.Scrapbook.cs)
             if (Builder != null && Rig != null) Builder.UpdateForView(Rig.View);   // signboard / sign lettering per view
             if (InMainMenu) { UpdateMainMenu(); return; }
             if (TapInput.BackPressed()) SetQuitPrompt(!quitPrompt);
@@ -358,6 +362,8 @@ namespace Carinderia
             ServiceTimeLeft = ServiceLength;
             warnedHourLeft = warnedLastCall = announcedMerienda = false;
             Spawner.Begin(Data.ServingSpots);
+            visitGroups.Clear(); visitGuestOf.Clear();
+            SetupRush();   // maybe a jeepney full of hungry passengers today (GameManager.Visits.cs)
             Toast(Lang.T("Bukas na! Lumapit sa kahera, tap ang ulam o kanin, tapos tap ang customer.", "We're open! Zoom to the counter, tap a dish or the rice, then tap a customer."));
         }
 
@@ -423,6 +429,7 @@ namespace Carinderia
         void HandleWorldTap()
         {
             if (ActiveModal == Modal.Payment) { HandleDrawerTap(); return; }
+            if (openTaskManual && (openTaskDoing == null || !openTaskActing)) openTaskManual = false;   // a stuck job: let taps through
             if (ActiveModal != Modal.None || openTaskManual) return;   // a hands-on morning job is up
             // A world tap happens when the finger lifts without having dragged (drags move the camera instead).
             if (!TapInput.Pointer(out Vector2 pos, out bool pDown, out _, out bool pUp)) return;
@@ -713,7 +720,9 @@ namespace Carinderia
 
         public void OnMiniGameFinished(RecipeDef r, Burner b, int stars)
         {
+            int levelBefore = MasteryLevel(r.id);
             mastery[r.id] = GetMastery(r.id) + 1;
+            OnMasteryCooked(r, levelBefore);   // GameManager.Mastery.cs
             b.StartCooking(r, stars);
             ActiveModal = Modal.None;
             Sfx.Play(r.merienda ? "fry" : "sizzle");
@@ -778,6 +787,8 @@ namespace Carinderia
         {
             int usual = RewardRegular(c);
             if (usual > 0) { tip += usual; message += Lang.T("  \"Natandaan mo ang dati ko!\"", "  \"You remembered my usual!\""); }
+            tip += StoryVisitPaid(c, ref message);   // a suki's group: thank-you tip when the last one pays
+            RushCustomerDone(c, true);
             Data.money += moneyIn + tip;
             MaybeReview(c, moneyIn);   // GameManager.Life3.cs
             dayEarnings += moneyIn;
@@ -867,6 +878,7 @@ namespace Carinderia
         public void OnCustomerLost(Customer c)
         {
             lost++;
+            RushCustomerDone(c, false);
             ReviewLost();
             ChangeReputation(-0.15f);
             Sfx.Play("leave");
@@ -965,6 +977,7 @@ namespace Carinderia
             foreach (var e in Data.pantry) pantry[e.id] = e.value;
             mastery.Clear();
             foreach (var e in Data.mastery) mastery[e.id] = e.value;
+            ApplyPlating();   // mastered dishes look nicer on the counter
         }
 
         static bool TryLoad(string path, out SaveData data)
@@ -1334,26 +1347,43 @@ namespace Carinderia
             Rect r = SettingsPanelRect;
             GUI.Box(r, GUIContent.none, UiKit.Panel);
             float x = r.x + 20f, bw = r.width - 40f;
-            if (GUI.Button(new Rect(x, r.y + 22f, bw, 70f),
+            float hw = (bw - 10f) / 2f;   // sound and music share a row, so battery saver fits
+            if (GUI.Button(new Rect(x, r.y + 22f, hw, 70f),
                            Sfx.Muted ? Lang.T("Tunog: OFF", "Sound: OFF") : Lang.T("Tunog: ON", "Sound: ON"),
-                           UiKit.Button(Sfx.Muted ? UiKit.Gray : UiKit.Green, 24)))
+                           UiKit.Button(Sfx.Muted ? UiKit.Gray : UiKit.Green, 20)))
             {
                 Sfx.Muted = !Sfx.Muted;
                 Sfx.Play("tap");
             }
-            if (GUI.Button(new Rect(x, r.y + 104f, bw, 70f),
+            if (GUI.Button(new Rect(x + hw + 10f, r.y + 22f, hw, 70f),
                            Music.Off ? Lang.T("Musika: OFF", "Music: OFF") : Lang.T("Musika: ON", "Music: ON"),
-                           UiKit.Button(Music.Off ? UiKit.Gray : UiKit.Purple, 24)))
+                           UiKit.Button(Music.Off ? UiKit.Gray : UiKit.Purple, 20)))
             {
                 Music.Off = !Music.Off;
                 Sfx.Play("tap");
             }
-            if (GUI.Button(new Rect(x, r.y + 186f, bw, 70f), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
+            if (GUI.Button(new Rect(x, r.y + 104f, bw, 70f), BatterySaverLabel,
+                           UiKit.Button(BatterySaver ? UiKit.DarkGreen : UiKit.Gray, 22)))
+            {
+                BatterySaver = !BatterySaver;
+                Sfx.Play("tap");
+            }
+            if (GUI.Button(new Rect(x, r.y + 186f, hw, 70f), Lang.English ? "English | fil" : "Filipino | en", UiKit.Button(UiKit.Blue, 18)))
                 Lang.English = !Lang.English;
-            if (GUI.Button(new Rect(x, r.y + 268f, bw, 70f), Lang.T("Laki ng text: ", "Text: ") + UiSizeLabel(UiSizeSetting), UiKit.Button(UiKit.Teal, 22)))
+            if (GUI.Button(new Rect(x + hw + 10f, r.y + 186f, hw, 70f), Lang.T("Text: ", "Text: ") + UiSizeLabel(UiSizeSetting), UiKit.Button(UiKit.Teal, 18)))
             {
                 CycleUiSize();
                 Sfx.Play("tap");
+            }
+            if (GUI.Button(new Rect(x, r.y + 268f, bw, 70f), EasyMode ? Lang.T("Madaling laro: ON", "Easy mode: ON") : Lang.T("Madaling laro: OFF", "Easy mode: OFF"),
+                           UiKit.Button(EasyMode ? UiKit.Pink : UiKit.Gray, 22)))
+            {
+                Data.easyMode = !Data.easyMode;
+                SaveGame();
+                Sfx.Play("tap");
+                Toast(EasyMode ? Lang.T("Madaling laro: mas mapasensya ang customer, walang pa-lista, may \"Sakto na sukli\".",
+                                        "Easy mode: more patient customers, no pay-later, and an \"Exact change\" button.")
+                               : Lang.T("Normal na laro.", "Normal mode."));
             }
             if (GUI.Button(new Rect(x, r.y + 350f, bw, 70f), Lang.T("Ulitin ang gabay", "Replay guide"), UiKit.Button(UiKit.Orange, 24)))
             {
@@ -1596,7 +1626,7 @@ namespace Carinderia
                     ? (over ? Lang.T("Wala nang customer - hindi na ito mabebenta", "No more customers - this won't sell")
                             : MeriendaPeriod && !rec.merienda ? Lang.T("Merienda na - hindi na bibili ng ulam", "It's merienda - nobody buys ulam now")
                             : Lang.T("Kulang na ang oras para maibenta ito", "Not enough lunch left to sell this"))
-                    : rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat isa", " each") +
+                    : MasteryText(rec.id) + " · " + rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat isa", " each") +
                       (can > 0 ? Lang.T(" · kaya: " + can + " kaldero", " · can cook " + can) : "");
                 GUI.Label(new Rect(pad + 140f, y + 8f, chipsW - 140f, 32f), infoText,
                           noTime ? UiKit.Label(16, UiKit.Red, TextAnchor.MiddleLeft, true) : info);

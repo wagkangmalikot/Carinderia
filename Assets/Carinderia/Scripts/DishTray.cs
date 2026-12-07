@@ -90,6 +90,66 @@ namespace Carinderia
             food.localScale = new Vector3(s.x, Mathf.Lerp(0.15f, 1f, fill), s.z);
         }
 
+        // ---- Mastery plating: a cooked-often dish looks nicer on the counter (GameManager.Mastery.cs).
+        //      Lv 2: herbs on top. Lv 3: plus a little red (chili / tomato). Lv 4: plus a gold rim around the tray.
+        GameObject garnish;
+        int platingLevel = 1;
+        static Material garnishMat;
+        public int PlatingLevel => platingLevel;
+
+        public void SetPlating(int level)
+        {
+            if (level == platingLevel && (garnish != null || level <= 1)) return;
+            platingLevel = level;
+            if (garnish != null) Destroy(garnish);
+            garnish = null;
+            if (level <= 1 || food == null) return;
+            var rends = food.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return;
+            Bounds b = rends[0].bounds;
+            foreach (var r in rends) b.Encapsulate(r.bounds);
+            garnish = new GameObject("Plating Lv" + level);
+            garnish.transform.SetParent(food, true);   // hides with the food when the tray is empty
+            float top = b.max.y, rx = b.extents.x * 0.55f, rz = b.extents.z * 0.45f;
+            float size = Mathf.Clamp(Mathf.Min(b.extents.x, b.extents.z) * 0.22f, 0.03f, 0.08f);
+            var green = new Color(0.32f, 0.68f, 0.28f);
+            var red = new Color(0.86f, 0.22f, 0.18f);
+            Vector3[] spots = { new Vector3(-rx, 0f, rz * 0.4f), new Vector3(rx * 0.6f, 0f, -rz), new Vector3(rx * 0.1f, 0f, rz),
+                                new Vector3(-rx * 0.5f, 0f, -rz * 0.7f), new Vector3(rx, 0f, rz * 0.3f) };
+            for (int i = 0; i < 3; i++)   // herbs: flat green leaves
+                Bit(PrimitiveType.Sphere, b.center + spots[i] + Vector3.up * (top - b.center.y), new Vector3(size * 1.6f, size * 0.35f, size), green, i * 50f);
+            if (level >= 3)
+                for (int i = 3; i < 5; i++)   // a little red: chili / tomato
+                    Bit(PrimitiveType.Sphere, b.center + spots[i] + Vector3.up * (top - b.center.y + size * 0.2f), Vector3.one * size * 0.9f, red, 0f);
+            if (level >= 4)   // gold rim: a thin ring under the tray
+            {
+                var rim = Bit(PrimitiveType.Cylinder, new Vector3(b.center.x, b.min.y + 0.005f, b.center.z),
+                              new Vector3(b.size.x * 1.08f, 0.006f, b.size.z * 1.08f), new Color(0.95f, 0.75f, 0.2f), 0f);
+                rim.name = "Gold rim";
+            }
+        }
+
+        GameObject Bit(PrimitiveType type, Vector3 worldPos, Vector3 worldScale, Color c, float yaw)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            var r = go.GetComponent<Renderer>();
+            if (garnishMat == null) garnishMat = new Material(r.sharedMaterial);
+            r.sharedMaterial = garnishMat;
+            var mpb = new MaterialPropertyBlock();
+            mpb.SetColor("_BaseColor", c);
+            mpb.SetColor("_Color", c);
+            r.SetPropertyBlock(mpb);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.transform.SetParent(garnish.transform, false);
+            go.transform.position = worldPos;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            var ps = garnish.transform.lossyScale;
+            go.transform.localScale = new Vector3(worldScale.x / Mathf.Max(0.0001f, ps.x), worldScale.y / Mathf.Max(0.0001f, ps.y), worldScale.z / Mathf.Max(0.0001f, ps.z));
+            return go;
+        }
+
         public void DrawLabel(bool selected)
         {
             if (GameManager.Instance == null || Recipe == null) return;

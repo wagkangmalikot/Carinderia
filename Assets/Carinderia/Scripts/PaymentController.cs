@@ -95,7 +95,7 @@ namespace Carinderia
                 total += gm.UtangOnVisit(c.RegularId, roll, out string say);
                 return "\"" + say + "\"";
             }
-            if (Random.value < (ForceUtangAsk ?? GameManager.UtangAskChance)) askingUtang = true;
+            if (!gm.EasyMode && Random.value < (ForceUtangAsk ?? GameManager.UtangAskChance)) askingUtang = true;   // easy mode: no pa-lista
             return "";
         }
 
@@ -160,7 +160,7 @@ namespace Carinderia
             int due = paid - total;
             int left = due - GivenSum;
             var oldColor = GUI.color;
-            if (!gm.Data.hideChange)
+            if (!gm.HideChange)
             {
                 // Change due, big and highlighted
                 GUI.color = new Color(1f, 0.9f, 0.45f);
@@ -222,7 +222,7 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             int due = paid - total, left = due - GivenSum;
-            bool hide = gm.Data.hideChange;
+            bool hide = gm.HideChange;
             float pw = Mathf.Min(1000f, w - 40f);
             float t = Time.unscaledTime;
 

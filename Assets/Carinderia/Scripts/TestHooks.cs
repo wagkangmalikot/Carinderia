@@ -59,6 +59,12 @@ namespace Carinderia
         public void Test_SetDayEarnings(int v) => dayEarnings = v;
         public void Test_ClearPantry() => pantry.Clear();
 
+        public void Test_TryOpenStall() => TryOpenStall();
+        public string Test_OpenTaskDoing => openTaskDoing;
+        public bool Test_OpenTaskManual => openTaskManual;
+        public void Test_SetMastery(string recipeId, int pots) { mastery[recipeId] = pots; ApplyPlating(); }
+        public void Test_OpenScrapbook() { ActiveModal = Modal.None; OpenPhone(); phoneApp = PhoneApp.Scrapbook; }
+
         /// <summary>Cook without the mini-game: uses the ingredients and puts the dish on a burner.</summary>
         public void Test_Cook(string recipeId, int burnerIndex, int stars)
         {

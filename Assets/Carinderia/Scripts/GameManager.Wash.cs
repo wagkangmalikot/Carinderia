@@ -234,11 +234,22 @@ namespace Carinderia
             bool inStage = stage.Contains(e.mousePosition);
             if (washFinishedAt < 0f && !choreRinsing)
             {
-                if ((e.type == EventType.MouseDown && inStage) || (e.type == EventType.MouseDrag && choreDragging))
+                // Phones (browser): touch drags don't always arrive as GUI drag events, so the finger is also read
+                // straight from the pointer every frame while it's held down.
+                bool polled = false;
+                Vector2 polledAt = default;
+                if (e.type == EventType.Repaint && choreDragging && TapInput.Pointer(out Vector2 sp, out _, out bool held, out _) && held)
+                {
+                    polledAt = GUIUtility.ScreenToGUIPoint(new Vector2(sp.x, Screen.height - sp.y));
+                    polled = (polledAt - chorePointer).sqrMagnitude > 4f;
+                }
+                if (e.type == EventType.Repaint && choreDragging && !(TapInput.Pointer(out _, out _, out bool still, out _) && still)) choreDragging = false;
+                if ((e.type == EventType.MouseDown && inStage) || (e.type == EventType.MouseDrag && choreDragging) || polled)
                 {
                     if (e.type == EventType.MouseDown) choreDragging = true;
-                    float moved = e.type == EventType.MouseDrag ? e.delta.magnitude : 6f;
-                    chorePointer = e.mousePosition;
+                    Vector2 at = polled ? polledAt : e.mousePosition;
+                    float moved = polled ? (at - chorePointer).magnitude : e.type == EventType.MouseDrag ? Mathf.Max(e.delta.magnitude, (at - chorePointer).magnitude) : 6f;
+                    chorePointer = at;
                     bool hit = false;
                     for (int i = 0; i < choreSpots.Count; i++)
                     {
@@ -255,7 +266,7 @@ namespace Carinderia
                         choreLastRubSfx = t;
                         Sfx.Play(choreKind == ChoreKind.Plate ? "clean" : "tap", 0.35f);
                     }
-                    e.Use();
+                    if (!polled) e.Use();   // never Use() a repaint
                     if (ChoreDirtGone)
                     {
                         choreDragging = false;

@@ -63,7 +63,7 @@ namespace Carinderia
         }
 
         // ================================================================== the phone
-        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup, Restaurant }
+        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup, Restaurant, Scrapbook }
         PhoneApp phoneApp;
         Vector2 phoneScroll;
         string backupMsg = "";
@@ -83,7 +83,8 @@ namespace Carinderia
             float pw = Mathf.Min(900f, w - 40f), ph = Mathf.Min(840f, VirtualHeight - 30f);
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             string title = phoneApp == PhoneApp.Home ? "Cellphone" : phoneApp == PhoneApp.Reviews ? "Reviews" : phoneApp == PhoneApp.Prices ? Lang.T("Presyo", "Prices")
-                         : phoneApp == PhoneApp.Lab ? "Recipe Lab" : phoneApp == PhoneApp.Catering ? "Catering" : phoneApp == PhoneApp.Restaurant ? "Restaurant" : "Backup";
+                         : phoneApp == PhoneApp.Lab ? "Recipe Lab" : phoneApp == PhoneApp.Catering ? "Catering" : phoneApp == PhoneApp.Restaurant ? "Restaurant"
+                         : phoneApp == PhoneApp.Scrapbook ? "Scrapbook" : "Backup";
             if (UiKit.PanelWithHeader(r, title, Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), new Color(0.2f, 0.2f, 0.26f), "point"))
             {
                 if (phoneApp == PhoneApp.Home) ActiveModal = Modal.None; else phoneApp = PhoneApp.Home;
@@ -98,6 +99,7 @@ namespace Carinderia
                 case PhoneApp.Lab: DrawLabApp(area); break;
                 case PhoneApp.Catering: DrawCateringApp(area); break;
                 case PhoneApp.Restaurant: DrawRestaurantApp(area); break;
+                case PhoneApp.Scrapbook: DrawScrapbookApp(area); break;
                 default: DrawBackupApp(area); break;
             }
         }
@@ -114,14 +116,15 @@ namespace Carinderia
                 (Lang.T("Presyo", "Prices"), UiKit.Blue, "coin", () => phoneApp = PhoneApp.Prices, null),
                 ("Recipe Lab", UiKit.Purple, "pot", () => phoneApp = PhoneApp.Lab, null),
                 ("Catering", UiKit.Pink, "table", () => phoneApp = PhoneApp.Catering, PendingCatering != null ? "!" : null),
+                ("Scrapbook", UiKit.Orange, "star", () => phoneApp = PhoneApp.Scrapbook, MemoryCount + "/" + MemoryTotal),
                 ("Backup", UiKit.Gray, "box", () => phoneApp = PhoneApp.Backup, null),
                 (Lang.T("I-share", "Share"), UiKit.Green, "star", () => { ActiveModal = Modal.None; OpenShare(); }, null),
             };
             if (Data.restaurant) apps.Add(("Restaurant", new Color(0.55f, 0.15f, 0.18f), "table", () => phoneApp = PhoneApp.Restaurant, Reservations.Count(r => !r.done) > 0 ? Reservations.Count(r => !r.done).ToString() : null));
             if (takeout != null && takeout.accepted && !takeout.pickedUp)
                 apps.Insert(0, ("Takeout", UiKit.Blue, "box", () => { ActiveModal = Modal.None; OpenPacking(); }, takeout.packed + "/" + takeout.packs));
-            int cols = 3;
-            float gap = 16f, tw = (a.width - gap * (cols - 1)) / cols, th = Mathf.Min(150f, (a.height - gap * 3f) / 4f);
+            int cols = 3, rows = Mathf.Max(4, (apps.Count + cols - 1) / cols);   // more apps: smaller tiles, still all on screen
+            float gap = 16f, tw = (a.width - gap * (cols - 1)) / cols, th = Mathf.Min(150f, (a.height - gap * (rows - 1)) / rows);
             for (int i = 0; i < apps.Count; i++)
             {
                 var (label, c, icon, open, badge) = apps[i];
@@ -216,7 +219,7 @@ namespace Carinderia
         public int PriceAdjOf(string id)
         {
             var e = Data.priceAdj.FirstOrDefault(x => x.id == id);
-            return (e != null ? e.value : 0) + (Data.specialties.Contains(id) ? SpecialtyMarkup : 0);
+            return (e != null ? e.value : 0) + (Data.specialties.Contains(id) ? SpecialtyMarkup : 0) + MasteryPriceBonus(id);   // mastery: +₱5 a level
         }
 
         public void ChangePrice(string id, int delta)

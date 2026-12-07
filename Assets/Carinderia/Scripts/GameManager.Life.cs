@@ -174,9 +174,14 @@ namespace Carinderia
         /// <summary>Called every frame (prep and service).</summary>
         void UpdateLife()
         {
-            if (CurrentPhase != Phase.Prep && CurrentPhase != Phase.Service) { Ambience.SetRain(false); Ambience.SetRadio(false); DayLight.Dim = 1f; DayLight.Brownout = false; return; }
+            if (CurrentPhase != Phase.Prep && CurrentPhase != Phase.Service)
+            {
+                Ambience.SetRain(false); Ambience.SetRadio(false); Ambience.SetBirds(false); Ambience.SetSizzle(0f);
+                Ambience.SetCrickets(!InMainMenu && CurrentPhase == Phase.Closing);   // closing up: evening crickets
+                DayLight.Dim = 1f; DayLight.Brownout = false; return;
+            }
             Ambience.SetRain(RainToday);
-            Ambience.SetRadio(RealisticProgress && !BrownoutNow && CurrentPhase == Phase.Service);
+            UpdateTimeOfDaySounds();
             DayLight.Dim = RainToday ? 0.78f : 1f;
             DayLight.Brownout = BrownoutNow;
             UpdateStreetSounds();
@@ -187,6 +192,31 @@ namespace Carinderia
             UpdateFamily();
             UpdateNight();
             UpdateRestaurant();
+            UpdateRush();            // jeepney rush (GameManager.Visits.cs)
+            UpdateRushLeftovers();
+        }
+
+        // ================================================================== time-of-day sounds
+        float nextRooster;
+
+        /// <summary>Morning: birds and the odd rooster. Lunch: the crowd (Ambience.Tick) and jeepneys. Merienda and the
+        /// evening: the radio, then crickets after dark. Any pan on the stove sizzles (louder in the kitchen).</summary>
+        void UpdateTimeOfDaySounds()
+        {
+            bool morning = CurrentPhase == Phase.Prep, evening = CurrentPhase == Phase.Service && NightNow;
+            Ambience.SetBirds(morning && !RainToday);
+            if (morning && !RainToday && Time.timeScale > 0f && Time.time >= nextRooster)
+            {
+                bool first = nextRooster <= 0f;   // the first time: crow in a couple of seconds
+                if (!first) Sfx.Play("rooster", 0.32f);
+                nextRooster = Time.time + (first ? 2f : Random.Range(18f, 40f));
+            }
+            Ambience.SetRadio(RealisticProgress && !BrownoutNow && CurrentPhase == Phase.Service && (IsMerienda || MeriendaPeriod || evening));
+            Ambience.SetCrickets(evening);
+            int pans = 0;
+            foreach (var b in Burners) if (b != null && b.State == BurnerState.Cooking) pans++;
+            float near = Rig != null && Rig.View == CameraView.Kitchen ? 1f : 0.45f;
+            Ambience.SetSizzle(pans == 0 || Time.timeScale <= 0f ? 0f : Mathf.Min(1f, 0.5f + 0.25f * pans) * near);
         }
 
         // ================================================================== street sounds
@@ -546,6 +576,8 @@ namespace Carinderia
             if (!string.IsNullOrEmpty(c.RegularId) && SukiStory.TryGetValue(c.RegularId, out var lines))
             {
                 int v = RegularVisits(c.RegularId);
+                string visit = StoryVisitLine(c, v);   // their big day: they bring someone (GameManager.Visits.cs)
+                if (visit != null) return visit;
                 if (v < lines.Length) return Lang.T(lines[v][0], lines[v][1]);
                 return Random.value < 0.4f ? Lang.T(lines[lines.Length - 1][0], lines[lines.Length - 1][1]) : null;
             }

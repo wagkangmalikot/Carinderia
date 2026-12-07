@@ -316,6 +316,27 @@ namespace Carinderia
 "· Pricier dishes (lechon kawali, kare-kare) and bigger earnings.\n" +
 "· Hire a WAITER to take the orders and serve." },
 
+            new HandbookChapter { pic = "ui:icon_heart",
+                titleFil = "Galing at alaala", titleEn = "Mastery and memories",
+                bodyFil =
+"Habang tumatagal, gumagaling ka - at may naiipon kang alaala.\n\n" +
+"• GALING SA ULAM: bawat kaldero na ikaw ang nagluto ay bilang. Lv 2 sa 5 luto, Lv 3 sa 15, Lv 4 (Maestro) sa 30. Bawat level: +₱5 sa presyo at mas magandang plating sa tray.\n" +
+"• SCRAPBOOK: Cellphone > Scrapbook. Napupuno ito ng litrato habang lumalaki ka - unang customer, unang staff, renobasyon, restaurant...\n" +
+"• SUKI: sa malaking araw nila, may kasama silang bisita (apo, tropa, fiancee, nanay). Pakainin ang buong grupo para sa dagdag na tip.\n" +
+"• JEEP RUSH: minsan humihinto ang jeep at sabay-sabay na pumipila ang 4-6 na pasahero. Bilisan!\n" +
+"• Kapag umuulan, karamihan ay take-out.\n" +
+"• MADALING LARO (Settings): mas mapasensya ang customer, walang pa-lista, at may \"Sakto na sukli\" na button.\n" +
+"• TIPID BATERYA (Settings): mas mabagal ang animation para tumagal ang baterya.",
+                bodyEn =
+"The longer you run the stall, the better you get - and the more memories you collect.\n\n" +
+"• DISH MASTERY: every pot you cook yourself counts. Lv 2 at 5 pots, Lv 3 at 15, Lv 4 (Master) at 30. Each level: +₱5 on the price and nicer plating on the tray.\n" +
+"• SCRAPBOOK: Phone > Scrapbook. It fills with photos as you grow - first customer, first staff, the renovation, the restaurant...\n" +
+"• SUKI: on their big day they bring someone (grandson, crew, fiancee, mom). Feed the whole group for a thank-you tip.\n" +
+"• JEEPNEY RUSH: now and then a jeepney stops and 4-6 passengers line up at once. Be quick!\n" +
+"• When it rains, most people take their food to go.\n" +
+"• EASY MODE (Settings): more patient customers, no pay-later, and an \"Exact change\" button.\n" +
+"• BATTERY SAVER (Settings): smoother on the battery, a little less smooth on screen." },
+
             new HandbookChapter { pic = "ui:icon_star",
                 titleFil = "Mga tip", titleEn = "Tips",
                 bodyFil =

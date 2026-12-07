@@ -185,8 +185,19 @@ namespace Carinderia
         /// <summary>The "Open the stall!" button: the checklist first if anything's left, else open.</summary>
         void TryOpenStall()
         {
-            if (NeedsOpeningChecklist && !ChecklistComplete) { openTaskDoing = null; ActiveModal = Modal.OpenChecklist; Sfx.Play("tap"); return; }
+            if (NeedsOpeningChecklist && !ChecklistComplete) { ClearStuckOpenTask(); ActiveModal = Modal.OpenChecklist; Sfx.Play("tap"); return; }
             OpenStall();
+        }
+
+        /// <summary>Drops a half-done morning job completely (the job, its hands-on panel and the owner acting it out).
+        /// A job left half-way used to keep blocking taps on the stall (rice pot, stoves) and the list's buttons.</summary>
+        void ClearStuckOpenTask()
+        {
+            if (openTaskDoing == null && !openTaskManual && !openTaskActing) return;
+            openTaskDoing = null;
+            openTaskManual = false;
+            openTaskActing = false;
+            if (Builder != null && Builder.Owner != null) Builder.Owner.Hide();
         }
 
         // Acting a task out: the checklist steps aside, the camera goes to the spot, and you (the owner) do the job there.
@@ -295,6 +306,10 @@ namespace Carinderia
         void DrawOpenChecklist(float w)
         {
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
+            // While the list is up no hands-on job can be running (its panel only shows with the list closed): anything
+            // left over is stuck - clear it so the Gawin buttons work again.
+            if (openTaskManual || openTaskActing || (openTaskDoing != null && System.Array.IndexOf(OpenTasksNow, openTaskDoing) < 0))
+                ClearStuckOpenTask();
             float pw = Mathf.Min(860f, w - 40f), ph = 112f + OpenTasksNow.Length * 76f + 110f;
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             int done = OpenTasksNow.Count(OpenTaskDone);

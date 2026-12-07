@@ -141,6 +141,7 @@ namespace Carinderia
                 string label = rec.premium
                     ? rec.name + "  (" + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat plato)", " a plate)")
                     : rec.merienda ? rec.name + Lang.T("  (benta 3-5 PM)", "  (sells 3-5 PM)") : rec.name;
+                if (IsUnlocked(rec.id)) label += "  ·  " + MasteryText(rec.id);
                 y = UpgradeRow(x, y, lw, label, rec.unlockCost, IsUnlocked(rec.id), () =>
                 {
                     Data.unlockedRecipes.Add(captured.id);

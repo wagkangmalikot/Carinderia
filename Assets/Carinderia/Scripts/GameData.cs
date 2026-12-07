@@ -287,6 +287,7 @@ namespace Carinderia
         public bool hasSignage;
         public bool calculatorHelper; // old setting, no longer used (change is always shown)
         public bool hideChange;       // hard mode: don't show the change due
+        public bool easyMode;         // easy mode (kids / new players): slower patience, no pa-lista, "exact change" button
         public List<IntEntry> pantry = new List<IntEntry>();
         public List<IntEntry> mastery = new List<IntEntry>();
         public List<string> unlockedRecipes = new List<string> { "adobo", "sinigang" };
@@ -356,5 +357,7 @@ namespace Carinderia
         public List<IntEntry> utang = new List<IntEntry>();           // suki who said "pa-lista": regular id -> amount owed
         public List<IntEntry> utangSince = new List<IntEntry>();      // regular id -> the day they first owed
         public List<IntEntry> utangSkips = new List<IntEntry>();      // regular id -> visits they put off paying
+        // ---- scrapbook and suki visits (GameManager.Scrapbook.cs, GameManager.Visits.cs) ----
+        public List<IntEntry> memories = new List<IntEntry>();        // scrapbook page id -> the day it happened
     }
 }

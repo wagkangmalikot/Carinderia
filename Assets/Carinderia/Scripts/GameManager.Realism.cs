@@ -71,6 +71,13 @@ namespace Carinderia
         /// <summary>For the spawner: can someone sit down to eat right now? (a clean plate is free)</summary>
         public bool PlateFreeForDineIn => HasCleanPlateForDiner();
 
+        // ------------------------------------------------------------------ easy mode (Settings)
+        /// <summary>Easy mode for kids and new players: customers wait longer, nobody asks for pa-lista, the change is
+        /// always shown and an "Exact change" button fills the tray for you.</summary>
+        public bool EasyMode => Data != null && Data.easyMode;
+        public float EasyPatienceMul => EasyMode ? 0.6f : 1f;   // patience drains 40% slower
+        public bool HideChange => Data != null && Data.hideChange && !EasyMode;
+
         /// <summary>Food to go: one take-out pack. Returns a complaint to add to the message (or "").</summary>
         string UseTakeoutPack()
         {

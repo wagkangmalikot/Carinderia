@@ -179,7 +179,9 @@ namespace Carinderia
             if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
                 OpenFeedback();
             y += bh + gap;
-            if (GUI.Button(new Rect(w / 2f - cw / 2f, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
+            if (GUI.Button(new Rect(left, y, cw, bh), BatterySaverLabel, UiKit.Button(BatterySaver ? UiKit.DarkGreen : UiKit.Gray, 24)))
+            { BatterySaver = !BatterySaver; Sfx.Play("tap"); }
+            if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
                 menuSettings = false;
         }
 
