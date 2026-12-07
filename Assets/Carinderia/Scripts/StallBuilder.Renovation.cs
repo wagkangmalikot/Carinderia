@@ -104,6 +104,7 @@ namespace Carinderia
         {
             if (renoSignText == null || name == null) return;
             renoSignText.text = name;
+            SetRestoSign(name);
             float scale = 0.07f * Mathf.Min(1f, 15f / Mathf.Max(1, name.Length));
             Vector3 s = renoSignText.transform.parent.localScale;
             renoSignText.transform.localScale = new Vector3(scale / s.x, scale / s.y, scale / s.z);
@@ -116,7 +117,10 @@ namespace Carinderia
             if (viewShown == v) return;
             viewShown = v;
             foreach (var g in signTexts) if (g != null) g.SetActive(v == CameraView.Overview);
-            if (renoBoard != null) renoBoard.SetActive(v != CameraView.Counter && v != CameraView.Cashier);
+            bool boardOk = v != CameraView.Counter && v != CameraView.Cashier;
+            if (renoBoard != null) renoBoard.SetActive(boardOk && !RestaurantShown);
+            if (restoBoard != null) restoBoard.SetActive(boardOk && RestaurantShown);   // the restaurant's lit board replaces it
+            if (renoSignText != null) renoSignText.gameObject.SetActive(v == CameraView.Overview && !RestaurantShown);
         }
 
         void ApplyRenovation(SaveData d)

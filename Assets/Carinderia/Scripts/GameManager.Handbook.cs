@@ -287,7 +287,7 @@ namespace Carinderia
 "· DISENYO: maglagay ng dekorasyon - bawat 2 = +1 Cozy (mas malaking tip).\n\n" +
 "Hindi sapat ang pera para lumaki - kailangan din ng PERMIT at karanasan:\n" +
 "· Tab na PERMITS: Barangay -> Business -> DTI, Sanitary (kailangan ng 3 malinis na araw), Fire (kailangan ng fire extinguisher). Ilang araw bago maaprubahan.\n" +
-"· Dagdag na kainan/kusina -> RENOBASYON (+20% presyo, Cozy +2) -> RESTAURANT. Bawat isa ay may listahan ng kailangan (permit, bituin, bilang ng customer) at ilang araw na paggawa.",
+"· Dagdag na kainan/kusina -> RENOBASYON (+20% presyo, Cozy +2) -> RESTAURANT. Bawat isa ay may listahan ng kailangan (permit, bituin, bilang ng customer) at ilang araw na paggawa. Pagiging restaurant = bagong itsura: sahig na kahoy, awning, umiilaw na karatula, mga ilaw sa mesa, mantel at mga larawan.",
                 bodyEn =
 "In UPGRADES (after closing or in the morning):\n\n" +
 "· KITCHEN: more stoves, then the kitchen extension (4th and 5th burners).\n" +
@@ -297,7 +297,7 @@ namespace Carinderia
 "· DECORATE: place decorations - every 2 = +1 Cozy (bigger tips).\n\n" +
 "Money alone won't grow the stall - you also need PERMITS and experience:\n" +
 "· PERMITS tab: Barangay -> Business -> DTI, Sanitary (needs 3 clean days), Fire (needs a fire extinguisher). Each takes a few days to be approved.\n" +
-"· Dining/kitchen extension -> RENOVATION (+20% prices, Cozy +2) -> RESTAURANT. Each has a checklist (permits, stars, customers served) and takes a few days to build." },
+"· Dining/kitchen extension -> RENOVATION (+20% prices, Cozy +2) -> RESTAURANT. Each has a checklist (permits, stars, customers served) and takes a few days to build. Becoming a restaurant changes the whole look: wood floors, an awning, a lit sign, lamps over the tables, tablecloths and pictures." },
 
             new HandbookChapter { pic = "ui:icon_table",
                 titleFil = "Restaurant", titleEn = "Restaurant",

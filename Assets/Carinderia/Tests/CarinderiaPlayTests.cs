@@ -1623,6 +1623,7 @@ namespace Carinderia.Tests
             MakeRestaurant();
             Assert.IsTrue(gm.Builder.RestaurantShown);
             Assert.AreEqual(5, gm.Builder.TableclothCount, "tablecloths on all 5 tables in use");
+            Assert.IsTrue(gm.Builder.RestaurantLookShown, "the restaurant makeover: wood floor, awning, lit sign, lamps");
 
             gm.Test_OpenStall();
             gm.Spawner.Spawning = false;
