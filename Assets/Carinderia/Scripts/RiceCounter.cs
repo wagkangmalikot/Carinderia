@@ -54,13 +54,7 @@ namespace Carinderia
             if (gm == null || gm.RicePot == null) return;
             int cups = gm.RicePot.Cups;
             bool cooking = cups <= 0 && gm.RicePot.IsCooking;   // empty, but a pot is on: say so instead of a red 0
-            if (gm.CompactLabels)
-            {
-                if (cooking) { gm.WorldChip(transform.position + Vector3.up * 0.35f, "clock", gm.RicePot.SecondsLeft + "s", UiKit.Orange); return; }
-                gm.WorldChip(transform.position + Vector3.up * 0.35f, null, cups.ToString(),
-                    cups > 0 ? (gm.SelectedItem == GameDatabase.RiceId ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
-                return;
-            }
+            if (gm.CompactLabels) return;   // zoomed out: no number bubbles (they cluttered the overview)
             string text = cups > 0 ? Lang.T("Kanin\n" + cups + " tasa", "Rice\n" + cups + (cups == 1 ? " cup" : " cups"))
                                    : cooking ? Lang.T("Kanin\nniluluto " + gm.RicePot.SecondsLeft + "s", "Rice\ncooking " + gm.RicePot.SecondsLeft + "s")
                                    : Lang.T("Kanin\nubos", "Rice\nempty");

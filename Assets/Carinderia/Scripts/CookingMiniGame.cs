@@ -321,8 +321,13 @@ namespace Carinderia
                     GUI.Box(new Rect(k.x + k.width * 0.42f, k.y, k.width * 0.28f, k.height), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.83f, 0.42f), 14f, 14));
                     float hx = k.x + heat * k.width;
                     GUI.Box(new Rect(hx - 18f, k.y - 8f, 36f, k.height + 16f), GUIContent.none, UiKit.Slice(heat > 0.7f ? UiKit.Red : heat < 0.42f ? UiKit.Blue : UiKit.Orange, 12f, 12));
-                    GUI.Label(new Rect(k.x, k.y - 34f, k.width, 30f), heat > 0.7f ? Lang.T("Masyadong malakas!", "Too hot!") : heat < 0.42f ? Lang.T("Mahina ang apoy", "Too low") : Lang.T("Sakto - kumukulo", "Just right - simmering"),
-                              UiKit.Label(18, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                    // the heat word sits on its own coloured pill, so it reads over the pot (brown on brown was invisible)
+                    string heatText = heat > 0.7f ? Lang.T("Masyadong malakas!", "Too hot!") : heat < 0.42f ? Lang.T("Mahina ang apoy", "Too low") : Lang.T("Sakto - kumukulo", "Just right - simmering");
+                    var heatStyle = UiKit.Label(22, Color.white, TextAnchor.MiddleCenter, true);
+                    float tw = heatStyle.CalcSize(new GUIContent(heatText)).x + 36f;
+                    var pill = new Rect(k.center.x - tw / 2f, k.y - 50f, tw, 40f);
+                    GUI.Box(pill, GUIContent.none, UiKit.Slice(heat > 0.7f ? UiKit.Red : heat < 0.42f ? UiKit.Blue : UiKit.DarkGreen, 20f, 20, Color.white, 3f));
+                    GUI.Label(pill, heatText, heatStyle);
                     break;
                 }
                 case Action.Add:

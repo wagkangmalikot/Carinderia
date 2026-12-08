@@ -29,6 +29,7 @@ namespace Carinderia
             public bool autoSkip;            // target can't be found for a while (e.g. nothing affordable): move on
             public Func<IEnumerable<Vector2>> alsoAllow;   // other GUI points that may be tapped too (no arrow)
             public Func<string> note;        // extra live line under the text (e.g. "rice still cooking 12s"); null/empty = none
+            public Action onEnter;           // run once when the step comes up (e.g. zoom out to watch the rider)
         }
 
         TutorialStep[] tutorial;
@@ -152,9 +153,16 @@ namespace Carinderia
             if (TutorialIndex >= tutorial.Length) EndTutorial();
         }
 
+        int tutEnteredIndex = -1;
+
         void SkipFinishedTutorialSteps()
         {
             while (TutorialIndex < tutorial.Length && tutorial[TutorialIndex].skip != null && tutorial[TutorialIndex].skip()) TutorialIndex++;
+            if (TutorialIndex >= 0 && TutorialIndex < tutorial.Length && TutorialIndex != tutEnteredIndex)
+            {
+                tutEnteredIndex = TutorialIndex;
+                tutorial[TutorialIndex].onEnter?.Invoke();
+            }
         }
 
         bool HasRiceComing => GetPantry(GameDatabase.RiceIngredientId) + PendingOf(GameDatabase.RiceIngredientId) > 0
@@ -301,7 +309,8 @@ namespace Carinderia
                                    fil = "Dadalhin ng rider ang pagkain. Hintay lang sandali!",
                                    en = "A rider is bringing your food. Wait a moment!",
                                    skip = () => !inPrep() || Builder.DeliveryBoxes.Count > 0 || InTransitCount == 0,
-                                   done = () => Builder.DeliveryBoxes.Count > 0 || InTransitCount == 0 },
+                                   done = () => Builder.DeliveryBoxes.Count > 0 || InTransitCount == 0,
+                                   onEnter = () => { if (Rig != null) Rig.SetView(CameraView.Overview); } },   // zoom out: watch the rider come
                 new TutorialStep { icon = "box",
                                    fil = "Nandito na sa BODEGA! Tap ang KAHON.",
                                    en = "It's here in STORAGE! Tap the BOX.",
@@ -462,6 +471,9 @@ namespace Carinderia
             if (ActiveModal == Modal.Order) { DrawOrderGuide(w, repaint); return; }
             if (ActiveModal != Modal.None && ActiveModal != Modal.MiniGame && ActiveModal != Modal.Payment) return;
             var s = tutorial[TutorialIndex];
+            // "Keep serving" free-play steps have nothing to do with giving change: don't cover the change screen
+            // with them (they used to pop up there and nowhere else). They show as the strip on the stall instead.
+            if (s.free && ActiveModal != Modal.None) return;
             bool inModal = ActiveModal != Modal.None || CurrentPhase == Phase.Closing || CurrentPhase == Phase.Upgrades;
             string text = Lang.T(s.fil, s.en);
             string note = s.note?.Invoke();
@@ -557,7 +569,10 @@ namespace Carinderia
             float textWTop = tw - 60f - skipW - 10f;
             float ch = Mathf.Clamp(body.CalcHeight(new GUIContent(text), textWTop) + 18f, 58f, 96f);
             var top = new Rect(tl + (tr - tl - tw) / 2f, M + TopH + 48f, tw, ch);
-            var bottom = service ? new Rect(bl + (br - bl - bw) / 2f, VirtualHeight - M - ch, bw, ch)
+            // Service: between the Holding and Earned pills - unless that gap is too narrow for the text (phones,
+            // big text), then a full-width strip just above the pills instead of a squashed card.
+            var bottom = service && bw >= 520f ? new Rect(bl + (br - bl - bw) / 2f, VirtualHeight - M - ch, bw, ch)
+                       : service ? new Rect(top.x, VirtualHeight - M - 44f * K - 12f - ch, tw, ch)
                                  : new Rect(top.x, VirtualHeight - M - 62f * K - 16f - ch, tw, ch);
             Rect card = top;
             if (target.width > 0f)
@@ -566,7 +581,7 @@ namespace Carinderia
                 if (t.Overlaps(top)) card = bottom;
                 if (card == bottom && t.Overlaps(bottom)) card = Mathf.Abs(t.center.y - top.center.y) > Mathf.Abs(t.center.y - bottom.center.y) ? top : bottom;
             }
-            else if (s.free) card = bottom;   // free play: keep the middle of the stall clear
+            else if (s.free) card = bottom;   // free play: at the bottom, clear of the customers' order bubbles
             GUI.Box(card, GUIContent.none, UiKit.Slice(UiKit.Card, 20f, 20, UiKit.Orange, 3f));
             UiKit.DrawIcon(new Rect(card.x + 12f, card.center.y - 18f, 36f, 36f), s.icon ?? "store", UiKit.Orange);
             float textW = card.width - 60f - skipW - 10f;
@@ -669,7 +684,8 @@ namespace Carinderia
             {
                 // Arrow art points down; turn it to point right, sitting left of p
                 Vector2 c = new Vector2(p.x - size / 2f - bounce, p.y);
-                GUIUtility.RotateAroundPivot(-90f, c);
+                // rotate in GUI space (RotateAroundPivot misplaces the arrow when the GUI is scaled for the screen)
+                GUI.matrix = old * Matrix4x4.Translate(c) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, -90f)) * Matrix4x4.Translate(-c);
                 r = new Rect(c.x - size / 2f, c.y - size / 2f, size, size);
             }
             else r = new Rect(p.x - size / 2f, p.y - size - 6f - bounce, size, size);

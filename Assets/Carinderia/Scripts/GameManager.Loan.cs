@@ -138,10 +138,14 @@ namespace Carinderia
                           body);
                 y += 170f;
                 float bw = (lw - 12f) / 2f;
-                GUI.enabled = Data.money > 0;
-                if (GUI.Button(new Rect(x, y, bw, 76f), Lang.T("Maghulog ", "Pay ") + GameDatabase.Peso(Mathf.Min(Data.lenderDaily, Data.lenderOwed)), UiKit.Button(UiKit.Teal, 26)))
+                // Borrowed today: no paying back yet - the first hulog is tomorrow (both buttons stay off)
+                bool canPayToday = LenderDueToday;
+                GUI.enabled = canPayToday && Data.money > 0;
+                string payText = canPayToday ? Lang.T("Maghulog ", "Pay ") + GameDatabase.Peso(Mathf.Min(Data.lenderDaily, Data.lenderOwed))
+                                             : Lang.T("Hulog simula bukas", "Payments start tomorrow");
+                if (GUI.Button(new Rect(x, y, bw, 76f), payText, UiKit.Button(canPayToday ? UiKit.Teal : UiKit.Gray, canPayToday ? 26 : 22)))
                     PayLenderNow(Data.lenderDaily);
-                GUI.enabled = Data.money >= Data.lenderOwed;
+                GUI.enabled = canPayToday && Data.money >= Data.lenderOwed;
                 if (GUI.Button(new Rect(x + bw + 12f, y, bw, 76f), Lang.T("Bayaran lahat", "Pay it all off"), UiKit.Button(UiKit.DarkGreen, 26)))
                     PayLenderNow(Data.lenderOwed);
                 GUI.enabled = true;

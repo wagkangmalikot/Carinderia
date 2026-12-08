@@ -98,7 +98,8 @@ namespace Carinderia
                 float tilt = ((i * 37) % 7 - 3) * 0.8f;   // polaroids pinned a little crooked
                 var card = new Rect((i % cols) * (cw + gap), (i / cols) * (ch + gap), cw, ch);
                 var oldMatrix = GUI.matrix;
-                GUIUtility.RotateAroundPivot(got != null ? tilt : 0f, card.center);
+                Vector3 pc = card.center;   // tilt in GUI space (RotateAroundPivot is off when the GUI is scaled)
+                GUI.matrix = oldMatrix * Matrix4x4.Translate(pc) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, got != null ? tilt : 0f)) * Matrix4x4.Translate(-pc);
                 GUI.Box(card, GUIContent.none, UiKit.Slice(got != null ? Color.white : new Color(0.9f, 0.86f, 0.8f), 8f, 8, UiKit.CardEdge, 2f));
                 var photo = new Rect(card.x + 10f, card.y + 10f, card.width - 20f, card.width - 30f);
                 GUI.Box(photo, GUIContent.none, UiKit.Slice(got != null ? new Color(1f, 0.93f, 0.78f) : new Color(0.78f, 0.74f, 0.68f), 4f, 4));

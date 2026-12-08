@@ -211,12 +211,19 @@ namespace Carinderia
             if (stuck && !askedSmaller && SmallerBill > 0) buttons.Add((Lang.T("Wala po bang mas maliit?", "Anything smaller?"), UiKit.Blue, () => AskSmallerBill()));
             if (stuck && !brokeBill && left > 4) buttons.Add((Lang.T("Magpabarya sa tindahan", "Break a bill next door"), UiKit.Orange, BreakBill));
             if (LimitedCash)
-                GUI.Box(new Rect(row.xMax - 250f, row.y, 250f, row.height), Lang.T("Laman ng kaha: ", "In the drawer: ") + GameDatabase.Peso(GameManager.Instance.CashTotal),
-                        UiKit.Button(UiKit.Teal, 17));
+            {
+                var chip = new Rect(row.xMax - 250f, row.y, 250f, row.height);
+                GUI.Box(chip, GUIContent.none, UiKit.Slice(UiKit.Teal, Mathf.Min(18f, chip.height / 2f), 18));
+                GUI.Label(chip, Lang.T("Laman ng kaha: ", "In the drawer: ") + GameDatabase.Peso(GameManager.Instance.CashTotal), UiKit.Label(17, Color.white, TextAnchor.MiddleCenter, true));
+            }
             float bx = row.x, bw = Mathf.Min(300f, (row.width - 260f - 10f * Mathf.Max(0, buttons.Count - 1)) / Mathf.Max(1, buttons.Count));
             foreach (var (label, color, act) in buttons)
             {
-                if (GUI.Button(new Rect(bx, row.y, bw, row.height), label, UiKit.Button(color, 18))) act();
+                // drawn as a simple rounded pill + a plain tap area (the big button style tore at this 44px height)
+                var br = new Rect(bx, row.y, bw, row.height);
+                GUI.Box(br, GUIContent.none, UiKit.Slice(color, row.height / 2f, 22, Color.white, 2f));
+                GUI.Label(br, label, GameManager.FitLabelPublic(UiKit.Label(18, Color.white, TextAnchor.MiddleCenter, true), label, br.width - 16f, 12));
+                if (GUI.Button(br, GUIContent.none, GUIStyle.none)) act();
                 bx += bw + 10f;
                 if (customer == null) return;
             }
@@ -242,7 +249,10 @@ namespace Carinderia
         {
             if (!LimitedCash) return;
             int n = Mathf.Max(0, Left(v));
-            GUI.Box(new Rect(b.x + 4f, b.y + 4f, 46f, 24f), "x" + n, UiKit.Button(n == 0 ? UiKit.Red : n <= 2 ? UiKit.Orange : UiKit.Gray, 14));
+            // a small rounded tag (the big-button style broke at this size and drew a torn-looking shape)
+            var tag = new Rect(b.xMax - 50f, b.y + 5f, 44f, 26f);   // top-right, above the peso label
+            GUI.Box(tag, GUIContent.none, UiKit.Slice(n == 0 ? UiKit.Red : n <= 2 ? UiKit.Orange : new Color(0.45f, 0.4f, 0.36f), 12f, 12, Color.white, 2f));
+            GUI.Label(tag, "x" + n, UiKit.Label(15, Color.white, TextAnchor.MiddleCenter, true));
         }
 
         // ---- tests

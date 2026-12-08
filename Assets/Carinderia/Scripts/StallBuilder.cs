@@ -1473,7 +1473,15 @@ namespace Carinderia
             Drawer = new GameObject("Cash drawer").AddComponent<CashDrawer>();
             Drawer.transform.SetParent(root, false);
             Drawer.Build(p + new Vector3(-0.1f, top, 0.07f), p + new Vector3(-0.1f, top + 0.008f, -0.27f));
+            // Take-out packs you can see: a stack of food boxes and a paper bag in front of the register.
+            if (Packs != null) Destroy(Packs.gameObject);
+            Packs = new GameObject("Take-out packs").AddComponent<TakeoutPacks>();
+            Packs.transform.SetParent(root, false);
+            Packs.Build(p + new Vector3(0.42f, top, -0.18f));
         }
+
+        /// <summary>The visible stack of take-out packs on the cashier table (model layout only).</summary>
+        public TakeoutPacks Packs { get; private set; }
 
         /// <summary>The cashier's cash drawer (model layout only; null in the simple layout).</summary>
         public CashDrawer Drawer { get; private set; }

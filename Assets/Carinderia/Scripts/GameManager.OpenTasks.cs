@@ -10,7 +10,7 @@ namespace Carinderia
     ///   wipe   rub the stains off the counter (the wipe chore)
     ///   trays  drag each tray and sandok onto its place on the counter
     ///   gas    turn the tank valve open (drag around the knob), then hold to light the stove
-    ///   float  drag bills and coins into the cash drawer until it's the exact starting change
+    ///   float  tap bills and coins to put them in the cash drawer until it's the exact starting change
     ///   sign   drag the sign up onto the hook, then swipe to flip it from SARADO to BUKAS
     /// </summary>
     public partial class GameManager
@@ -47,7 +47,6 @@ namespace Carinderia
         // float (starting change)
         int floatTarget;
         readonly List<int> drawer = new List<int>();
-        int floatDragValue;
         static readonly int[] FloatMoney = { 100, 50, 20, 10, 5, 1 };
 
         // sign
@@ -76,8 +75,7 @@ namespace Carinderia
                 case "gas": valveTurned = 0f; igniteHeld = 0f; break;
                 case "float":
                     drawer.Clear();
-                    floatTarget = 300 + Random.Range(0, 31) * 10;   // P300-P600 of starting change
-                    floatDragValue = 0;
+                    floatTarget = 100 * Random.Range(3, 6);   // a round P300, P400 or P500 of starting change
                     break;
                 default: signLift = 0f; signFlip = 0f; break;
             }
@@ -148,8 +146,8 @@ namespace Carinderia
                 case "tables": return Lang.T("I-drag ang plato at kubyertos sa bawat puwesto sa mesa", "Drag the plates and cutlery to each place on the table");
                 case "gas": return otStep == 0 ? Lang.T("Ikutin ang balbula ng tangke - i-drag paikot", "Turn the tank valve - drag around it")
                                                : Lang.T("Pindutin nang matagal para sindihan ang kalan", "Hold to light the stove");
-                case "float": return Lang.T("Eksaktong " + GameDatabase.Peso(floatTarget) + " sa kaha - halu-haluin ang pera at barya para may maisukli",
-                                           "Exactly " + GameDatabase.Peso(floatTarget) + " in the drawer - mix bills and coins so you can make change");
+                case "float": return Lang.T("Tap ang pera hanggang " + GameDatabase.Peso(floatTarget) + " ang laman ng kaha (o \"Ayusin mo na\")",
+                                           "Tap the money until the drawer has " + GameDatabase.Peso(floatTarget) + " (or \"Fill it for me\")");
                 default: return otStep == 0 ? Lang.T("I-drag pataas ang karatula sa sabitan", "Drag the sign up onto the hook")
                                             : Lang.T("I-swipe pakanan para baligtarin: BUKAS!", "Swipe right to flip it: OPEN!");
             }
@@ -218,7 +216,8 @@ namespace Carinderia
                 GUI.Box(new Rect(c.x - rad, c.y - rad, rad * 2f, rad * 2f), GUIContent.none, UiKit.Slice(new Color(0.78f, 0.12f, 0.1f), rad, (int)rad));
                 GUI.Box(new Rect(c.x - rad * 0.35f, c.y - rad * 0.35f, rad * 0.7f, rad * 0.7f), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.08f, 0.06f), rad * 0.35f, (int)(rad * 0.35f)));
                 var m = GUI.matrix;
-                GUIUtility.RotateAroundPivot(valveTurned, c);
+                Vector3 vc = c;   // turn the valve handle in GUI space (RotateAroundPivot is off when the GUI is scaled)
+                GUI.matrix = m * Matrix4x4.Translate(vc) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, valveTurned)) * Matrix4x4.Translate(-vc);
                 GUI.DrawTexture(new Rect(c.x - 14f, c.y - rad + 8f, 28f, rad - 8f), Solid(new Color(0.95f, 0.92f, 0.85f)));
                 GUI.matrix = m;
                 if (e.type == EventType.MouseDown && Vector2.Distance(e.mousePosition, c) < rad * 1.4f)
@@ -260,47 +259,77 @@ namespace Carinderia
         // ---- float (starting change)
         int DrawerTotal { get { int s = 0; foreach (var v in drawer) s += v; return s; } }
 
+        /// <summary>Simple version: TAP a bill or coin to drop it in the drawer, tap one in the drawer to take it
+        /// back. A round target (P300 / P400 / P500), a big "kulang / sobra" line, and an "Ayusin mo na" button
+        /// that puts in a good mix for you. Done as soon as it's exact.</summary>
         void DrawFloatTask(Rect a)
         {
-            var e = Event.current;
-            // money piles on the left
-            float mw = 128f, mh = 66f;
-            Rect Pile(int i) => new Rect(a.x + 10f + (i % 2) * (mw + 12f), a.y + 6f + (i / 2) * (mh + 18f), mw, mh);
+            int total = DrawerTotal, left = floatTarget - total;
+            // money to tap, left side: 2 columns x 3 rows of big buttons
+            float bw = Mathf.Min(150f, (a.width * 0.42f - 30f) / 2f), bh = 74f;
             for (int i = 0; i < FloatMoney.Length; i++)
             {
-                var pr = Pile(i);
-                Tex(pr, MoneyPic(FloatMoney[i]));
-                if (MoneyPic(FloatMoney[i]) == null) GUI.Box(pr, GameDatabase.Peso(FloatMoney[i]), UiKit.Button(UiKit.Green, 20));
-                if (e.type == EventType.MouseDown && pr.Contains(e.mousePosition)) { floatDragValue = FloatMoney[i]; otDragPos = e.mousePosition; e.Use(); }
+                var br = new Rect(a.x + 10f + (i % 2) * (bw + 10f), a.y + 4f + (i / 2) * (bh + 10f), bw, bh);
+                bool fits = FloatMoney[i] <= left;
+                GUI.color = fits ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+                if (GUI.Button(br, GUIContent.none, UiKit.Button(fits ? UiKit.Green : UiKit.Gray, 20)) && fits)
+                {
+                    drawer.Add(FloatMoney[i]);
+                    Sfx.Play("coin", 0.6f);
+                    if (DrawerTotal == floatTarget) { GUI.color = Color.white; FinishOpenTask(); return; }
+                }
+                var pic = MoneyPic(FloatMoney[i]);
+                if (pic != null) Tex(new Rect(br.x + 8f, br.y + 8f, br.width - 16f, bh - 34f), pic);
+                GUI.Label(new Rect(br.x, br.yMax - 28f, br.width, 24f), "+" + GameDatabase.Peso(FloatMoney[i]), UiKit.Label(18, Color.white, TextAnchor.MiddleCenter, true));
+                GUI.color = Color.white;
             }
-            // the drawer on the right
-            var dr = new Rect(a.x + a.width * 0.42f, a.y + 6f, a.width * 0.58f, a.height - 60f);
+            // the drawer, right side
+            var dr = new Rect(a.x + a.width * 0.42f + 10f, a.y + 4f, a.width * 0.58f - 20f, a.height - 120f);
             GUI.Box(dr, GUIContent.none, UiKit.Slice(new Color(0.35f, 0.24f, 0.16f), 14f, 14));
-            int total = DrawerTotal;
+            if (drawer.Count == 0)
+                GUI.Label(dr, Lang.T("Tap ang pera sa kaliwa\npara ilagay dito", "Tap the money on the left\nto put it here"), UiKit.Label(20, new Color(1f, 0.9f, 0.75f), TextAnchor.MiddleCenter));
+            int cols = Mathf.Max(1, Mathf.FloorToInt((dr.width - 16f) / 66f));
             for (int i = 0; i < drawer.Count; i++)
             {
-                var cr = new Rect(dr.x + 12f + (i % 6) * 64f, dr.y + 12f + (i / 6) * 40f, 60f, 34f);
+                var cr = new Rect(dr.x + 10f + (i % cols) * 66f, dr.y + 10f + (i / cols) * 42f, 62f, 36f);
                 if (cr.yMax > dr.yMax) break;
-                Tex(cr, MoneyPic(drawer[i]));
-                if (e.type == EventType.MouseDown && cr.Contains(e.mousePosition))   // take it back out
-                { floatDragValue = drawer[i]; drawer.RemoveAt(i); otDragPos = e.mousePosition; e.Use(); Sfx.Play("coin", 0.4f); break; }
+                var pic = MoneyPic(drawer[i]);
+                if (GUI.Button(cr, pic != null ? GUIContent.none : new GUIContent(GameDatabase.Peso(drawer[i])), GUIStyle.none))
+                { drawer.RemoveAt(i); Sfx.Play("coin", 0.4f); break; }   // tap to take it back out
+                if (pic != null) Tex(cr, pic);
             }
-            Color tc = total == floatTarget ? UiKit.DarkGreen : total > floatTarget ? UiKit.Red : UiKit.Brown;
-            GUI.Label(new Rect(dr.x, dr.yMax + 6f, dr.width, 44f),
-                      GameDatabase.Peso(total) + " / " + GameDatabase.Peso(floatTarget) + (total > floatTarget ? Lang.T("  sobra! (ilabas ang iba)", "  too much! (take some out)") : ""),
-                      UiKit.Label(22, tc, TextAnchor.MiddleCenter, true));
-            if (floatDragValue > 0)
+            // total and what's missing
+            string status = left == 0 ? Lang.T("Sakto!", "Exact!")
+                          : left > 0 ? Lang.T("Kulang pa " + GameDatabase.Peso(left), GameDatabase.Peso(left) + " to go")
+                          : Lang.T("Sobra ng " + GameDatabase.Peso(-left) + " - tap para ilabas", GameDatabase.Peso(-left) + " too much - tap one to take it out");
+            GUI.Label(new Rect(dr.x, dr.yMax + 4f, dr.width, 34f), GameDatabase.Peso(total) + " / " + GameDatabase.Peso(floatTarget),
+                      UiKit.Label(26, left == 0 ? UiKit.DarkGreen : left < 0 ? UiKit.Red : UiKit.Brown, TextAnchor.MiddleCenter, true));
+            GUI.Label(new Rect(dr.x, dr.yMax + 36f, dr.width, 26f), status, UiKit.Label(18, left < 0 ? UiKit.Red : UiKit.Muted, TextAnchor.MiddleCenter, true));
+            // helpers, under the money buttons
+            float hy = a.y + 4f + 3f * (bh + 10f) + 4f, hw = bw * 2f + 10f;
+            if (GUI.Button(new Rect(a.x + 10f, hy, hw * 0.62f, 52f), Lang.T("Ayusin mo na", "Fill it for me"), UiKit.Button(UiKit.Orange, 19)))
             {
-                if (e.type == EventType.MouseDrag) { otDragPos = e.mousePosition; e.Use(); }
-                Tex(new Rect(otDragPos.x - mw / 2f, otDragPos.y - mh / 2f, mw, mh), MoneyPic(floatDragValue));
-                if (e.type == EventType.MouseUp)
-                {
-                    if (dr.Contains(e.mousePosition)) { drawer.Add(floatDragValue); Sfx.Play("coin", 0.6f); }
-                    floatDragValue = 0;
-                    e.Use();
-                    if (DrawerTotal == floatTarget) FinishOpenTask();
-                }
+                FillFloatForMe();
+                Sfx.Play("coin", 0.7f);
+                FinishOpenTask();
+                return;
             }
+            if (drawer.Count > 0 && GUI.Button(new Rect(a.x + 10f + hw * 0.62f + 8f, hy, hw * 0.38f - 8f, 52f), Lang.T("Ulitin", "Clear"), UiKit.Button(UiKit.Gray, 18)))
+            { drawer.Clear(); Sfx.Play("tap"); }
+        }
+
+        /// <summary>A good starting mix for the target: a few hundreds, fifties and twenties, coins for the rest.</summary>
+        void FillFloatForMe()
+        {
+            drawer.Clear();
+            int left = floatTarget;
+            void Put(int v, int n) { for (int k = 0; k < n && v <= left; k++) { drawer.Add(v); left -= v; } }
+            Put(100, Mathf.Max(0, floatTarget / 100 - 2));   // keep P200 in smaller money for making change
+            Put(50, 2);
+            Put(20, 3);
+            Put(10, 3);
+            Put(5, 4);
+            foreach (int v in FloatMoney) while (v <= left) { drawer.Add(v); left -= v; }
         }
 
         // ---- the BUKAS sign

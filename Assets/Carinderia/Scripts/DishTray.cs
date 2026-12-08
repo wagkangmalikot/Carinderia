@@ -159,10 +159,7 @@ namespace Carinderia
             var rig = GameManager.Instance.Rig;
             if (GameManager.Instance.CompactLabels)
             {
-                // Just the servings left; red when the tray is empty.
-                GameManager.Instance.WorldChip(transform.position + Vector3.up * 0.35f, null, Servings.ToString(),
-                    Servings > 0 ? (selected ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
-                return;
+                return;   // zoomed out: no number bubbles (they cluttered the overview); counts show up close
             }
             if (rig != null && rig.FacingCustomers)   // counter close-up: a compact tag on the counter front, one row
             {

@@ -53,11 +53,7 @@ namespace Carinderia
             if (gm == null) return;
             int n = gm.GetPantry(DrinkId);
             bool sel = gm.SelectedItem == DrinkId;
-            if (gm.CompactLabels)
-            {
-                gm.WorldChip(transform.position + Vector3.up * 0.45f, null, n.ToString(), n > 0 ? (sel ? UiKit.Yellow : UiKit.Card) : UiKit.Red);
-                return;
-            }
+            if (gm.CompactLabels) return;   // zoomed out: no number bubbles (they cluttered the overview)
             if (gm.Rig != null && gm.Rig.FacingCustomers)
             {
                 gm.CounterTag(transform.position + (counterTagAbove ? Vector3.up * 0.5f : Vector3.down * 0.45f), ShortName,

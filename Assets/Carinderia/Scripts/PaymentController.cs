@@ -328,9 +328,6 @@ namespace Carinderia
                 GUI.enabled = can;
                 if (GUI.Button(b, GUIContent.none, UiKit.Button(UiKit.Card, 20))) TakeFromDrawer(v);
                 GUI.enabled = true;
-                DrawCountBadge(b, v);
-                if (v == suggest)
-                    GUI.Box(new Rect(b.center.x - 46f, b.y - 22f, 92f, 26f), Lang.T("ITO", "THIS"), UiKit.Button(UiKit.Orange, 16));
                 var tex = MoneyPic(v);
                 const float labelW = 92f;
                 Rect pic = new Rect(b.x + 10f, b.y + 6f, b.width - labelW - 16f, b.height - 12f);
@@ -343,6 +340,13 @@ namespace Carinderia
                     GUI.DrawTexture(new Rect(pic.center.x - pwid / 2f, pic.center.y - ph / 2f, pwid, ph), tex, ScaleMode.ScaleToFit);
                 }
                 GUI.Label(new Rect(b.xMax - labelW - 6f, b.y, labelW, b.height), GameDatabase.Peso(v), UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                DrawCountBadge(b, v);   // drawn last so the bill picture never covers it
+                if (v == suggest)
+                {
+                    var ito = new Rect(b.center.x - 46f, b.y - 22f, 92f, 28f);
+                    GUI.Box(ito, GUIContent.none, UiKit.Slice(UiKit.Orange, 14f, 14, Color.white, 2f));
+                    GUI.Label(ito, Lang.T("ITO", "THIS"), UiKit.Label(16, Color.white, TextAnchor.MiddleCenter, true));
+                }
             }
             GUI.enabled = given.Count > 0;
             if (GUI.Button(new Rect(bottomPanel.x, bottomPanel.y + 8f, 200f, 72f), Lang.T("Bawas", "Undo"), UiKit.Button(UiKit.Gray, 26)))

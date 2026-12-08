@@ -74,7 +74,9 @@ namespace Carinderia
             // counter so the kitchen, dining tables and back wall don't block the shot.
             // Customers order at the cashier beside the display case, so a low angle sees their faces head-on.
             counter = AimPersp(counterFocus, 22f, counterSize, 180f, 1.7f);
-            storage = AimPersp(storageFocus, 48f, storageSize, 20f);   // into the bodega over its low front wall
+            // Bodega: a lower, straighter look through the doorway, aimed further back and a little higher, so the
+            // shelves, rice sacks and delivery boxes fill the screen (the old steep shot was mostly empty floor).
+            storage = AimPersp(storageFocus + new Vector3(0f, 0.2f, 0.2f), 36f, storageSize * 0.8f, 0f);   // boxes mid-screen, shelves above
             View = CameraView.Overview;
             target = overview;
         }

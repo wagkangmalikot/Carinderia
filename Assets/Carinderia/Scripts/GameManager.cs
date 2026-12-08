@@ -1078,9 +1078,9 @@ namespace Carinderia
         /// <summary>Zoomed out, world labels become small icon chips so they don't cover the stall.</summary>
         public bool CompactLabels => Rig != null && Rig.View == CameraView.Overview;
 
-        public void WorldChip(Vector3 world, string icon, string text, Color fill, bool pulse = false)
+        public void WorldChip(Vector3 world, string icon, string text, Color fill, bool pulse = false, bool anyView = false)
         {
-            if (!LabelInView(world)) return;
+            if (!anyView && !LabelInView(world)) return;
             if (!WorldToGui(world, out Vector2 p)) return;
             UiKit.Chip(p, icon, text, fill, pulse);
         }
@@ -1272,6 +1272,7 @@ namespace Carinderia
                 if (Builder.RiceCounter != null && Builder.RiceCounter.gameObject.activeInHierarchy) Builder.RiceCounter.DrawLabel();
                 if (Builder.Drinks != null && Builder.Drinks.gameObject.activeInHierarchy) Builder.Drinks.DrawLabel();
                 if (Builder.Gulaman != null && Builder.Gulaman.gameObject.activeInHierarchy) Builder.Gulaman.DrawLabel();
+                if (Builder.Packs != null) Builder.Packs.DrawLabel();   // take-out packs left
                 DrawGasGauge();
                 foreach (var t in Trays.Values) if (t.gameObject.activeInHierarchy) t.DrawLabel(SelectedItem == t.Recipe.id);
                 Spawner.DrawLabels();
@@ -1462,9 +1463,25 @@ namespace Carinderia
                 default: tag = "Upgrades"; tagColor = UiKit.Blue; break;
             }
             var tagStyle = UiKit.Button(tagColor, 22);
-            float dw = UiKit.PillWidth(day, true);
             float tw = tagStyle.CalcSize(new GUIContent(tag)).x + 20f;
-            float x0 = w / 2f - (dw + 12f + tw) / 2f;
+            // Room between the ? / phone buttons and the money (and the "Owed" button): the day pill drops parts
+            // until it fits, so it never covers those buttons (a long day like "School opening" used to).
+            float mwPre = UiKit.PillWidth(GameDatabase.Peso(Data.money), true);
+            float rightEdge = w - M - TopH - 12f - mwPre - 12f;
+            if (RealisticProgress && UtangTotal > 0)
+                rightEdge -= UiKit.Button(UiKit.Red, 18).CalcSize(new GUIContent(Lang.T("Utang ", "Owed ") + GameDatabase.Peso(UtangTotal))).x + 24f + 12f;
+            float leftEdge = phone.xMax + 12f, room = rightEdge - leftEdge - 12f - tw;
+            string clock = CurrentPhase == Phase.Service ? "  ·  " + ClockText() : "";
+            string extra = (RainToday ? Lang.T("  ·  Maulan", "  ·  Rainy") : "")
+                         + (TodayHoliday != Holiday.None ? "  ·  " + HolidayName(TodayHoliday) : "") + (TodayEvent != DayEvent.None ? "  ·  " + EventName(TodayEvent) : "");
+            string dayNo = Lang.T("Araw ", "Day ") + Data.day;
+            foreach (var option in new[] { day, dayNo + extra + clock, dayNo + "  ·  " + DateText(Data.day) + clock, dayNo + clock })
+            {
+                day = option;
+                if (UiKit.PillWidth(day, true) <= room) break;
+            }
+            float dw = Mathf.Min(UiKit.PillWidth(day, true), Mathf.Max(160f, room));
+            float x0 = Mathf.Clamp(w / 2f - (dw + 12f + tw) / 2f, leftEdge, Mathf.Max(leftEdge, rightEdge - dw - 12f - tw));
             UiKit.PillBox(new Rect(x0, py, dw, ph), "clock", day);
             GUI.Box(new Rect(x0 + dw + 12f, py, tw, ph + 6f), tag, tagStyle);
 
@@ -1526,7 +1543,10 @@ namespace Carinderia
             string hint = ToastActive ? toast
                 : Lang.T("Paghahanda: magluto bago magbukas.  Kanin: ", "Prep: cook before you open.  Rice: ") + RicePot.Cups + Lang.T(" tasa", " cups") + (RicePot.Reserve > 0 ? Lang.T(" (+" + RicePot.Reserve + " reserba)", " (+" + RicePot.Reserve + " reserve)") : "");
             float hw = Mathf.Min(1000f, w - 2f * (74f * K + 3f * M));
-            DrawMessage(new Rect(w / 2f - hw / 2f, by - 76f, hw, 58f), hint);
+            // The prep hint steps aside when the guide is pointing at something (it covered the delivery box), and
+            // in the bodega, where the boxes sit low on the screen. Messages (toasts) still show.
+            bool hide = !ToastActive && ((TutorialActive && tutHasTarget) || (Rig != null && Rig.View == CameraView.Storage));
+            if (!hide) DrawMessage(new Rect(w / 2f - hw / 2f, by - 76f, hw, 58f), hint);
         }
 
         /// <summary>Lunch: holding pill, message strip, earnings pill along the bottom.</summary>

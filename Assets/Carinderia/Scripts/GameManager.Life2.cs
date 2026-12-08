@@ -414,7 +414,8 @@ namespace Carinderia
                 var tex = Solid(new Color(0.85f, 0.9f, 1f, 0.35f));
                 float t = Time.unscaledTime;
                 var m = GUI.matrix;
-                GUIUtility.RotateAroundPivot(12f, new Vector2(w / 2f, VirtualHeight / 2f));
+                Vector3 rp = new Vector3(w / 2f, VirtualHeight / 2f, 0f);   // slanted rain, rotated in GUI space
+                GUI.matrix = m * Matrix4x4.Translate(rp) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, 12f)) * Matrix4x4.Translate(-rp);
                 foreach (var d in rainDrops)
                 {
                     float yy = Mathf.Repeat(d.y + t * 0.9f * d.z, 1.1f) - 0.1f;
