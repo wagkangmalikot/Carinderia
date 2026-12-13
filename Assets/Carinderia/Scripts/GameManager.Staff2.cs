@@ -93,6 +93,11 @@ namespace Carinderia
             int owed = RealisticProgress ? UtangOnVisit(c.RegularId, 0f, out _) : 0;   // the cashier collects it in full
             if (owed > 0) { total += owed; extra = Lang.T(" (kasama ang utang)", " (with the old utang)"); }
             int tip = Mathf.RoundToInt(c.Happiness * Mathf.Max(0f, c.AvgStars - 1f) * 5f * (1f + 0.1f * Data.Cozy) * EventTipBonus);
+            if (RealisticProgress)
+            {   // what the cashier took in lands in the drawer too (largest bills first)
+                int rest = total;
+                foreach (int v in new[] { 1000, 500, 200, 100, 50, 20, 10, 5, 1 }) { int n = rest / v; if (n > 0) AddCash(v, n); rest -= n * v; }
+            }
             OnPaymentDone(c, total, tip, true, Lang.T("Kahera: tamang sukli" + extra + ". \"Salamat po!\"", "Cashier: right change" + extra + ". \"Thank you!\"")
                                                + (tip > 0 ? " Tip +" + GameDatabase.Peso(tip) : ""));
             return true;
@@ -175,7 +180,7 @@ namespace Carinderia
                 case "tables": return Lang.T("Ayusin ang mga mesa (plato at kubyertos)", "Set the tables (plates and cutlery)");
                 case "gas": return Lang.T("Buksan ang gas, tingnan ang tangke", "Open the gas, check the tank");
                 case "float": return Lang.T("Maglagay ng barya sa kaha", "Put change in the cash drawer");
-                default: return Lang.T("Isabit ang karatulang \"BUKAS\"", "Hang the \"OPEN\" sign");
+                default: return Lang.T("Itaas ang pinto, isabit ang \"BUKAS\"", "Roll up the door, hang the \"OPEN\" sign");
             }
         }
 
@@ -185,8 +190,25 @@ namespace Carinderia
         /// <summary>The "Open the stall!" button: the checklist first if anything's left, else open.</summary>
         void TryOpenStall()
         {
+            if (!HasFoodToSell && !TutorialActive) { NeedFoodFirst(); return; }   // nothing cooked yet: no opening
             if (NeedsOpeningChecklist && !ChecklistComplete) { ClearStuckOpenTask(); ActiveModal = Modal.OpenChecklist; Sfx.Play("tap"); return; }
             OpenStall();
+        }
+
+        /// <summary>Food ready to sell: an ulam tray with servings, or a dish on the stove that will land in a tray.</summary>
+        bool HasFoodToSell =>
+            Trays.Values.Any(t => t != null && t.gameObject.activeInHierarchy && t.Servings > 0)
+            || Burners.Any(b => b != null && b.gameObject.activeInHierarchy && (b.State == BurnerState.Cooking || b.State == BurnerState.Done));
+
+        /// <summary>Tried to open with nothing to sell: say so and take you to the kitchen.</summary>
+        void NeedFoodFirst()
+        {
+            ClearStuckOpenTask();
+            ActiveModal = Modal.None;
+            if (Rig != null) Rig.SetView(CameraView.Kitchen);
+            Sfx.Play("wrong");
+            Toast(Lang.T("Wala ka pang ulam na maititinda! Magluto muna kahit isang ulam bago magbukas.",
+                         "You have nothing to sell yet! Cook at least one dish before you open."));
         }
 
         /// <summary>Drops a half-done morning job completely (the job, its hands-on panel and the owner acting it out).
@@ -227,11 +249,14 @@ namespace Carinderia
                 case "trays":   // trays and sandok onto the display
                     view = CameraView.Counter; stand = new Vector3(1.0f, fy, -1.85f); face = new Vector3(1.0f, fy, -2.6f); clip = "Place"; break;
                 case "gas":     // the LPG tank in the kitchen
-                    view = CameraView.Kitchen; face = Builder.LpgTankPos; stand = new Vector3(face.x - 0.1f, fy, face.z - 0.65f); clip = "Work"; break;
+                    view = CameraView.Kitchen; face = Builder.LpgTankPos; stand = new Vector3(face.x - 0.65f, fy, face.z - 0.15f); clip = "Work"; break;   // beside the tank, so the camera sees both
                 case "float":   // coins into the cash drawer
                     view = CameraView.Cashier; face = Builder.CashierSpot; stand = new Vector3(face.x, fy, face.z + 0.65f); face.y = fy; clip = "Place"; break;
                 default:        // the "BUKAS" sign at the front
-                    view = CameraView.Overview; stand = new Vector3(2.0f, fy, -3.95f); face = stand + Vector3.forward; clip = "Place"; break;
+                    // out on the sidewalk at the rolling door (Dining view: keeps the awning out of the shot)
+                    view = CameraView.Dining;
+                    stand = Builder.HasGate ? Builder.GateStand : new Vector3(2.0f, fy, -3.95f);
+                    face = stand + Vector3.forward; clip = "Work"; break;
             }
             return true;
         }
@@ -244,7 +269,7 @@ namespace Carinderia
             if (openTaskActing)
             {
                 ActiveModal = Modal.None;   // the list steps aside so you can watch
-                if (Rig != null) Rig.SetView(view);
+                if (Rig != null) { Rig.SetView(view); ApplyOpenTaskShot(id, view, stand, face); }   // zoom in on the real spot
                 Builder.Owner.Show(stand, face, clip, 0f);   // stays there until you finish the job by hand
                 openTaskEnds = float.MaxValue;
                 openTaskSfxAt = float.MaxValue;
@@ -310,12 +335,36 @@ namespace Carinderia
             // left over is stuck - clear it so the Gawin buttons work again.
             if (openTaskManual || openTaskActing || (openTaskDoing != null && System.Array.IndexOf(OpenTasksNow, openTaskDoing) < 0))
                 ClearStuckOpenTask();
-            float pw = Mathf.Min(860f, w - 40f), ph = 112f + OpenTasksNow.Length * 76f + 110f;
+            float pw = Mathf.Min(860f, w - 40f), ph = 112f + (OpenTasksNow.Length + 1) * 76f + 110f;   // +1: the "cook first" row
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             int done = OpenTasksNow.Count(OpenTaskDone);
             if (UiKit.PanelWithHeader(r, Lang.T("Bago magbukas", "Before opening"), done + " / " + OpenTasksNow.Length + Lang.T(" tapos", " done"), UiKit.Red, "store"))
             { ActiveModal = Modal.None; if (!openTaskActing) openTaskDoing = null; return; }
             float x = r.x + 28f, lw = pw - 56f, y = r.y + 108f;
+            {   // first row: there must be food to sell (done by cooking in the kitchen, not here)
+                var row = new Rect(x, y, lw, 66f);
+                UiKit.RowCard(row);
+                bool cooked = HasFoodToSell;
+                UiKit.DrawIcon(new Rect(row.x + 14f, row.y + 14f, 38f, 38f), cooked ? "check" : "pot", cooked ? UiKit.DarkGreen : UiKit.Brown);
+                GUI.Label(new Rect(row.x + 64f, row.y, lw - 64f - 230f, 66f), Lang.T("Magluto ng kahit isang ulam", "Cook at least one dish"),
+                          UiKit.Label(21, cooked ? UiKit.Muted : UiKit.Brown, TextAnchor.MiddleLeft, !cooked));
+                var br = new Rect(row.xMax - 220f, row.y + 8f, 210f, 50f);
+                if (cooked) GUI.Label(br, Lang.T("May ulam na!", "Food's ready!"), UiKit.Label(18, UiKit.DarkGreen, TextAnchor.MiddleCenter, true));
+                else
+                {
+                    bool prev = GUI.enabled;
+                    GUI.enabled = prev && openTaskDoing == null;
+                    if (GUI.Button(br, Lang.T("Sa kusina", "To the kitchen"), UiKit.ButtonH(50, UiKit.Orange, 20)))
+                    {
+                        ActiveModal = Modal.None;
+                        if (Rig != null) Rig.SetView(CameraView.Kitchen);
+                        Toast(Lang.T("Pumili ng ulam at lutuin sa kalan.", "Pick a dish and cook it on the stove."));
+                        Sfx.Play("tap");
+                    }
+                    GUI.enabled = prev;
+                }
+                y += 76f;
+            }
             foreach (var id in OpenTasksNow)
             {
                 var row = new Rect(x, y, lw, 66f);
@@ -347,10 +396,14 @@ namespace Carinderia
                 y += 76f;
             }
             var open = new Rect(x, r.yMax - 92f, lw, 72f);
-            bool ready = ChecklistComplete;
+            bool food = HasFoodToSell || TutorialActive;
+            bool ready = ChecklistComplete && food;
             bool was = GUI.enabled;
             GUI.enabled = was && ready;
-            if (GUI.Button(open, ready ? Lang.T("Buksan na!", "Open the stall!") : Lang.T("Tapusin muna ang listahan", "Finish the list first"),
+            string openLabel = ready ? Lang.T("Buksan na!", "Open the stall!")
+                             : !ChecklistComplete ? Lang.T("Tapusin muna ang listahan", "Finish the list first")
+                             : Lang.T("Magluto muna", "Cook something first");
+            if (GUI.Button(open, openLabel,
                            UiKit.Button(ready ? UiKit.Red : UiKit.Gray, 30)))
             {
                 ActiveModal = Modal.None;

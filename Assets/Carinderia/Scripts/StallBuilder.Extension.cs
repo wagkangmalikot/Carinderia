@@ -88,6 +88,7 @@ namespace Carinderia
             {
                 var jar = Cylinder("Jar", kitchen, new Vector3(kx - 0.8f + i * 0.4f, 1.86f, AnnexBackZ - 0.27f), new Vector3(0.12f, 0.08f, 0.12f), jars[i]);
                 Destroy(jar.GetComponent<Collider>());
+                ModelLibrary.Swap(jar, "Mesh_Jar");
             }
             foreach (var (burnerName, x) in new[] { ("Kalan 4", kx - 0.5f), ("Kalan 5", kx + 0.5f) })
             {
@@ -156,6 +157,19 @@ namespace Carinderia
         /// (the stall's right wall is in the way). Empty when no detour is needed.</summary>
         public List<Vector3> StaffRoute(Vector3 from, Vector3 to)
         {
+            // into / out of the bodega: through the kitchen door (models layout: the bodega is left of the stall wall)
+            bool fromBodega = UsingModels && from.x < KitchenDoorX - 0.05f, toBodega = UsingModels && to.x < KitchenDoorX - 0.05f;
+            if (fromBodega != toBodega)
+            {
+                float fy = from.y;
+                var kitchenSide = new Vector3(KitchenDoorX + 0.55f, fy, KitchenDoorZ);
+                var bodegaSide = new Vector3(KitchenDoorX - 0.55f, fy, KitchenDoorZ);
+                var rest = StaffRoute(fromBodega ? kitchenSide : from, toBodega ? kitchenSide : to);   // the annex legs, if any
+                var legs2 = new List<Vector3>();
+                if (fromBodega) { legs2.Add(bodegaSide); legs2.Add(kitchenSide); legs2.AddRange(rest); }
+                else { legs2.AddRange(rest); legs2.Add(kitchenSide); legs2.Add(bodegaSide); }
+                return legs2;
+            }
             var legs = new List<Vector3>();
             if (!DiningExtShown) return legs;
             bool fromAnnex = from.x > AnnexMinX - 0.05f, toAnnex = to.x > AnnexMinX - 0.05f;

@@ -2120,7 +2120,7 @@ namespace Carinderia.Tests
             var r = GameDatabase.GetRecipe("adobo");
             var b = gm.Burners[0];
             gm.MiniGame.Begin(r, b, 0);
-            for (int i = 0; i < r.Steps.Length; i++) gm.MiniGame.Tap();
+            for (int i = 0; i < gm.MiniGame.StepCount; i++) gm.MiniGame.Tap();
             yield return null;
             Assert.AreEqual(Modal.MiniGame, gm.ActiveModal, "the last tap doesn't close it straight away");
             Assert.IsTrue(gm.MiniGame.ShowingResult, "the result (stars) is shown");
@@ -2134,7 +2134,7 @@ namespace Carinderia.Tests
             // Tap to continue after the short minimum
             var b2 = gm.Burners[1];
             gm.MiniGame.Begin(r, b2, 0);
-            for (int i = 0; i < r.Steps.Length; i++) gm.MiniGame.Tap();
+            for (int i = 0; i < gm.MiniGame.StepCount; i++) gm.MiniGame.Tap();
             yield return new WaitForSecondsRealtime(0.6f);
             gm.MiniGame.Tap();
             Assert.AreEqual(Modal.None, gm.ActiveModal, "a tap continues");
@@ -2382,7 +2382,7 @@ namespace Carinderia.Tests
             gm.Test_BuyFor("adobo");
             gm.Test_PickRecipe("adobo", 0);
             Assert.AreEqual(Modal.MiniGame, gm.ActiveModal);
-            Assert.AreEqual(adobo.Steps.Length + 1, gm.MiniGame.StepCount, "chopping comes first");
+            Assert.AreEqual(CookingMiniGame.FlowLength(adobo) + 1, gm.MiniGame.StepCount, "chopping comes first");
             StringAssert.Contains(Lang.English ? "chop" : "hiwain", gm.MiniGame.CurrentStep);
             Assert.AreEqual(3, CookingMiniGame.StarsFor(4, 4));
             Assert.AreEqual(2, CookingMiniGame.StarsFor(3, 4));
@@ -2743,6 +2743,7 @@ namespace Carinderia.Tests
             if (gm.TutorialActive) gm.EndTutorial();
             gm.Data.day = 3;
             gm.ActiveModal = Modal.None;
+            gm.Test_Cook("adobo", 0, 3);               // something to sell (you can't open with nothing cooked)
             gm.DoOpenTask("trays");                    // start a hands-on job...
             yield return null;
             Assert.AreEqual("trays", gm.Test_OpenTaskDoing);

@@ -69,6 +69,12 @@ namespace Carinderia
                 cloth.transform.localPosition = new Vector3(0f, 0.7405f, 0f);
                 cloth.transform.localScale = new Vector3(0.88f, 0.004f, 0.88f);
                 cloth.GetComponent<Renderer>().sharedMaterial = ClothMaterial(cloth.GetComponent<Renderer>().sharedMaterial);
+                if (ModelLibrary.Swap(cloth, "Mesh_TableCloth"))
+                {   // one cloth: the top and its folded drop on every side
+                    cloth.transform.localPosition = new Vector3(0f, 0.743f, 0f);
+                    cloth.transform.localScale = Vector3.one;
+                    continue;
+                }
                 // a short drop on each side so it reads as cloth from the angled camera
                 foreach (var (pos, sc) in new[] {
                     (new Vector3(0f, 0.705f, 0.441f), new Vector3(0.88f, 0.07f, 0.004f)),

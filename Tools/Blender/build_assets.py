@@ -39,10 +39,10 @@ PALETTE = [
     ("green",        (0.55, 0.82, 0.48)),  # 7
     ("wood",         (0.78, 0.58, 0.40)),  # 8
     ("wood_dark",    (0.58, 0.40, 0.27)),  # 9
-    ("concrete",     (0.80, 0.72, 0.62)),  # 10
-    ("wall_cream",   (0.97, 0.80, 0.58)),  # 11
-    ("galvanized",   (0.66, 0.73, 0.80)),  # 12
-    ("tarp_yellow",  (1.00, 0.78, 0.25)),  # 13
+    ("concrete",     (0.88, 0.85, 0.80)),  # 10
+    ("wall_cream",   (0.99, 0.94, 0.84)),  # 11
+    ("galvanized",   (0.80, 0.84, 0.88)),  # 12
+    ("tarp_yellow",  (1.00, 0.86, 0.42)),  # 13
     ("adobo",        (0.33, 0.19, 0.09)),  # 14
     ("sinigang",     (0.84, 0.66, 0.38)),  # 15
     ("menudo",       (0.74, 0.22, 0.11)),  # 16
@@ -57,7 +57,7 @@ PALETTE = [
     ("lpg_orange",   (1.00, 0.63, 0.34)),  # 25
     ("eggplant",     (0.38, 0.18, 0.42)),  # 26
     ("glass",        (0.80, 0.92, 0.96)),  # 27
-    ("paint_green",  (0.30, 0.68, 0.55)),  # 28
+    ("paint_green",  (0.47, 0.77, 0.66)),  # 28
     ("sign_red",     (0.88, 0.33, 0.33)),  # 29
     ("tomato",       (0.88, 0.20, 0.14)),  # 30
     ("rust",         (0.76, 0.50, 0.36)),  # 31
@@ -80,14 +80,14 @@ PALETTE = [
     # chibi / cozy additions
     ("blush",        (1.00, 0.62, 0.62)),  # 48
     ("eye",          (0.20, 0.14, 0.12)),  # 49
-    ("floor_cream",  (0.90, 0.74, 0.56)),  # 50
-    ("floor_tan",    (0.80, 0.52, 0.36)),  # 51
-    ("mint",         (0.45, 0.80, 0.68)),  # 52
+    ("floor_cream",  (0.99, 0.93, 0.84)),  # 50
+    ("floor_tan",    (0.92, 0.74, 0.60)),  # 51
+    ("mint",         (0.64, 0.88, 0.80)),  # 52
     ("peach",        (1.00, 0.80, 0.68)),  # 53
     ("sky",          (0.68, 0.85, 0.98)),  # 54
     ("butter",       (1.00, 0.93, 0.64)),  # 55
-    ("awning_red",   (0.88, 0.30, 0.28)),  # 56
-    ("cream_white",  (0.96, 0.88, 0.74)),  # 57
+    ("awning_red",   (0.93, 0.42, 0.40)),  # 56
+    ("cream_white",  (1.00, 0.97, 0.90)),  # 57
     ("cocoa",        (0.45, 0.30, 0.22)),  # 58
     ("leaf_light",   (0.50, 0.78, 0.42)),  # 59
     ("soy",          (0.24, 0.13, 0.08)),  # 60 soy sauce / dark bottles
@@ -637,11 +637,7 @@ def build_stall(mat, coll):
     p.box((0.015, 0.01, 0.1), (1.9, 3.8, 2.29), C["black"], rnd=0)
     p.box((0.08, 0.01, 0.015), (1.93, 3.8, 2.25), C["black"], rnd=0)
     # Shelf with jars on the left side wall, above the green wainscot
-    p.box((0.22, 1.6, 0.04), (-3.74, 1.0, 1.65), C["wood"])
-    for i, col in enumerate(("chili", "butter", "leaf_light", "soy", "peach", "cream_white", "chili")):
-        y = 0.35 + i * 0.22
-        p.cyl(0.055, 0.14, (-3.74, y, 1.74), C[col], seg=12)
-        p.cyl(0.058, 0.025, (-3.74, y, 1.82), C["steel_dark"], seg=12)                  # lids
+    # (the jar shelf on this wall is gone: the kitchen-to-bodega door is there now, StallBuilder.BuildStorageDoor)
     # String lights along the front beam
     for i in range(24):
         x = -3.7 + i * (7.4 / 23)
@@ -677,50 +673,6 @@ def build_work_table(mat, coll):
         for y in (-0.28, 0.28):
             p.box((0.05, 0.05, 0.75), (x, y, 0.375), C["steel_dark"])
     return p.to_object("WorkTable", mat, coll=coll)
-
-
-def build_cutting_board(mat, coll):
-    """Sangkalan on the work table: wooden board, a knife, and vegetables half chopped."""
-    p = Part()
-    p.box((0.46, 0.30, 0.035), (0, 0, 0.018), C["wood"], rnd=0.01)                     # board
-    p.box((0.40, 0.012, 0.004), (0, -0.13, 0.037), C["wood_dark"])                       # wear line
-    p.box((0.20, 0.035, 0.006), (0.05, 0.05, 0.04), C["steel"], rot=(0, 0, 0.35))        # knife blade
-    p.box((0.10, 0.03, 0.022), (-0.1, 0.0, 0.046), C["black"], rot=(0, 0, 0.35), rnd=0.008)   # knife handle
-    p.sphere(0.045, (-0.12, -0.06, 0.07), C["tomato"], seg=14, rings=8)                    # tomato
-    for i in range(4):                                                                     # onion slices
-        p.cyl(0.03, 0.012, (0.08 + i * 0.03, -0.07, 0.042), C["cream_white"], seg=12)
-    p.box((0.05, 0.03, 0.03), (0.15, 0.09, 0.05), C["carrot"], rnd=0.008)                  # carrot bits
-    p.box((0.04, 0.03, 0.03), (0.19, 0.06, 0.05), C["carrot"], rnd=0.008)
-    return p.to_object("CuttingBoard", mat, coll=coll)
-
-
-def build_sink(mat, coll):
-    """Lababo: a steel sink on legs with a faucet, a basin of soapy water and a plate rack."""
-    p = Part()
-    w, d, h = 0.9, 0.55, 0.82
-    p.box((w, d, 0.05), (0, 0, h), C["steel"])                                             # top
-    p.box((0.5, 0.4, 0.02), (-0.12, 0, h + 0.012), C["steel_dark"])                        # basin floor (look)
-    p.box((0.52, 0.02, 0.1), (-0.12, -0.2, h + 0.05), C["steel"])                          # basin walls
-    p.box((0.52, 0.02, 0.1), (-0.12, 0.2, h + 0.05), C["steel"])
-    p.box((0.02, 0.4, 0.1), (-0.38, 0, h + 0.05), C["steel"])
-    p.box((0.02, 0.4, 0.1), (0.14, 0, h + 0.05), C["steel"])
-    p.box((0.48, 0.36, 0.02), (-0.12, 0, h + 0.07), C["glass"])                            # soapy water
-    for i, (bx, by) in enumerate([(-0.25, -0.08), (-0.05, 0.06), (0.02, -0.1)]):          # suds
-        p.sphere(0.035, (bx, by, h + 0.085), C["white"], scale=(1, 1, 0.6), seg=10, rings=6)
-    p.cyl(0.015, 0.25, (-0.12, 0.25, h + 0.15), C["steel"], seg=8)                         # faucet post
-    p.box((0.03, 0.14, 0.03), (-0.12, 0.19, h + 0.27), C["steel"], rnd=0.01)               # spout
-    p.box((0.05, 0.02, 0.02), (-0.07, 0.25, h + 0.22), C["red"], rnd=0.005)                # tap handle
-    for x in (-w / 2 + 0.04, w / 2 - 0.04):                                                # legs
-        for y in (-d / 2 + 0.04, d / 2 - 0.04):
-            p.box((0.04, 0.04, h), (x, y, h / 2), C["steel_dark"])
-    p.box((w - 0.1, d - 0.1, 0.02), (0, 0, 0.2), C["wood_dark"])                           # low shelf
-    p.box((0.26, 0.3, 0.015), (0.28, 0, h + 0.033), C["steel_dark"])                       # plate rack base
-    for i in range(5):                                                                      # rack wires + plates
-        x = 0.18 + i * 0.05
-        p.box((0.008, 0.3, 0.08), (x, 0, h + 0.07), C["steel"])
-        if i < 4:
-            p.cyl(0.11, 0.012, (x + 0.025, 0, h + 0.13), C["white"], seg=18, rot=(0, math.pi / 2, 0))
-    return p.to_object("Sink", mat, coll=coll)
 
 
 def build_kariton(mat, coll):
@@ -1031,8 +983,9 @@ def chibi_hair(p, hair, hz, style, hat=False):
                     continue          # keep the face clear
                 pos, _ = shell(t, phi, -0.012)
                 h.sphere(r, tuple(pos), hair, seg=10, rings=8)
-        if not hat:
-            highlight(phi=0.5, span=0.55, lift=0.04, n=5, size=0.022)
+        if not hat:   # a curl right on the crown (the top looked like a bald patch without it)
+            pos, _ = shell(0.0, 0.0, -0.012)
+            h.sphere(0.052, tuple(pos), hair, seg=10, rings=8)   # (no shine strip: it floated over the curls as a grey disc)
         return
     if style == "spiky":   # cone spikes: a crown of spikes plus a pointy fringe
         if not hat:
@@ -1740,22 +1693,6 @@ def build_actions(coll):
         (16, {"Spine": 10, "Arm.L": 75, "Arm.R": 40}, -0.01),
         (31, {"Spine": 10, "Arm.L": 40, "Arm.R": 75}, 0.0),
     ])
-    chop = {"Spine": 12, "Head": 18, "Arm.L": 52}
-    clip("Chop", [                                 # knife hand up, down on the board; the other hand holds the food
-        (1,  merge(chop, {"Arm.R": 88}), 0.0),
-        (4,  merge(chop, {"Arm.R": 52, "Spine": 14}), -0.008),
-        (7,  merge(chop, {"Arm.R": 88}), 0.0),
-        (10, merge(chop, {"Arm.R": 52, "Spine": 14}), -0.008),
-        (13, merge(chop, {"Arm.R": 88}), 0.0),
-    ])
-    wash = {"Head": 20}
-    clip("Wash", [                                 # hands in the sink, scrubbing a plate round and round
-        (1,  merge(wash, {"Spine": (14, 6), "Arm.L": 58, "Arm.R": 46}), 0.0),
-        (8,  merge(wash, {"Spine": (16, 0), "Arm.L": 50, "Arm.R": 56}), -0.006),
-        (15, merge(wash, {"Spine": (14, -6), "Arm.L": 46, "Arm.R": 60}), 0.0),
-        (22, merge(wash, {"Spine": (16, 0), "Arm.L": 56, "Arm.R": 50}), -0.006),
-        (29, merge(wash, {"Spine": (14, 6), "Arm.L": 58, "Arm.R": 46}), 0.0),
-    ])
     bpy.data.objects.remove(tmpl)   # the clips stay (fake user)
 
 
@@ -1997,7 +1934,6 @@ def main():
         lambda m, c: build_tray(m, c, "pinakbet", 4),
         build_plate, build_monobloc_chair, build_monobloc_table, build_gas_stove,
         build_lpg_tank, build_electric_fan, build_display_counter, build_work_table, build_kariton, build_stall,
-        build_cutting_board, build_sink,
         build_customer_worker, build_customer_student, build_customer_tita, build_customer_office, build_customer_vlogger,
         lambda m, c: build_customer_worker(m, c, True), lambda m, c: build_customer_student(m, c, True),
         lambda m, c: build_customer_tita(m, c, True), lambda m, c: build_customer_office(m, c, True),

@@ -17,6 +17,8 @@ namespace Carinderia
 
         float timer;
         Renderer potContents;
+        /// <summary>The flat "dish in the pot" disc (PotContents hides it while you cook up close).</summary>
+        public Renderer Laman => potContents;
 
         // ---- Tending the pot (realistic): while it cooks, the pot needs you now and then — stir it, lower the
         //      flame, add sabaw. Tap the pot within a few seconds; ignore it and the dish loses a star.
@@ -183,23 +185,26 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null || (State != BurnerState.Empty && Recipe == null)) return;
-            if (State == BurnerState.Cooking && tend != null)
-            {   // the pot needs you: a pulsing button over it with what to do and how long you have
-                float left = Mathf.Max(0f, tendUntil - Time.time);
-                string icon = tend == "sabaw" ? "pot" : tend == "flame" ? "clock" : "pot";
-                if (gm.WorldButton(transform.position + Vector3.up * Mathf.Max(0.95f, labelHeight * 0.95f), icon,
-                                   gm.CompactLabels ? "!" : TendText(tend) + "  " + Mathf.CeilToInt(left) + "s",
-                                   left < 1.5f ? UiKit.Red : UiKit.Orange))
-                    Tend();
-            }
             if (State != BurnerState.Empty)
             {
                 // The dish's picture and name stay over the pot until it's taken off (players forgot what was cooking)
                 float total = Recipe.cookSeconds;
                 float progress = State == BurnerState.Cooking ? 1f - timer / Mathf.Max(0.1f, total)
                                : State == BurnerState.Done ? timer / DoneWindow : 1f;   // done: the bar runs down to "burnt"
-                gm.PotTag(transform.position + Vector3.up * Mathf.Max(0.75f, labelHeight * 0.8f), Recipe.id, Recipe.ShortName,
+                Vector3 tagAt = transform.position + Vector3.up * Mathf.Max(0.75f, labelHeight * 0.8f);
+                gm.PotTag(tagAt, Recipe.id, Recipe.ShortName,
                           progress, State == BurnerState.Cooking ? 1 : State == BurnerState.Done ? 2 : 3, Mathf.CeilToInt(timer));
+                if (State == BurnerState.Cooking && tend != null)
+                {   // the pot needs you: a pulsing button with what to do and how long you have, drawn after the dish card
+                    // and just under it (it used to sit behind the card, where you couldn't read it)
+                    float left = Mathf.Max(0f, tendUntil - Time.time);
+                    string icon = tend == "sabaw" ? "pot" : tend == "flame" ? "clock" : "pot";
+                    float drop = (gm.CompactLabels ? 44f : 56f) + 10f;
+                    if (gm.WorldButton(tagAt, icon,
+                                       gm.CompactLabels ? "!" : TendText(tend) + "  " + Mathf.CeilToInt(left) + "s",
+                                       left < 1.5f ? UiKit.Red : UiKit.Orange, drop))
+                        Tend();
+                }
                 return;
             }
             if (gm.CompactLabels)

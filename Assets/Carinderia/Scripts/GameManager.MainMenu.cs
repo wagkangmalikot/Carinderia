@@ -24,7 +24,7 @@ namespace Carinderia
             Spawner.Spawning = false;
             Rig.SetView(CameraView.Overview, true);
             Time.timeScale = 1f;
-            menuSettings = menuConfirmNew = false;
+            menuSettings = menuConfirmNew = false; menuNewStep = 0;
             menuShownAt = Time.unscaledTime;   // the title comes in (GameManager.Transitions.cs)
         }
 
@@ -40,7 +40,7 @@ namespace Carinderia
             settingsOpen = false;
             menuMidGame = true;
             InMainMenu = true;
-            menuSettings = menuConfirmNew = menuHandbook = false;
+            menuSettings = menuConfirmNew = menuHandbook = false; menuNewStep = 0;
             Time.timeScale = 0f;   // the day waits
             menuShownAt = Time.unscaledTime;
             Sfx.Play("tap");
@@ -63,8 +63,28 @@ namespace Carinderia
             StartDay();
         }
 
+        // ---- a fresh start asks the player's age, suggests a mode, and lets them pick either one
+        int menuNewStep;            // 0 = not choosing, 1 = age, 2 = mode
+        int menuAgeBand = -1;       // 0 = 4-8, 1 = 9-12, 2 = 13-17, 3 = 18+
+        /// <summary>The mode picked for a new game, applied when the fresh save is made (survives a scene reload).</summary>
+        public static bool? PendingEasyMode;
+        public static string PendingPlayerName;
+        string nameDraft = "";
+        TouchScreenKeyboard nameKeyboard;
+        bool newGameEasy;
+
         void NewGameFromMenu()
         {
+            menuConfirmNew = false;
+            menuNewStep = 1;
+            menuAgeBand = -1;
+            Sfx.Play("tap");
+        }
+
+        void StartFreshGame(bool easy)
+        {
+            menuNewStep = 0;
+            PendingEasyMode = easy;
             if (menuMidGame)
             {   // a day is in progress: start clean from a fresh scene
                 menuMidGame = false;
@@ -80,6 +100,111 @@ namespace Carinderia
             ResetSave();          // wipes the save and starts day 1 (with the guide)
         }
 
+        /// <summary>New game, last step: your name. It goes on the sign out front ("KAINAN NI ALFIE"); "Start!" begins.</summary>
+        void DrawNameStep(float w)
+        {
+            if (nameKeyboard != null)
+            {
+                if (nameKeyboard.status == TouchScreenKeyboard.Status.Canceled || nameKeyboard.status == TouchScreenKeyboard.Status.LostFocus) nameKeyboard = null;
+                else { nameDraft = nameKeyboard.text ?? ""; if (nameKeyboard.status == TouchScreenKeyboard.Status.Done) nameKeyboard = null; }
+            }
+            float pw = Mathf.Min(820f, w - 40f), ph = 470f;
+            Rect r = new Rect(w / 2f - pw / 2f, Mathf.Max(20f, VirtualHeight / 2f - ph / 2f), pw, ph);
+            UiKit.PanelWithHeader(r, Lang.T("Ano ang pangalan mo?", "What's your name?"), Lang.T("Ilalagay sa karatula ng tindahan mo", "It goes on your store's sign"), UiKit.Orange, "store", false);
+            float x = r.x + 32f, cw = pw - 64f, y = r.y + 100f;
+            const int MaxName = 12;
+            if (nameDraft.Length > MaxName) nameDraft = nameDraft.Substring(0, MaxName);
+            var field = new Rect(x, y, cw, 66f);
+            if (UseSystemKeyboard)
+            {
+                if (GUI.Button(field, nameDraft.Length > 0 ? nameDraft : Lang.T("Tap para mag-type", "Tap to type"), FieldStyle()))
+                    nameKeyboard = TouchScreenKeyboard.Open(nameDraft, TouchScreenKeyboardType.Default, false, false, false, false, Lang.T("Pangalan mo", "Your name"), MaxName);
+            }
+            else
+            {
+                GUI.SetNextControlName("playerName");
+                nameDraft = GUI.TextField(field, nameDraft, MaxName, FieldStyle());
+            }
+            y += 86f;
+            // the sign out front, as it will look
+            string sign = StoreNameFor(nameDraft);
+            if (sign.Length == 0) sign = SaveData.DefaultStoreName;
+            var board = new Rect(x + cw * 0.08f, y, cw * 0.84f, 86f);
+            GUI.Box(board, GUIContent.none, UiKit.Slice(new Color(0.93f, 0.86f, 0.7f), 12f, 12, new Color(0.6f, 0.42f, 0.26f), 5f));
+            GUI.Label(board, sign, UiKit.Label(sign.Length > 15 ? 28 : 34, new Color(0.7f, 0.12f, 0.1f), TextAnchor.MiddleCenter, true));
+            bool ok = SanitizeStoreName(nameDraft).Length > 0;
+            if (GUI.Button(new Rect(x, r.yMax - 84f, 200f, 64f), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Gray, 22)))
+            { menuNewStep = 0; OpenOwnerLook(true); return; }
+            GUI.enabled = ok;
+            if (GUI.Button(new Rect(r.xMax - 32f - 260f, r.yMax - 84f, 260f, 64f), Lang.T("Simulan!", "Start!"), UiKit.Button(ok ? UiKit.Green : UiKit.Gray, 26)))
+            {
+                GUI.enabled = true;
+                if (nameKeyboard != null) { nameKeyboard.active = false; nameKeyboard = null; }
+                PendingPlayerName = SanitizeStoreName(nameDraft);
+                StartFreshGame(newGameEasy);
+                return;
+            }
+            GUI.enabled = true;
+        }
+
+        static readonly string[] AgeFil = { "4 - 8 taon", "9 - 12 taon", "13 - 17 taon", "18 pataas" };
+        static readonly string[] AgeEn = { "4 - 8 years", "9 - 12 years", "13 - 17 years", "18 and up" };
+
+        void DrawNewGameSteps(float w)
+        {
+            if (menuNewStep == 3) { DrawNameStep(w); return; }
+            float pw = Mathf.Min(760f, w - 40f), ph = menuNewStep == 1 ? 470f : 500f;
+            Rect r = new Rect(w / 2f - pw / 2f, Mathf.Max(20f, VirtualHeight / 2f - ph / 2f), pw, ph);
+            float x = r.x + 32f, lw = pw - 64f;
+            if (menuNewStep == 1)
+            {
+                UiKit.PanelWithHeader(r, Lang.T("Ilang taon ka na?", "How old are you?"), Lang.T("Para mapili ang tamang laro", "So we can pick the right mode"), UiKit.Orange, "store", false);
+                float bh = 66f, y = r.y + 104f;
+                for (int i = 0; i < 4; i++)
+                {
+                    if (GUI.Button(new Rect(x, y, lw, bh), Lang.T(AgeFil[i], AgeEn[i]), UiKit.Button(i < 2 ? UiKit.Pink : i == 2 ? UiKit.Teal : UiKit.Blue, 28)))
+                    { menuAgeBand = i; menuNewStep = 2; Sfx.Play("tap"); }
+                    y += bh + 12f;
+                }
+                if (GUI.Button(new Rect(x, r.yMax - 72f, 200f, 56f), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Gray, 22)))
+                { menuNewStep = 0; Sfx.Play("tap"); }
+                return;
+            }
+            bool suggestEasy = menuAgeBand <= 1;   // kids up to 12 start on easy
+            UiKit.PanelWithHeader(r, Lang.T("Pumili ng laro", "Pick a mode"), Lang.T("Mababago mo ito anumang oras sa Settings", "You can change this any time in Settings"), UiKit.Orange, "store", false);
+            float cw = (lw - 20f) / 2f, cy = r.y + 104f, chh = 270f;
+            void Card(float cx, bool easy)
+            {
+                var c = new Rect(cx, cy, cw, chh);
+                bool rec = easy == suggestEasy;
+                if (rec)
+                {
+                    float pulse = 4f + 3f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f));
+                    GUI.Box(new Rect(c.x - pulse, c.y - pulse, c.width + 2f * pulse, c.height + 2f * pulse), GUIContent.none, UiKit.Slice(new Color(1f, 0.85f, 0.3f), 22f, 22));
+                }
+                GUI.Box(c, GUIContent.none, UiKit.Slice(UiKit.Paper, 20f, 20, easy ? UiKit.Pink : UiKit.Blue, 3f));
+                GUI.Label(new Rect(c.x, c.y + 12f, c.width, 40f), easy ? Lang.T("Madali", "Easy") : Lang.T("Normal", "Normal"),
+                          UiKit.Label(32, easy ? UiKit.Pink : UiKit.Blue, TextAnchor.MiddleCenter, true));
+                if (rec) GUI.Label(new Rect(c.x, c.y + 52f, c.width, 26f), Lang.T("Para sa iyo", "Suggested for you"), UiKit.Label(18, UiKit.Orange, TextAnchor.MiddleCenter, true));
+                string info = easy
+                    ? Lang.T("· Mas mapasensya ang customer\n· May \"Sakto na sukli\" na button\n· Walang pa-lista\n· Mas mabagal masunog ang luto",
+                             "· More patient customers\n· An \"Exact change\" button\n· No pay-later\n· Food burns more slowly")
+                    : Lang.T("· Totoong carinderia\n· Ikaw ang magkwenta ng sukli\n· May pa-lista at tawad\n· Mas mahirap, mas masaya!",
+                             "· The real carinderia\n· You work out the change\n· Pay-later and haggling\n· Harder, more fun!");
+                GUI.Label(new Rect(c.x + 18f, c.y + 84f, c.width - 36f, 120f), info, UiKit.Label(19, UiKit.Brown, TextAnchor.UpperLeft));
+                if (GUI.Button(new Rect(c.x + 16f, c.yMax - 72f, c.width - 32f, 58f), Lang.T("Ito na!", "Pick this!"), UiKit.Button(easy ? UiKit.Pink : UiKit.Blue, 24)))
+                {   // last step: dress your avatar, then the game starts (GameManager.StaffLook.cs)
+                    newGameEasy = easy;
+                    menuNewStep = 0;
+                    OpenOwnerLook(true);
+                }
+            }
+            Card(x, true);
+            Card(x + cw + 20f, false);
+            if (GUI.Button(new Rect(x, r.yMax - 72f, 200f, 56f), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Gray, 22)))
+            { menuNewStep = 1; Sfx.Play("tap"); }
+        }
+
         /// <summary>Pause box "Quit": back to the title screen. Mid-day, the day is thrown away (as before),
         /// so the scene reloads from the last save.</summary>
         public void QuitToMainMenu()
@@ -93,9 +218,11 @@ namespace Carinderia
 
         void UpdateMainMenu()
         {
+            if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
             if (TapInput.BackPressed())
             {
                 if (menuHandbook) { menuHandbook = false; return; }
+                if (menuNewStep > 0) { menuNewStep--; return; }
                 if (menuSettings || menuConfirmNew) { menuSettings = menuConfirmNew = false; return; }
                 if (menuMidGame) { ContinueFromMenu(); return; }   // back = back to the game
                 Application.Quit();
@@ -107,6 +234,7 @@ namespace Carinderia
             // soft dark band behind the menu so it reads over the busy street
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.18f, 0.12f, 0.08f, 0.35f), 2f, 2));
             if (menuHandbook) { DrawHandbook(w); return; }
+            if (ActiveModal == Modal.StaffLook) { DrawStaffLookModal(w); return; }   // "Itsura mo" for a new game
             DrawMenuFloaters(w);
             if (menuLogo == null) menuLogo = Resources.Load<Texture2D>("CarinderiaUI/menu_logo");
             // The logo gives way so the buttons always fit above the version line (Big text makes the screen shorter).
@@ -120,6 +248,7 @@ namespace Carinderia
                 GUI.Label(MenuLogoRect(new Rect(0, 60f, w, 120f)), "Kain Na!", UiKit.Label(96, UiKit.Orange, TextAnchor.MiddleCenter, true));
 
             float bw = 420f, bh = 78f, gap = 16f, x = w / 2f - bw / 2f, y = 20f + lh + 8f;
+            if (menuNewStep > 0) { DrawNewGameSteps(w); return; }
             if (menuConfirmNew) { DrawNewGameConfirm(w); return; }
             if (menuShare) { DrawShare(w); return; }
             if (menuSettings) { DrawMenuSettings(w, x, y, bw); return; }

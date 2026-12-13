@@ -15,7 +15,7 @@ namespace Carinderia
         public bool Test_QuitPromptOpen => quitPrompt;
         public void Test_AppPause(bool paused) => OnApplicationPause(paused);
         public void Test_OpenStall() => OpenStall();
-        public void Test_CloseDay() => EnterClosing();
+        public void Test_CloseDay() => ForceEnterClosing();
         public void Test_SellLeftovers() => SellLeftovers();
         public void Test_FinishClosing() => FinishClosing();
         public void Test_StartDay() => StartDay();

@@ -117,10 +117,10 @@ namespace Carinderia
             Vector3[] spots = { new Vector3(-rx, 0f, rz * 0.4f), new Vector3(rx * 0.6f, 0f, -rz), new Vector3(rx * 0.1f, 0f, rz),
                                 new Vector3(-rx * 0.5f, 0f, -rz * 0.7f), new Vector3(rx, 0f, rz * 0.3f) };
             for (int i = 0; i < 3; i++)   // herbs: flat green leaves
-                Bit(PrimitiveType.Sphere, b.center + spots[i] + Vector3.up * (top - b.center.y), new Vector3(size * 1.6f, size * 0.35f, size), green, i * 50f);
+                ModelLibrary.Swap(Bit(PrimitiveType.Sphere, b.center + spots[i] + Vector3.up * (top - b.center.y), new Vector3(size * 1.6f, size * 0.35f, size), green, i * 50f), "Mesh_Herb");
             if (level >= 3)
                 for (int i = 3; i < 5; i++)   // a little red: chili / tomato
-                    Bit(PrimitiveType.Sphere, b.center + spots[i] + Vector3.up * (top - b.center.y + size * 0.2f), Vector3.one * size * 0.9f, red, 0f);
+                    ModelLibrary.Swap(Bit(PrimitiveType.Sphere, b.center + spots[i] + Vector3.up * (top - b.center.y + size * 0.2f), new Vector3(size * 0.9f, size * 0.45f, size * 0.9f), red, i * 40f), "Mesh_Chili");
             if (level >= 4)   // gold rim: a thin ring under the tray
             {
                 var rim = Bit(PrimitiveType.Cylinder, new Vector3(b.center.x, b.min.y + 0.005f, b.center.z),

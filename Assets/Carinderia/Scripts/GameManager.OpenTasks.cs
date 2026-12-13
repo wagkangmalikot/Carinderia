@@ -11,7 +11,7 @@ namespace Carinderia
     ///   trays  drag each tray and sandok onto its place on the counter
     ///   gas    turn the tank valve open (drag around the knob), then hold to light the stove
     ///   float  tap bills and coins to put them in the cash drawer until it's the exact starting change
-    ///   sign   drag the sign up onto the hook, then swipe to flip it from SARADO to BUKAS
+    ///   sign   pull up the rolling door, hang the sign on its nail, then swipe to turn it from SARADO to BUKAS
     /// </summary>
     public partial class GameManager
     {
@@ -49,7 +49,7 @@ namespace Carinderia
         readonly List<int> drawer = new List<int>();
         static readonly int[] FloatMoney = { 100, 50, 20, 10, 5, 1 };
 
-        // sign
+        // sign (signLift = how far the rolling door is up, signFlip = 0 SARADO .. 1 BUKAS)
         float signLift, signFlip;
 
         static readonly Dictionary<int, Texture2D> moneyPics = new Dictionary<int, Texture2D>();
@@ -77,7 +77,7 @@ namespace Carinderia
                     drawer.Clear();
                     floatTarget = 100 * Random.Range(3, 6);   // a round P300, P400 or P500 of starting change
                     break;
-                default: signLift = 0f; signFlip = 0f; break;
+                default: ResetSignTask(); break;
             }
         }
 
@@ -120,8 +120,20 @@ namespace Carinderia
         void DrawManualOpenTask(float w)
         {
             string id = openTaskDoing;
-            float pw = Mathf.Min(920f, w - 30f), ph = 470f;
-            var r = new Rect(w / 2f - pw / 2f, VirtualHeight - ph - 16f, pw, ph);
+            bool inWorld = !IsKnownPanelTask(id) && Builder != null && Builder.HasGate && Cam != null;
+            if (inWorld)
+            {   // the door job happens on the real 3D door: just a small card with what to do
+                var c = new Rect(w - 16f - Mathf.Min(600f, w - 32f), M + TopH + 8f, Mathf.Min(600f, w - 32f), 104f);
+                GUI.Box(c, GUIContent.none, UiKit.Panel);
+                UiKit.DrawIcon(new Rect(c.x + 18f, c.y + 18f, 40f, 40f), OpenTaskIcon(id), UiKit.Orange);
+                GUI.Label(new Rect(c.x + 70f, c.y + 8f, c.width - 150f, 40f), OpenTaskName(id), UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleLeft, true));
+                GUI.Label(new Rect(c.x + 70f, c.y + 48f, c.width - 150f, 44f), OpenTaskHint(id), UiKit.Label(19, UiKit.DarkGreen, TextAnchor.MiddleLeft, true));
+                if (GUI.Button(new Rect(c.xMax - 68f, c.y + 24f, 54f, 54f), GUIContent.none, UiKit.Button(UiKit.Gray, 20))) { CancelOpenTask(); return; }
+                UiKit.DrawIcon(new Rect(c.xMax - 58f, c.y + 34f, 34f, 34f), "close", Color.white);
+                DrawSignTaskWorld(w, c);
+                return;
+            }
+            var r = TaskDockRect(w);   // right side; the camera shows the real spot on the left (GameManager.Gate.cs)
             GUI.Box(r, GUIContent.none, UiKit.Panel);
             UiKit.DrawIcon(new Rect(r.x + 20f, r.y + 16f, 44f, 44f), OpenTaskIcon(id), UiKit.Orange);
             GUI.Label(new Rect(r.x + 76f, r.y + 10f, r.width - 160f, 40f), OpenTaskName(id), UiKit.Label(25, UiKit.Brown, TextAnchor.MiddleLeft, true));
@@ -138,6 +150,130 @@ namespace Carinderia
             }
         }
 
+        static bool IsKnownPanelTask(string id) => id == "trays" || id == "tables" || id == "gas" || id == "float" || id == "sweep" || id == "wipe";
+
+        // ---- the door job, done on the real 3D rolling door and sign (StallBuilder.Gate.cs)
+        float signGrabCarry; Vector2 signGrabFinger;
+
+        void DrawSignTaskWorld(float w, Rect card)
+        {
+            var e = Event.current;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f), t = Time.unscaledTime;
+            // every tap on the 3D view belongs to this job (the card's close button has already had its turn)
+            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag || e.type == EventType.MouseUp) && !card.Contains(e.mousePosition)) e.Use();
+
+            WorldToGui(Builder.GateBarWorldAt(0f), out Vector2 barLow);
+            WorldToGui(Builder.GateBarWorldAt(1f), out Vector2 barHigh);
+            WorldToGui(Builder.GateBarWorldAt(signLift), out Vector2 barNow);
+            WorldToGui(Builder.GateNailWorld, out Vector2 nailG);
+            WorldToGui(Builder.GateSignRestWorld, out Vector2 restG);
+            WorldToGui(Builder.GateSignBoardWorld, out Vector2 boardG);
+            float doorPx = Mathf.Max(60f, barLow.y - barHigh.y);
+
+            if (e.type == EventType.Repaint && SignPointer(out Vector2 p, out bool pressed, out bool held))
+            {
+                bool onCard = card.Contains(p);
+                if (otStep == 0)
+                {   // grab the door anywhere and pull it up; past halfway it rolls the rest itself, else it drops
+                    if (pressed && !onCard) { shutterHeld = true; shutterGrabY = p.y; shutterGrabLift = signLift; }
+                    if (shutterHeld && held)
+                    {
+                        float before = signLift;
+                        signLift = Mathf.Clamp01(shutterGrabLift + (shutterGrabY - p.y) / doorPx);
+                        shutterRattle += Mathf.Abs(signLift - before) * 300f;
+                    }
+                    else
+                    {
+                        if (shutterHeld) { shutterHeld = false; shutterVel = signLift > 0.45f ? 0.6f : 0f; }
+                        if (signLift > 0.45f) { shutterVel += 3f * dt; signLift += shutterVel * dt; }
+                        else if (signLift > 0f)
+                        {
+                            shutterVel -= 4f * dt; signLift += shutterVel * dt;
+                            if (signLift <= 0f) { signLift = 0f; shutterVel = 0f; Sfx.Play("tap", 0.6f); }
+                        }
+                        if (signLift > 0f) shutterRattle += Mathf.Abs(shutterVel) * dt * 300f;
+                    }
+                    if (shutterRattle > 26f) { shutterRattle = 0f; Sfx.Play("tap", 0.22f); }
+                    if (signLift >= 1f) { signLift = 1f; otStep = 1; Sfx.Play("unlock", 0.5f); }
+                }
+                else if (otStep == 1)
+                {   // pick the real sign up and carry it to the nail
+                    if (pressed && !onCard && Vector2.Distance(p, boardG) < 130f) { signHeld = true; signGrabFinger = p; signGrabCarry = signCarry; Sfx.Play("tap", 0.4f); }
+                    var along = nailG - restG;
+                    if (signHeld && held)
+                    {
+                        float before = signCarry;
+                        float k = Vector2.Dot(p - signGrabFinger, along) / Mathf.Max(1f, along.sqrMagnitude);
+                        signCarry = Mathf.Clamp01(signGrabCarry + k);
+                        signSwingVel += (signCarry - before) * 400f;   // carrying it makes it swing
+                        if (signCarry > 0.9f) { signCarry = 1f; signHeld = false; signHung = true; otStep = 2; signSwingVel += 60f; Sfx.Play("serve", 0.5f); }
+                    }
+                    else
+                    {
+                        signHeld = false;
+                        signCarry = Mathf.MoveTowards(signCarry, 0f, 2.5f * dt);   // let go: it drops back down
+                    }
+                }
+                else if (otStep == 2)
+                {   // swipe across the real sign to turn it round
+                    if (pressed && !onCard) { signFlipping = true; signFlipStartX = p.x; signFlipStartAngle = signFlipAngle; signFlipSpeed = 0f; }
+                    if (signFlipping && held)
+                    {
+                        float before = signFlipAngle;
+                        signFlipAngle = Mathf.Clamp(signFlipStartAngle + Mathf.Abs(p.x - signFlipStartX) * 0.75f, 0f, 180f);
+                        signFlipSpeed = (signFlipAngle - before) / Mathf.Max(dt, 0.001f);
+                        signSwingVel += (signFlipAngle - before) * 0.15f;
+                    }
+                    else
+                    {
+                        if (signFlipping) { signFlipping = false; signFlipSpeed = signFlipAngle >= 90f || signFlipSpeed > 500f ? 1f : 0f; }
+                        bool toOpen = signFlipSpeed > 0f;
+                        signFlipAngle = Mathf.MoveTowards(signFlipAngle, toOpen ? 180f : 0f, (toOpen ? 620f : 380f) * dt);
+                        if (signFlipAngle <= 0f) signFlipSpeed = 0f;
+                    }
+                    if (signFlipAngle >= 180f && !signFlipping) { otStep = 3; signDoneAt = t; signSwingVel += 70f; Sfx.Play("bell", 0.6f); }
+                }
+                else if (signDoneAt >= 0f && t - signDoneAt > 1.2f)
+                { signDoneAt = -1f; Sfx.Play("unlock", 0.5f); FinishOpenTask(); return; }
+                signFlip = signFlipAngle / 180f;
+                if (otStep <= 1 && !signHeld && signCarry <= 0f) signSwing = Mathf.MoveTowards(signSwing, 0f, 60f * dt);
+                else
+                {
+                    signSwingVel += (-55f * signSwing - 2.6f * signSwingVel) * dt;
+                    signSwing = Mathf.Clamp(signSwing + signSwingVel * dt, -38f, 38f);
+                }
+            }
+
+            // ---- cues drawn over the 3D view
+            float pulse = 0.5f + 0.5f * Mathf.Sin(t * 5f);
+            if (otStep == 0 && !shutterHeld)
+            {
+                float bob = Mathf.Abs(Mathf.Sin(t * 4f)) * 16f;
+                Cue(new Vector2(barNow.x, barNow.y - 60f - bob), "^\n" + Lang.T("HILAHIN PATAAS", "PULL UP"));
+            }
+            else if (otStep == 1)
+            {
+                float rr = 46f + 10f * pulse;
+                GUI.Box(new Rect(nailG.x - rr, nailG.y - rr, rr * 2f, rr * 2f), GUIContent.none,
+                        UiKit.Slice(new Color(1f, 0.85f, 0.3f, 0.15f + 0.15f * pulse), rr, 20, new Color(1f, 0.7f, 0.2f, 0.9f), 4f));
+                if (!signHeld) Cue(new Vector2(boardG.x, boardG.y - 90f), Lang.T("Hawakan ang karatula", "Grab the sign"));
+            }
+            else if (otStep == 2 && !signFlipping && signFlipAngle <= 0f)
+                Cue(new Vector2(boardG.x + Mathf.Sin(t * 4f) * 16f, boardG.y + 90f), "<<  " + Lang.T("I-swipe para baligtarin", "Swipe to turn it") + "  >>");
+            else if (otStep == 3)
+                Cue(new Vector2(boardG.x, boardG.y + 90f), Lang.T("Bukas na!", "We're open!"));
+        }
+
+        /// <summary>A label with a soft dark backing, readable over the 3D scene.</summary>
+        void Cue(Vector2 at, string text)
+        {
+            var st = UiKit.Label(24, Color.white, TextAnchor.MiddleCenter, true);
+            var size = st.CalcSize(new GUIContent(text));
+            var r = new Rect(at.x - size.x / 2f - 18f, at.y - size.y / 2f - 8f, size.x + 36f, size.y + 16f);
+            GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(0.15f, 0.1f, 0.06f, 0.6f), 16f, 16));
+            GUI.Label(r, text, st);
+        }
+
         string OpenTaskHint(string id)
         {
             switch (id)
@@ -146,10 +282,12 @@ namespace Carinderia
                 case "tables": return Lang.T("I-drag ang plato at kubyertos sa bawat puwesto sa mesa", "Drag the plates and cutlery to each place on the table");
                 case "gas": return otStep == 0 ? Lang.T("Ikutin ang balbula ng tangke - i-drag paikot", "Turn the tank valve - drag around it")
                                                : Lang.T("Pindutin nang matagal para sindihan ang kalan", "Hold to light the stove");
-                case "float": return Lang.T("Tap ang pera hanggang " + GameDatabase.Peso(floatTarget) + " ang laman ng kaha (o \"Ayusin mo na\")",
-                                           "Tap the money until the drawer has " + GameDatabase.Peso(floatTarget) + " (or \"Fill it for me\")");
-                default: return otStep == 0 ? Lang.T("I-drag pataas ang karatula sa sabitan", "Drag the sign up onto the hook")
-                                            : Lang.T("I-swipe pakanan para baligtarin: BUKAS!", "Swipe right to flip it: OPEN!");
+                case "float": return Lang.T("Ilagay ang " + GameDatabase.Peso(floatTarget) + " sa kaha, may barya para sa panukli",
+                                           "Put " + GameDatabase.Peso(floatTarget) + " in the drawer, with coins for change");
+                default: return otStep == 0 ? Lang.T("Hilahin pataas ang rolling door - i-drag pataas", "Drag up to roll the door up")
+                                : otStep == 1 ? Lang.T("Dalhin ang karatula sa pako", "Carry the sign up to the nail")
+                                : otStep == 2 ? Lang.T("I-swipe ang karatula: BUKAS!", "Swipe the sign to turn it: OPEN!")
+                                              : Lang.T("Bukas na ang karinderya!", "The carinderia is open!");
             }
         }
 
@@ -166,21 +304,22 @@ namespace Carinderia
                 GUI.Box(Slot(s), GUIContent.none, UiKit.Slice(new Color(1f, 1f, 1f, 0.18f), 12f, 12, new Color(1f, 1f, 1f, 0.6f), 2f));
             // the things to set out
             Rect Home(int i) => new Rect(a.x + 10f + (i % 2) * 150f, a.y + 14f + (i / 2) * 160f, 136f, 136f);
-            Texture2D Pic(int i) => WashPic(i < 2 ? "plate" : "sandok");
             int placed = 0;
             for (int i = 0; i < 4; i++)
             {
-                if (trayPlacedAt[i] >= 0) { placed++; Tex(Slot(trayPlacedAt[i]), Pic(i)); continue; }
+                if (trayPlacedAt[i] >= 0) { placed++; DrawCounterThing(Slot(trayPlacedAt[i]), i); continue; }
                 if (i == trayDragIdx) continue;
                 var h = Home(i);
                 GUI.Box(h, GUIContent.none, UiKit.Slice(UiKit.Card, 14f, 14, UiKit.CardEdge, 2f));
-                Tex(new Rect(h.x + 10f, h.y + 10f, h.width - 20f, h.height - 20f), Pic(i));
+                DrawCounterThing(new Rect(h.x + 10f, h.y + 6f, h.width - 20f, h.height - 34f), i);
+                GUI.Label(new Rect(h.x, h.yMax - 28f, h.width, 24f), i < 2 ? Lang.T("Bandehado", "Tray") : Lang.T("Sandok", "Ladle"),
+                          UiKit.Label(16, UiKit.Brown, TextAnchor.MiddleCenter, true));
                 if (e.type == EventType.MouseDown && h.Contains(e.mousePosition)) { trayDragIdx = i; otDragPos = e.mousePosition; e.Use(); Sfx.Play("tap", 0.5f); }
             }
             if (trayDragIdx >= 0)
             {
                 if (e.type == EventType.MouseDrag) { otDragPos = e.mousePosition; e.Use(); }
-                Tex(new Rect(otDragPos.x - 68f, otDragPos.y - 68f, 136f, 136f), Pic(trayDragIdx));
+                DrawCounterThing(new Rect(otDragPos.x - 60f, otDragPos.y - 50f, 120f, 100f), trayDragIdx);
                 if (e.type == EventType.MouseUp)
                 {
                     for (int s = 0; s < 4; s++)
@@ -196,6 +335,26 @@ namespace Carinderia
                 }
             }
             GUI.Label(new Rect(a.x, a.yMax - 30f, a.width * 0.4f, 30f), placed + " / 4", UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleCenter, true));
+        }
+
+        /// <summary>The steel serving tray (bandehado) or the ladle (sandok), drawn so they look like the real thing.</summary>
+        void DrawCounterThing(Rect r, int i)
+        {
+            var steel = new Color(0.78f, 0.8f, 0.84f); var dark = new Color(0.52f, 0.55f, 0.6f); var shine = new Color(1f, 1f, 1f, 0.55f);
+            if (i < 2)
+            {   // a deep rectangular steel tray, seen from above at an angle: rim, sloped sides, flat bottom
+                float w = Mathf.Min(r.width, r.height * 1.4f), h = w / 1.4f;
+                var t = new Rect(r.center.x - w / 2f, r.center.y - h / 2f, w, h);
+                GUI.Box(new Rect(t.x + 4f, t.y + 6f, t.width, t.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.18f), 10f, 10));
+                GUI.Box(t, GUIContent.none, UiKit.Slice(steel, 10f, 10, dark, 2f));
+                var bottom = new Rect(t.x + t.width * 0.14f, t.y + t.height * 0.18f, t.width * 0.72f, t.height * 0.64f);
+                GUI.Box(bottom, GUIContent.none, UiKit.Slice(new Color(0.68f, 0.7f, 0.75f), 6f, 6, dark, 1f));
+                GUI.Box(new Rect(t.x + 6f, t.y + 4f, t.width - 12f, 4f), GUIContent.none, UiKit.Slice(shine, 2f, 2));
+                return;
+            }
+            // the sandok: the same picture the cooking screen uses (Resources/CarinderiaUI/cook_sandok.png)
+            var lad = WashPic("sandok");
+            if (lad != null) GUI.DrawTexture(r, lad, ScaleMode.ScaleToFit);
         }
 
         // ---- gas
@@ -262,60 +421,82 @@ namespace Carinderia
         /// <summary>Simple version: TAP a bill or coin to drop it in the drawer, tap one in the drawer to take it
         /// back. A round target (P300 / P400 / P500), a big "kulang / sobra" line, and an "Ayusin mo na" button
         /// that puts in a good mix for you. Done as soon as it's exact.</summary>
+        /// <summary>Change you can make: the money in bills and coins of P50 and under.</summary>
+        int DrawerSmall { get { int t = 0; foreach (int v in drawer) if (v <= 50) t += v; return t; } }
+        int SmallNeeded => Mathf.Min(floatTarget, Mathf.Max(100, floatTarget / 3));
+
         void DrawFloatTask(Rect a)
         {
             int total = DrawerTotal, left = floatTarget - total;
-            // money to tap, left side: 2 columns x 3 rows of big buttons
-            float bw = Mathf.Min(150f, (a.width * 0.42f - 30f) / 2f), bh = 74f;
+            // ---- money to tap, left side: 2 columns x 3 rows (the bills and coins themselves, no labels)
+            float colW = a.width * 0.42f;
+            float bw = Mathf.Min(160f, (colW - 30f) / 2f), bh = 78f;
             for (int i = 0; i < FloatMoney.Length; i++)
             {
                 var br = new Rect(a.x + 10f + (i % 2) * (bw + 10f), a.y + 4f + (i / 2) * (bh + 10f), bw, bh);
                 bool fits = FloatMoney[i] <= left;
-                GUI.color = fits ? Color.white : new Color(1f, 1f, 1f, 0.45f);
-                if (GUI.Button(br, GUIContent.none, UiKit.Button(fits ? UiKit.Green : UiKit.Gray, 20)) && fits)
-                {
-                    drawer.Add(FloatMoney[i]);
-                    Sfx.Play("coin", 0.6f);
-                    if (DrawerTotal == floatTarget) { GUI.color = Color.white; FinishOpenTask(); return; }
-                }
+                var oldc = GUI.color;
+                GUI.color = fits ? Color.white : new Color(1f, 1f, 1f, 0.4f);
+                GUI.Box(br, GUIContent.none, UiKit.Slice(new Color(1f, 0.98f, 0.92f), 16f, 16, fits ? new Color(0.45f, 0.7f, 0.35f) : UiKit.CardEdge, 3f));
                 var pic = MoneyPic(FloatMoney[i]);
-                if (pic != null) Tex(new Rect(br.x + 8f, br.y + 8f, br.width - 16f, bh - 34f), pic);
-                GUI.Label(new Rect(br.x, br.yMax - 28f, br.width, 24f), "+" + GameDatabase.Peso(FloatMoney[i]), UiKit.Label(18, Color.white, TextAnchor.MiddleCenter, true));
-                GUI.color = Color.white;
+                if (pic != null) Tex(new Rect(br.x + 8f, br.y + 8f, br.width - 16f, br.height - 16f), pic);
+                else GUI.Label(br, GameDatabase.Peso(FloatMoney[i]), UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                GUI.color = oldc;
+                if (GUI.Button(br, GUIContent.none, GUIStyle.none) && fits) { drawer.Add(FloatMoney[i]); Sfx.Play("coin", 0.6f); }
             }
-            // the drawer, right side
-            var dr = new Rect(a.x + a.width * 0.42f + 10f, a.y + 4f, a.width * 0.58f - 20f, a.height - 120f);
+
+            // ---- the cash drawer, right side: one slot per kind of money, like a real kaha
+            var dr = new Rect(a.x + colW + 10f, a.y + 4f, a.width - colW - 20f, a.height - 150f);
             GUI.Box(dr, GUIContent.none, UiKit.Slice(new Color(0.35f, 0.24f, 0.16f), 14f, 14));
+            int slots = FloatMoney.Length;
+            float sw = (dr.width - 14f - (slots / 2 - 1) * 8f) / (slots / 2), sh = (dr.height - 22f) / 2f;
+            for (int i = 0; i < slots; i++)
+            {
+                int v = FloatMoney[i], n = 0;
+                foreach (int d in drawer) if (d == v) n++;
+                var sr = new Rect(dr.x + 7f + (i % (slots / 2)) * (sw + 8f), dr.y + 7f + (i / (slots / 2)) * (sh + 8f), sw, sh);
+                GUI.Box(sr, GUIContent.none, UiKit.Slice(new Color(0.25f, 0.17f, 0.11f), 10f, 10));
+                var pic = MoneyPic(v);
+                for (int k = 0; k < Mathf.Min(n, 5) && pic != null; k++)   // a little stack
+                    Tex(new Rect(sr.x + 6f + k * 3f, sr.y + 8f - k * 3f + 10f, sr.width - 16f, sr.height - 40f), pic);
+                if (n == 0 && pic != null) { var c = GUI.color; GUI.color = new Color(1f, 1f, 1f, 0.15f); Tex(new Rect(sr.x + 6f, sr.y + 18f, sr.width - 16f, sr.height - 40f), pic); GUI.color = c; }
+                GUI.Label(new Rect(sr.x, sr.yMax - 26f, sr.width, 24f), n > 0 ? "x" + n : "-", UiKit.Label(18, n > 0 ? Color.white : new Color(1f, 1f, 1f, 0.4f), TextAnchor.MiddleCenter, true));
+                if (n > 0 && GUI.Button(sr, GUIContent.none, GUIStyle.none)) { drawer.Remove(v); Sfx.Play("coin", 0.4f); }   // tap a slot to take one back out
+            }
             if (drawer.Count == 0)
-                GUI.Label(dr, Lang.T("Tap ang pera sa kaliwa\npara ilagay dito", "Tap the money on the left\nto put it here"), UiKit.Label(20, new Color(1f, 0.9f, 0.75f), TextAnchor.MiddleCenter));
-            int cols = Mathf.Max(1, Mathf.FloorToInt((dr.width - 16f) / 66f));
-            for (int i = 0; i < drawer.Count; i++)
-            {
-                var cr = new Rect(dr.x + 10f + (i % cols) * 66f, dr.y + 10f + (i / cols) * 42f, 62f, 36f);
-                if (cr.yMax > dr.yMax) break;
-                var pic = MoneyPic(drawer[i]);
-                if (GUI.Button(cr, pic != null ? GUIContent.none : new GUIContent(GameDatabase.Peso(drawer[i])), GUIStyle.none))
-                { drawer.RemoveAt(i); Sfx.Play("coin", 0.4f); break; }   // tap to take it back out
-                if (pic != null) Tex(cr, pic);
-            }
-            // total and what's missing
-            string status = left == 0 ? Lang.T("Sakto!", "Exact!")
-                          : left > 0 ? Lang.T("Kulang pa " + GameDatabase.Peso(left), GameDatabase.Peso(left) + " to go")
-                          : Lang.T("Sobra ng " + GameDatabase.Peso(-left) + " - tap para ilabas", GameDatabase.Peso(-left) + " too much - tap one to take it out");
-            GUI.Label(new Rect(dr.x, dr.yMax + 4f, dr.width, 34f), GameDatabase.Peso(total) + " / " + GameDatabase.Peso(floatTarget),
-                      UiKit.Label(26, left == 0 ? UiKit.DarkGreen : left < 0 ? UiKit.Red : UiKit.Brown, TextAnchor.MiddleCenter, true));
-            GUI.Label(new Rect(dr.x, dr.yMax + 36f, dr.width, 26f), status, UiKit.Label(18, left < 0 ? UiKit.Red : UiKit.Muted, TextAnchor.MiddleCenter, true));
-            // helpers, under the money buttons
+                GUI.Label(new Rect(dr.x, dr.yMax - 40f, dr.width, 34f), Lang.T("Tap ang pera sa kaliwa para ilagay", "Tap the money on the left to put it in"),
+                          UiKit.Label(17, new Color(1f, 0.9f, 0.75f), TextAnchor.MiddleCenter, true));
+
+            // ---- total, and the change rule: a drawer of only P100s can't give change
+            int small = DrawerSmall, need = SmallNeeded;
+            bool exact = left == 0, changeOk = small >= need;
+            GUI.Label(new Rect(dr.x, dr.yMax + 4f, dr.width, 32f), GameDatabase.Peso(total) + " / " + GameDatabase.Peso(floatTarget),
+                      UiKit.Label(26, exact ? UiKit.DarkGreen : left < 0 ? UiKit.Red : UiKit.Brown, TextAnchor.MiddleCenter, true));
+            string status = left > 0 ? Lang.T("Kulang pa " + GameDatabase.Peso(left), GameDatabase.Peso(left) + " to go")
+                          : left < 0 ? Lang.T("Sobra - tap ang isa sa kaha para ilabas", "Too much - tap one in the drawer to take it out")
+                          : changeOk ? Lang.T("Sakto! May panukli na.", "Exact, with change ready!")
+                          : Lang.T("Sakto, pero walang panukli! Kailangan ng " + GameDatabase.Peso(need) + " sa barya at maliliit.",
+                                   "Exact, but no change! Keep " + GameDatabase.Peso(need) + " in coins and small bills.");
+            GUI.Label(new Rect(dr.x - 10f, dr.yMax + 36f, dr.width + 20f, 44f), status,
+                      UiKit.Label(16, left < 0 || (exact && !changeOk) ? UiKit.Red : exact ? UiKit.DarkGreen : UiKit.Muted, TextAnchor.UpperCenter, true));
+            GUI.Label(new Rect(dr.x, dr.yMax + 80f, dr.width, 24f),
+                      Lang.T("Panukli (P50 pababa): ", "Change (P50 and under): ") + GameDatabase.Peso(small) + " / " + GameDatabase.Peso(need),
+                      UiKit.Label(15, changeOk ? UiKit.DarkGreen : UiKit.Muted, TextAnchor.MiddleCenter, true));
+
+            // ---- helpers under the money, and "Done" when it's right (nothing closes by itself)
             float hy = a.y + 4f + 3f * (bh + 10f) + 4f, hw = bw * 2f + 10f;
-            if (GUI.Button(new Rect(a.x + 10f, hy, hw * 0.62f, 52f), Lang.T("Ayusin mo na", "Fill it for me"), UiKit.Button(UiKit.Orange, 19)))
-            {
-                FillFloatForMe();
-                Sfx.Play("coin", 0.7f);
-                FinishOpenTask();
-                return;
-            }
-            if (drawer.Count > 0 && GUI.Button(new Rect(a.x + 10f + hw * 0.62f + 8f, hy, hw * 0.38f - 8f, 52f), Lang.T("Ulitin", "Clear"), UiKit.Button(UiKit.Gray, 18)))
+            if (GUI.Button(new Rect(a.x + 10f, hy, hw * 0.6f, 52f), Lang.T("Ayusin mo na", "Fill it for me"), UiKit.ButtonH(52f, UiKit.Orange, 18)))
+            { FillFloatForMe(); Sfx.Play("coin", 0.7f); }
+            if (drawer.Count > 0 && GUI.Button(new Rect(a.x + 10f + hw * 0.6f + 8f, hy, hw * 0.4f - 8f, 52f), Lang.T("Ulitin", "Clear"), UiKit.ButtonH(52f, UiKit.Gray, 18)))
             { drawer.Clear(); Sfx.Play("tap"); }
+            bool ready = exact && changeOk;
+            var done = new Rect(a.x + 10f, hy + 62f, hw, 60f);
+            bool prevEnabled = GUI.enabled;
+            GUI.enabled = prevEnabled && ready;
+            if (GUI.Button(done, ready ? Lang.T("Isara ang kaha", "Close the drawer") : Lang.T("Ayusin muna ang kaha", "Get the drawer right first"),
+                           UiKit.ButtonH(60f, ready ? UiKit.Green : UiKit.Gray, 18)))
+            { GUI.enabled = prevEnabled; Sfx.Play("register", 0.6f); FinishOpenTask(); return; }
+            GUI.enabled = prevEnabled;
         }
 
         /// <summary>A good starting mix for the target: a few hundreds, fifties and twenties, coins for the rest.</summary>
@@ -332,47 +513,241 @@ namespace Carinderia
             foreach (int v in FloatMoney) while (v <= left) { drawer.Add(v); left -= v; }
         }
 
-        // ---- the BUKAS sign
+        // ---- opening up: roll up the shutter, hang the sign on its nail, flip it to BUKAS
+        // Read straight from the pointer every frame (like the wash chore): on phones / the browser, touch drags
+        // don't always arrive as GUI drag events, which is why the old sign couldn't be dragged.
+        const float SignW = 300f, SignH = 118f, SignString = 56f, SignSnap = 60f;
+        Vector2 signPos;                    // where the two strings meet (the loop that goes on the nail)
+        Vector2 signGrab;                   // finger offset while holding the sign
+        bool signHeld, signHung, signPrevHeld, signFlipping;
+        float signSwing, signSwingVel;      // the sign swinging on its string (degrees)
+        float signFlipAngle, signFlipStartX, signFlipStartAngle, signFlipSpeed;
+        float shutterVel, shutterGrabY, shutterGrabLift, shutterRattle;
+        bool shutterHeld;
+        float signDoneAt;
+
+        void ResetSignTask()
+        {
+            signLift = 0f; signFlip = 0f; signFlipAngle = 0f; signFlipSpeed = 0f;
+            signHeld = signHung = signFlipping = shutterHeld = false;
+            signPrevHeld = true;            // a finger still down from tapping the checklist doesn't count as a grab
+            signSwing = -7f; signSwingVel = 0f; shutterVel = 0f; shutterRattle = 0f;
+            signPos = new Vector2(-9999f, 0f);   // placed on the first frame (needs the panel's rect)
+            signCarry = 0f;
+            signDoneAt = -1f;
+        }
+
+        bool SignPointer(out Vector2 p, out bool pressed, out bool held)
+        {
+            p = default; pressed = held = false;
+            if (!TapInput.Pointer(out Vector2 sp, out _, out bool h, out _)) return false;
+            p = GUIUtility.ScreenToGUIPoint(new Vector2(sp.x, Screen.height - sp.y));
+            held = h; pressed = h && !signPrevHeld; signPrevHeld = h;
+            return true;
+        }
+
+        static Matrix4x4 SignAbout(Vector2 p, float deg, float sx = 1f)
+            => Matrix4x4.Translate(p) * Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0f, 0f, deg), new Vector3(sx, 1f, 1f)) * Matrix4x4.Translate(-(Vector3)p);
+
+        void SignLine(Vector2 p1, Vector2 p2, float th, Color c)
+        {
+            var d = p2 - p1; var m = GUI.matrix;
+            GUI.matrix = m * SignAbout(p1, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+            GUI.DrawTexture(new Rect(p1.x, p1.y - th / 2f, d.magnitude, th), Solid(c));
+            GUI.matrix = m;
+        }
+
         void DrawSignTask(Rect a)
         {
             var e = Event.current;
-            var hook = new Vector2(a.center.x, a.y + 20f);
-            GUI.DrawTexture(new Rect(hook.x - 120f, hook.y - 6f, 240f, 8f), Solid(UiKit.Wood));
-            GUI.DrawTexture(new Rect(hook.x - 4f, hook.y, 8f, 24f), Solid(new Color(0.5f, 0.5f, 0.52f)));
-            float sw = 300f, sh = 120f;
-            float lowY = a.yMax - sh - 10f, highY = hook.y + 30f;
-            float sy = Mathf.Lerp(lowY, highY, signLift);
-            var sr = new Rect(hook.x - sw / 2f, sy, sw, sh);
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f), t = Time.unscaledTime;
+            var nail = new Vector2(a.center.x + 90f, a.y + 40f);
+            var rest = new Vector2(a.x + 30f + SignW / 2f, a.yMax - 16f - SignH - SignString);
+            if (signPos.x < -9000f) signPos = rest;
+
+            // keep the panel's taps to ourselves (the work is done from the polled pointer below)
+            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag || e.type == EventType.MouseUp) && a.Contains(e.mousePosition)) e.Use();
+
+            // ---------------- input + physics, once a frame
+            if (e.type == EventType.Repaint && SignPointer(out Vector2 p, out bool pressed, out bool held))
+            {
+                if (otStep == 0)
+                {   // the rolling door: drag it up; let go past halfway and it rolls the rest itself, else it drops
+                    float doorBottom = a.yMax - a.height * signLift;
+                    if (pressed && a.Contains(p) && p.y < doorBottom + 30f) { shutterHeld = true; shutterGrabY = p.y; shutterGrabLift = signLift; }
+                    if (shutterHeld && held)
+                    {
+                        float before = signLift;
+                        signLift = Mathf.Clamp01(shutterGrabLift + (shutterGrabY - p.y) / (a.height * 0.85f));
+                        shutterRattle += Mathf.Abs(signLift - before) * a.height;
+                    }
+                    else
+                    {
+                        if (shutterHeld) { shutterHeld = false; shutterVel = signLift > 0.45f ? 0.6f : 0f; }
+                        if (signLift > 0.45f) { shutterVel += 3f * dt; signLift += shutterVel * dt; }
+                        else if (signLift > 0f)
+                        {
+                            shutterVel -= 4f * dt; signLift += shutterVel * dt;
+                            if (signLift <= 0f) { signLift = 0f; shutterVel = 0f; Sfx.Play("tap", 0.6f); }   // clank
+                        }
+                        if (signLift > 0f) shutterRattle += Mathf.Abs(shutterVel) * dt * a.height;
+                    }
+                    if (shutterRattle > 26f) { shutterRattle = 0f; Sfx.Play("tap", 0.22f); }
+                    if (signLift >= 1f) { signLift = 1f; otStep = 1; Sfx.Play("unlock", 0.5f); }
+                }
+                else if (otStep == 1)
+                {   // pick the sign up off the floor and hang its string on the nail
+                    var hit = new Rect(signPos.x - SignW / 2f - 24f, signPos.y - 10f, SignW + 48f, SignString + SignH + 34f);
+                    if (pressed && hit.Contains(p)) { signHeld = true; signGrab = signPos - p; Sfx.Play("tap", 0.4f); }
+                    if (signHeld && held)
+                    {
+                        var to = p + signGrab;
+                        float vx = (to.x - signPos.x) / Mathf.Max(dt, 0.001f);
+                        signPos = to;
+                        signSwingVel += -vx * 0.9f * dt * 60f * 0.02f;   // carrying it makes it swing
+                        if (Vector2.Distance(signPos, nail) < SignSnap)
+                        {
+                            signPos = nail; signHeld = false; signHung = true; otStep = 2;
+                            signSwingVel += 60f; Sfx.Play("serve", 0.5f);
+                        }
+                    }
+                    else
+                    {
+                        signHeld = false;
+                        signPos = Vector2.MoveTowards(signPos, rest, 1100f * dt);   // let go: it drops back down
+                    }
+                }
+                else if (otStep == 2)
+                {   // swipe across it to turn it round: past halfway (or a quick flick) and it turns to BUKAS
+                    if (pressed && a.Contains(p)) { signFlipping = true; signFlipStartX = p.x; signFlipStartAngle = signFlipAngle; signFlipSpeed = 0f; }
+                    if (signFlipping && held)
+                    {
+                        float before = signFlipAngle;
+                        signFlipAngle = Mathf.Clamp(signFlipStartAngle + Mathf.Abs(p.x - signFlipStartX) * 0.75f, 0f, 180f);
+                        signFlipSpeed = (signFlipAngle - before) / Mathf.Max(dt, 0.001f);
+                        signSwingVel += (signFlipAngle - before) * 0.15f;
+                    }
+                    else
+                    {
+                        if (signFlipping) { signFlipping = false; signFlipSpeed = signFlipAngle >= 90f || signFlipSpeed > 500f ? 1f : 0f; }
+                        bool toOpen = signFlipSpeed > 0f;
+                        signFlipAngle = Mathf.MoveTowards(signFlipAngle, toOpen ? 180f : 0f, (toOpen ? 620f : 380f) * dt);
+                        if (signFlipAngle <= 0f) signFlipSpeed = 0f;
+                    }
+                    if (signFlipAngle >= 180f && !signFlipping)
+                    { otStep = 3; signDoneAt = t; signSwingVel += 70f; Sfx.Play("bell", 0.6f); }
+                }
+                else if (signDoneAt >= 0f && t - signDoneAt > 1.0f)
+                {   // let it swing a moment so you see BUKAS, then done
+                    signDoneAt = -1f; Sfx.Play("unlock", 0.5f); FinishOpenTask(); return;
+                }
+                signFlip = signFlipAngle / 180f;
+                float restToNail = Mathf.Max(1f, Vector2.Distance(rest, nail));
+                signCarry = signHung ? 1f : Mathf.Clamp01(1f - Vector2.Distance(signPos, nail) / restToNail);   // the 3D sign follows
+
+                // the swing: a damped pendulum (leans against the wall while it's on the floor)
+                if (otStep <= 1 && !signHeld) signSwing = Mathf.MoveTowards(signSwing, -7f, 60f * dt);
+                else
+                {
+                    signSwingVel += (-55f * signSwing - 2.6f * signSwingVel) * dt;
+                    signSwing = Mathf.Clamp(signSwing + signSwingVel * dt, -38f, 38f);
+                }
+            }
+
+            // ---------------- drawing
+            // the wall: painted hollow blocks
+            GUI.Box(a, GUIContent.none, UiKit.Slice(new Color(0.93f, 0.88f, 0.76f), 14f, 14));
+            var joint = new Color(0.7f, 0.64f, 0.52f, 0.45f);
+            for (float y = a.y + 44f, row = 0; y < a.yMax - 14f; y += 44f, row++)
+            {
+                GUI.DrawTexture(new Rect(a.x + 6f, y, a.width - 12f, 2f), Solid(joint));
+                for (float x = a.x + (row % 2 == 0 ? 60f : 120f); x < a.xMax - 10f; x += 120f)
+                    GUI.DrawTexture(new Rect(x, y - 42f, 2f, 42f), Solid(joint));
+            }
+            GUI.DrawTexture(new Rect(a.x + 4f, a.yMax - 16f, a.width - 8f, 12f), Solid(UiKit.Wood));   // the counter ledge
+            // the nail (glows to show where the sign goes)
+            if (otStep == 1)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(t * 5f), rr = SignSnap * (0.8f + 0.2f * pulse);
+                GUI.Box(new Rect(nail.x - rr, nail.y - rr, rr * 2f, rr * 2f), GUIContent.none,
+                        UiKit.Slice(new Color(1f, 0.85f, 0.3f, 0.12f + 0.12f * pulse), rr, 20, new Color(1f, 0.7f, 0.2f, 0.7f), 3f));
+            }
+            GUI.Box(new Rect(nail.x - 7f, nail.y - 5f, 14f, 14f), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.25f), 7f, 7));
+            GUI.Box(new Rect(nail.x - 7f, nail.y - 7f, 14f, 14f), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.56f, 0.6f), 7f, 7, new Color(0.3f, 0.3f, 0.33f), 2f));
+
+            // the sign
+            {
+                var m = GUI.matrix;
+                GUI.matrix = m * SignAbout(signPos, signSwing);
+                float cos = Mathf.Cos(signFlipAngle * Mathf.Deg2Rad), aw = Mathf.Abs(cos);
+                bool open = cos < 0f;
+                var board = new Rect(signPos.x - SignW / 2f, signPos.y + SignString, SignW, SignH);
+                float hx = (SignW / 2f - 26f) * aw;
+                var holeL = new Vector2(signPos.x - hx, board.y + 14f); var holeR = new Vector2(signPos.x + hx, board.y + 14f);
+                var str = new Color(0.33f, 0.24f, 0.15f);
+                SignLine(signPos, holeL, 3f, str); SignLine(signPos, holeR, 3f, str);
+                // shadow on the wall
+                var shadow = new Rect(signPos.x - SignW * Mathf.Max(aw, 0.04f) / 2f + 8f, board.y + 10f, SignW * Mathf.Max(aw, 0.04f), SignH);
+                GUI.Box(shadow, GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.18f), 12f, 12));
+                // the board itself, squeezed sideways as it turns
+                GUI.matrix = GUI.matrix * SignAbout(board.center, 0f, Mathf.Max(aw, 0.03f));
+                var frame = new Color(0.48f, 0.3f, 0.16f);
+                GUI.Box(board, GUIContent.none, UiKit.Slice(aw < 0.12f ? frame * 0.8f : frame, 12f, 12, new Color(0.3f, 0.18f, 0.08f), 2f));
+                var face = new Rect(board.x + 10f, board.y + 26f, board.width - 20f, board.height - 36f);
+                Color paint = open ? new Color(0.16f, 0.55f, 0.27f) : new Color(0.8f, 0.17f, 0.13f);
+                GUI.Box(face, GUIContent.none, UiKit.Slice(paint, 8f, 8, new Color(1f, 0.96f, 0.85f), 3f));
+                GUI.Label(new Rect(face.x, face.y - 2f, face.width, face.height - 18f), open ? "BUKAS" : "SARADO", UiKit.Label(42, Color.white, TextAnchor.MiddleCenter, true));
+                GUI.Label(new Rect(face.x, face.yMax - 26f, face.width, 22f), open ? Lang.T("Kain na po!", "Come in and eat!") : Lang.T("Balik po mamaya", "Please come back later"),
+                          UiKit.Label(15, new Color(1f, 0.95f, 0.8f), TextAnchor.MiddleCenter, true));
+                foreach (float hxs in new[] { board.x + 26f, board.xMax - 26f })   // the string holes
+                    GUI.Box(new Rect(hxs - 5f, board.y + 9f, 10f, 10f), GUIContent.none, UiKit.Slice(new Color(0.2f, 0.12f, 0.05f), 5f, 5));
+                GUI.matrix = m;
+            }
+
+            // the rolling door, over everything until it's up
+            float housingH = 22f;
             if (otStep == 0)
             {
-                if (e.type == EventType.MouseDown && sr.Contains(e.mousePosition)) { otDragging = true; otDragPos = e.mousePosition; e.Use(); }
-                else if (e.type == EventType.MouseDrag && otDragging)
+                float doorH = (a.height - housingH) * (1f - signLift);
+                if (doorH > 1f)
                 {
-                    signLift = Mathf.Clamp01(signLift + (otDragPos.y - e.mousePosition.y) / (lowY - highY));
-                    otDragPos = e.mousePosition;
-                    e.Use();
-                    if (signLift >= 0.97f) { signLift = 1f; otStep = 1; otDragging = false; Sfx.Play("tap"); }
+                    var door = new Rect(a.x + 4f, a.y + housingH, a.width - 8f, doorH);
+                    GUI.BeginGroup(door);
+                    var c1 = new Color(0.66f, 0.68f, 0.7f); var c2 = new Color(0.54f, 0.56f, 0.59f);
+                    int k = 0;
+                    for (float y = door.height; y > -18f; y -= 18f, k++)
+                    {
+                        GUI.DrawTexture(new Rect(0f, y - 18f, door.width, 18f), Solid(k % 2 == 0 ? c1 : c2));
+                        GUI.DrawTexture(new Rect(0f, y - 18f, door.width, 2f), Solid(new Color(1f, 1f, 1f, 0.25f)));
+                    }
+                    GUI.DrawTexture(new Rect(0f, door.height - 16f, door.width, 16f), Solid(new Color(0.32f, 0.33f, 0.36f)));   // bottom bar
+                    var handle = new Rect(door.width / 2f - 45f, door.height - 34f, 90f, 22f);
+                    GUI.Box(handle, GUIContent.none, UiKit.Slice(new Color(0.22f, 0.22f, 0.24f), 10f, 10));
+                    GUI.Box(new Rect(handle.x + 12f, handle.y + 6f, handle.width - 24f, 10f), GUIContent.none, UiKit.Slice(new Color(0.66f, 0.68f, 0.7f), 5f, 5));
+                    if (!shutterHeld && signLift < 0.05f)
+                    {   // a bouncing "pull up" cue
+                        float bob = Mathf.Abs(Mathf.Sin(t * 4f)) * 14f;
+                        GUI.Label(new Rect(0f, door.height - 110f - bob, door.width, 60f), "^\n" + Lang.T("HILAHIN PATAAS", "PULL UP"),
+                                  UiKit.Label(24, Color.white, TextAnchor.MiddleCenter, true));
+                    }
+                    GUI.EndGroup();
                 }
-                else if (e.type == EventType.MouseUp) otDragging = false;
             }
-            else
+            // the box the door rolls into
+            GUI.Box(new Rect(a.x, a.y, a.width, housingH), GUIContent.none, UiKit.Slice(new Color(0.4f, 0.41f, 0.44f), 8f, 8));
+
+            // cues for the other steps
+            if (otStep == 1 && !signHeld)
+                GUI.Label(new Rect(signPos.x - SignW / 2f, signPos.y - 34f, SignW, 30f), Lang.T("Hawakan at iakyat sa pako", "Grab it and hang it on the nail"),
+                          UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter, true));
+            if (otStep == 2 && !signFlipping && signFlipAngle <= 0f)
             {
-                if (e.type == EventType.MouseDown && a.Contains(e.mousePosition)) { otDragging = true; otDragPos = e.mousePosition; e.Use(); }
-                else if (e.type == EventType.MouseDrag && otDragging)
-                {
-                    signFlip = Mathf.Clamp01(signFlip + Mathf.Max(0f, e.mousePosition.x - otDragPos.x) / 260f);
-                    otDragPos = e.mousePosition;
-                    e.Use();
-                    if (signFlip >= 1f) { otDragging = false; Sfx.Play("unlock", 0.6f); FinishOpenTask(); }
-                }
-                else if (e.type == EventType.MouseUp) otDragging = false;
+                float nudge = Mathf.Sin(t * 4f) * 16f;
+                GUI.Label(new Rect(nail.x - 200f + nudge, nail.y + SignString + SignH + 20f, 400f, 34f), "<<  " + Lang.T("I-swipe para baligtarin", "Swipe to turn it") + "  >>",
+                          UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleCenter, true));
             }
-            if (otStep == 1) GUI.DrawTexture(new Rect(hook.x - 2f, hook.y + 20f, 4f, sy - hook.y - 20f), Solid(new Color(0.4f, 0.3f, 0.2f)));
-            float sx = Mathf.Abs(Mathf.Cos(signFlip * Mathf.PI));   // flipping over
-            bool open = signFlip > 0.5f;
-            var face = new Rect(hook.x - sw * sx / 2f, sy, Mathf.Max(4f, sw * sx), sh);
-            GUI.Box(face, GUIContent.none, UiKit.Slice(open ? UiKit.DarkGreen : UiKit.Red, 14f, 14, Color.white, 4f));
-            if (sx > 0.3f) GUI.Label(face, open ? "BUKAS" : "SARADO", UiKit.Label(44, Color.white, TextAnchor.MiddleCenter, true));
+            if (otStep == 3)
+                GUI.Label(new Rect(a.x, a.yMax - 64f, a.width * 0.4f, 44f), Lang.T("Bukas na!", "We're open!"), UiKit.Label(30, UiKit.DarkGreen, TextAnchor.MiddleCenter, true));
         }
     }
 }

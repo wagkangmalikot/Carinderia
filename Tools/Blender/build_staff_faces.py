@@ -58,7 +58,7 @@ def headwear(p, role, hz):
     h = B._HeadSpace(p, hz)
     HR, HZ = B.PROTO_HR, B.PROTO_HZ
     cap = C["peach"]
-    if role == "Waiter":      # no hat: neat hair; the "cap" colour is the bow tie
+    if role in ("Waiter", "Cleaner", "Stocker"):   # no headwear: their own hair shows (the waiter's "cap" colour is the bow tie)
         return
     if role == "Cook":        # chef's toque: pleated band and a big puffy top
         h.cyl(HR * 0.9, 0.11, (0, 0.03, HZ + 0.21), cap, r_top=HR * 0.95, seg=32, rot=(-0.22, 0, 0))
@@ -97,7 +97,7 @@ def build(mat, coll, role):
     r = ROLES[role]
     p = Part()
     with _BigHead():
-        B.person(p, C[r["skin"]], C["lavender"], C["navy"], C[r["hair"]], hair_style=r["hair_style"], hat=role == "Cleaner",
+        B.person(p, C[r["skin"]], C["lavender"], C["navy"], C[r["hair"]], hair_style=r["hair_style"], hat=False,
                  iris=r["iris"], eyes=None, mouth_style=r["mouth"], face=STAFF_FACE)
         tz, hz = B.TORSO_C, B.HEAD_Z
         headwear(p, role, hz)
@@ -105,21 +105,86 @@ def build(mat, coll, role):
         waiter_outfit(p, tz)
         body = p.to_object("Staff_" + role, mat, coll=coll)
         return body, face_meshes(mat, coll, r)
-    p.on("Spine").box((0.30, 0.03, 0.40), (0, -0.205, tz - 0.06), C["mint"], rnd=0.05)        # apron (rounded)
-    p.box((0.14, 0.02, 0.08), (0, -0.218, tz - 0.17), C["mint"], rnd=0.02)                     # apron pocket
-    for sx in (-1, 1):                                                                           # little heart patch
-        p.sphere(0.018, (sx * 0.011, -0.232, tz - 0.155), C["sign_red"], scale=(1, 0.5, 1), seg=10, rings=8)
-    p.sphere(0.017, (0, -0.232, tz - 0.172), C["sign_red"], scale=(1, 0.5, 1.15), seg=10, rings=8, rot=(0, math.pi / 4, 0))
-    p.box((0.34, 0.02, 0.035), (0, -0.19, tz + 0.12), C["steel_dark"], rnd=0.01)                # apron tie
+    apron(p, tz)
     if role == "Cleaner":
         p.on("Arm.L").cyl(0.018, 0.92, (0.33, -0.05, 0.52), C["wood"], seg=6)
         p.box((0.24, 0.07, 0.11), (0.33, -0.05, 0.07), C["butter"], rnd=0.02)
     elif role == "Stocker":
         p.on("Arm.R").box((0.13, 0.02, 0.17), (-0.25, -0.12, tz - 0.12), C["steel"], rnd=0.01)
-    else:
-        p.on("Arm.L").box((0.035, 0.035, 0.30), (0.28, -0.1, tz - 0.12), C["wood"], rot=(0.4, 0, 0), rnd=0.01)
+    # (the cook used to hold a wooden sandok; it read as a stick, so the hands are free now)
     body = p.to_object("Staff_" + role, mat, coll=coll)
     return body, face_meshes(mat, coll, r)
+
+
+def _shell(p, ci, z0, z1, r0, r1, half0, half1, thick=0.012, na=14, nz=6, bulge=0.0):
+    """A thin curved panel hugging the body front (facing -Y): from height z0 (radius r0, half-width angle half0)
+    to z1 (r1, half1). Made as a real slab (outer + inner surface + edges) so it reads as cloth, not a flat card.
+    bulge: a little sag outwards in the middle of the height (a soft fabric belly)."""
+    bm = p.bm
+    def ring(off):
+        rows = []
+        for j in range(nz + 1):
+            t = j / nz
+            z = z0 + (z1 - z0) * t
+            r = r0 + (r1 - r0) * t + bulge * math.sin(t * math.pi) - off
+            half = half0 + (half1 - half0) * t
+            row = []
+            for i in range(na + 1):
+                a = -half + 2 * half * i / na
+                row.append(bm.verts.new((r * math.sin(a), -r * math.cos(a), z)))
+            rows.append(row)
+        return rows
+    out, inn = ring(0.0), ring(thick)
+    faces = []
+    for j in range(nz):
+        for i in range(na):
+            faces.append(bm.faces.new((out[j][i], out[j][i + 1], out[j + 1][i + 1], out[j + 1][i])))
+            faces.append(bm.faces.new((inn[j][i], inn[j + 1][i], inn[j + 1][i + 1], inn[j][i + 1])))
+    for j in range(nz):        # side edges
+        for i in (0, na):
+            q = (out[j][i], out[j + 1][i], inn[j + 1][i], inn[j][i])
+            faces.append(bm.faces.new(q if i == 0 else q[::-1]))
+    for j in (0, nz):          # top / bottom edges
+        for i in range(na):
+            q = (out[j][i], inn[j][i], inn[j][i + 1], out[j][i + 1])
+            faces.append(bm.faces.new(q if j == 0 else q[::-1]))
+    verts = [v for row in out + inn for v in row]
+    return p._finish(verts, ci, (0, 0, 0), (0, 0, 0), (1, 1, 1))
+
+
+def apron(p, tz):
+    """A cloth apron that wraps the body: a bib over the chest, a skirt that flares over the hips, a strap
+    round the neck, waist ties with a bow at the back, a curved pocket with a heart patch. Apron colour = "mint"."""
+    ap, tie = C["mint"], C["mint"]
+    p.on("Spine")
+    torso_r = lambda z: 0.2 + (0.182 - 0.2) * ((z - (tz - 0.194)) / 0.368)   # the shirt cylinder's radius
+    z_waist = tz - 0.165
+    # bib: chest panel, a little narrower at the top
+    _shell(p, ap, z_waist, tz + 0.13, torso_r(z_waist) + 0.014, torso_r(tz + 0.13) + 0.012, 0.62, 0.5, nz=5)   # clears the shirt buttons
+    # skirt: from the waist over the hips and thighs, flaring out, with a soft sag
+    _shell(p, ap, tz - 0.36, z_waist + 0.01, 0.245, torso_r(z_waist) + 0.008, 1.2, 1.05, nz=6, bulge=0.006)
+    # hem: a slightly thicker rolled edge at the bottom of the skirt
+    _shell(p, ap, tz - 0.372, tz - 0.348, 0.252, 0.249, 1.22, 1.21, thick=0.02, nz=1)
+    # waist ties: a band all round, and a bow with two tails at the back
+    p.cyl(torso_r(z_waist) + 0.024, 0.034, (0, 0, z_waist), tie, seg=28, caps=False)   # covers the belt buckle
+    for sx in (-1, 1):
+        p.sphere(0.045, (sx * 0.05, 0.215, z_waist), tie, scale=(1.15, 0.45, 0.7), seg=14, rings=8, rot=(0, sx * 0.35, 0))
+        p.box((0.03, 0.012, 0.13), (sx * 0.035, 0.212, z_waist - 0.08), tie, rot=(0, sx * 0.25, 0), rnd=0.005)
+    p.sphere(0.022, (0, 0.222, z_waist), tie, scale=(1, 0.6, 1), seg=10, rings=6)                    # knot
+    # neck strap: from the bib's top corners up over the collar
+    top = tz + 0.13
+    bx = math.sin(0.5) * (torso_r(top) + 0.012)
+    by = -math.cos(0.5) * (torso_r(top) + 0.012)
+    for sx in (-1, 1):
+        p.box((0.03, 0.012, 0.09), (sx * bx * 0.85, by + 0.03, top + 0.04), tie, rot=(0.35, 0, -sx * 0.35), rnd=0.005)
+    p.cyl(0.085, 0.022, (0, 0.0, tz + 0.2), tie, seg=20, caps=False, rot=(-0.25, 0, 0))              # loop round the neck
+    # pocket: a curved patch on the skirt with a stitched top edge, and the little heart
+    _shell(p, ap, tz - 0.27, tz - 0.19, 0.252, 0.249, 0.36, 0.36, thick=0.008, na=6, nz=2)
+    _shell(p, C["cream_white"], tz - 0.196, tz - 0.188, 0.258, 0.257, 0.36, 0.36, thick=0.004, na=6, nz=1)   # stitch line
+    hz = tz - 0.23
+    for sx in (-1, 1):
+        p.sphere(0.017, (sx * 0.011, -0.257, hz + 0.012), C["sign_red"], scale=(1, 0.5, 1), seg=10, rings=8)
+    p.sphere(0.016, (0, -0.257, hz - 0.004), C["sign_red"], scale=(1, 0.5, 1.15), seg=10, rings=8, rot=(0, math.pi / 4, 0))
 
 
 def face_meshes(mat, coll, r):

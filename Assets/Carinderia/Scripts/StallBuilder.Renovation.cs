@@ -39,7 +39,11 @@ namespace Carinderia
             var t = renovation.transform;
             RenoFloorArea(t, -3.85f, 3.85f, -3.95f, 3.82f, 16, 16);
             RenoPanel(t, new Vector3(0f, 0f, 3.8f), new Vector3(7.64f, 0f, 0.03f));     // back wall
-            RenoPanel(t, new Vector3(-3.8f, 0f, 0f), new Vector3(0.03f, 0f, 7.6f));     // left wall
+            {   // left wall, with a gap for the door into the bodega
+                float g0 = KitchenDoorZ - KitchenDoorW / 2f, g1 = KitchenDoorZ + KitchenDoorW / 2f;
+                RenoPanel(t, new Vector3(-3.8f, 0f, (-3.8f + g0) / 2f), new Vector3(0.03f, 0f, g0 + 3.8f));
+                RenoPanel(t, new Vector3(-3.8f, 0f, (g1 + 3.8f) / 2f), new Vector3(0.03f, 0f, 3.8f - g1));
+            }
             RenoPanel(t, new Vector3(3.8f, 0f, 0f), new Vector3(0.03f, 0f, 7.6f));      // right wall
 
             // Window on the back wall, between the menu board and the clock (above the stoves).
@@ -63,6 +67,7 @@ namespace Carinderia
             }
             SetSignName(SaveData.DefaultStoreName);
             renovation.SetActive(false);
+            BuildStarterSign();
 
             // ---- annex (shown when it's built) ----
             if (!HasAnnexSite) return;
@@ -100,8 +105,58 @@ namespace Carinderia
         }
 
         /// <summary>The store name on the signboard. Long names get smaller letters so they still fit the board.</summary>
+        // ---- The store's name out front from day 1 (before the renovation's wooden board): a hand-painted plywood
+        //      board, which becomes a printed tarp once you buy the Tarp sign. Replaces the model's own tarp.
+        GameObject starterSign, starterPlywood, starterTarp;
+        TextMesh starterText;
+        bool starterIsTarp;
+
+        void BuildStarterSign()
+        {
+            starterSign = new GameObject("Store sign (starter)");
+            starterSign.transform.SetParent(root, false);
+            var st = starterSign.transform;
+            starterPlywood = new GameObject("Plywood");
+            starterPlywood.transform.SetParent(st, false);
+            var ply = ABox("Plywood sign", new Vector3(0f, 2.42f, -4.08f), new Vector3(3.4f, 0.56f, 0.05f), new Color(0.93f, 0.86f, 0.7f), starterPlywood.transform);
+            ABox("Plywood edge", new Vector3(0f, 2.42f, -4.06f), new Vector3(3.52f, 0.66f, 0.03f), new Color(0.6f, 0.42f, 0.26f), starterPlywood.transform);
+            starterTarp = new GameObject("Tarp");
+            starterTarp.transform.SetParent(st, false);
+            ABox("Tarp sign", new Vector3(0f, 2.42f, -4.08f), new Vector3(4.8f, 0.72f, 0.04f), new Color(0.98f, 0.84f, 0.22f), starterTarp.transform);
+            ABox("Tarp stripe (ink)", new Vector3(0f, 2.12f, -4.105f), new Vector3(4.8f, 0.08f, 0.01f), new Color(0.85f, 0.2f, 0.15f), starterTarp.transform);
+            starterText = SignText(ply.transform, 0.06f);
+            if (starterText != null)
+            {
+                starterText.color = new Color(0.7f, 0.12f, 0.1f);
+                starterText.transform.localPosition = new Vector3(0f, 0f, -1.4f);   // in front of the tarp too
+                signTexts.Add(starterText.gameObject);
+            }
+            starterTarp.SetActive(false);
+        }
+
+        /// <summary>Which early sign shows (none once renovated) and its lettering.</summary>
+        void ApplyStarterSign(SaveData d)
+        {
+            if (starterSign == null) return;
+            starterIsTarp = d.hasSignage;
+            starterSign.SetActive(!RenovationShown && !RestaurantShown);
+            starterPlywood.SetActive(true);   // holds the lettering; the tarp hangs right behind it
+            var plyR = starterPlywood.GetComponentsInChildren<Renderer>(true);
+            foreach (var r in plyR) r.enabled = !starterIsTarp;
+            starterTarp.SetActive(starterIsTarp);
+            if (starterText != null)
+            {
+                starterText.text = d.StoreName;
+                float scale = (starterIsTarp ? 0.07f : 0.06f) * Mathf.Min(1f, (starterIsTarp ? 15f : 13f) / Mathf.Max(1, d.StoreName.Length));
+                Vector3 s = starterText.transform.parent.localScale;
+                starterText.transform.localScale = new Vector3(scale / s.x, scale / s.y, scale / s.z);
+                foreach (var r in starterText.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+            }
+        }
+
         public void SetSignName(string name)
         {
+            if (starterText != null && name != null && GameManager.Instance != null && GameManager.Instance.Data != null) ApplyStarterSign(GameManager.Instance.Data);
             if (renoSignText == null || name == null) return;
             renoSignText.text = name;
             SetRestoSign(name);
@@ -119,6 +174,7 @@ namespace Carinderia
             foreach (var g in signTexts) if (g != null) g.SetActive(v == CameraView.Overview);
             bool boardOk = v != CameraView.Counter && v != CameraView.Cashier;
             if (renoBoard != null) renoBoard.SetActive(boardOk && !RestaurantShown);
+            if (starterSign != null) starterSign.SetActive(boardOk && !RenovationShown && !RestaurantShown);   // also blocks the counter close-up
             if (restoBoard != null) restoBoard.SetActive(boardOk && RestaurantShown);   // the restaurant's lit board replaces it
             if (restoFront != null) restoFront.SetActive(RestaurantShown && (v == CameraView.Overview || v == CameraView.Storage));   // awning + sign block the close-ups
             if (renoSignText != null) renoSignText.gameObject.SetActive(v == CameraView.Overview && !RestaurantShown);
@@ -130,7 +186,8 @@ namespace Carinderia
             RenovationShown = d.renovated && renovation != null;
             if (renovation != null) renovation.SetActive(d.renovated);
             if (annexRenovation != null) annexRenovation.SetActive(d.renovated && d.AnyExtension);
-            if (sign != null) sign.SetActive(d.hasSignage && !RenovationShown);   // the signboard replaces the tarp
+            if (sign != null) sign.SetActive(starterSign == null && d.hasSignage && !RenovationShown);   // our own sign (with the store name) replaces the model's tarp
+            ApplyStarterSign(d);
             WarmFurniture(d);
         }
     }

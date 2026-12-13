@@ -25,6 +25,9 @@ namespace Carinderia
         Vector2 chorePointer = new Vector2(-999f, -999f);
         bool choreDragging;
         int washTotal, washDone;
+        // the rag leaves a wet streak where it went; the broom pushes the dirt along
+        readonly List<Vector3> wipeTrail = new List<Vector3>();   // x, y, time
+        Rect choreDustpan;
         const float RinseSeconds = 0.9f;
 
         static readonly Dictionary<string, Texture2D> washPics = new Dictionary<string, Texture2D>();
@@ -156,6 +159,10 @@ namespace Carinderia
             bool twoStep = plate || rice;
             float pw = Mathf.Min(900f, w - 60f), ph = 600f;
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f + 20f, pw, ph);
+            if (TaskDocked && IsChoreTask(openTaskDoing))
+            {   // a morning sweep / wipe: dock right, the camera shows the real spot on the left
+                r = TaskDockRect(w, ph); r.height = ph; pw = r.width;
+            }
             string title = plate ? Lang.T("Hugasan", "Wash the dishes") : rice ? Lang.T("Magsaing", "Cook rice") : choreKind == ChoreKind.Table ? Lang.T("Punasan ang mesa", "Wipe the table") : Lang.T("Walisin", "Sweep");
             string sub = plate ? Lang.T("Pinggan ", "Plate ") + Mathf.Min(washDone + 1, washTotal) + Lang.T(" ng ", " of ") + washTotal
                                : Lang.T("I-drag ang daliri sa dumi", "Drag your finger over the mess");
@@ -188,20 +195,50 @@ namespace Carinderia
                 }
             }
             else if (choreKind == ChoreKind.Table)
-            {
-                var top = new Rect(stage.x + 40f, stage.y + 30f, stage.width - 80f, stage.height - 60f);
-                GUI.Box(top, GUIContent.none, UiKit.Slice(new Color(0.78f, 0.56f, 0.36f), 26f, 26, new Color(0.55f, 0.36f, 0.2f), 4f));
-                for (int i = 1; i < 6; i++)   // wood grain
-                    GUI.DrawTexture(new Rect(top.x + 20f, top.y + i * top.height / 6f, top.width - 40f, 2f), Solid(new Color(0.66f, 0.45f, 0.27f)));
+            {   // the carinderia table: red-and-white checkered vinyl over the wood, like the 3D ones
+                var top = new Rect(stage.x + 30f, stage.y + 22f, stage.width - 60f, stage.height - 44f);
+                GUI.Box(new Rect(top.x + 6f, top.y + 10f, top.width, top.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.18f), 18f, 18));
+                GUI.Box(top, GUIContent.none, UiKit.Slice(new Color(0.98f, 0.95f, 0.92f), 14f, 14));
+                float sq = 34f;
+                GUI.BeginGroup(top);
+                for (float gx = 0; gx < top.width; gx += sq)
+                    for (float gy = 0; gy < top.height; gy += sq)
+                    {
+                        int k = ((int)(gx / sq) + (int)(gy / sq)) % 2;
+                        if (k == 0) GUI.DrawTexture(new Rect(gx, gy, sq, sq), Solid(new Color(0.86f, 0.25f, 0.24f, 0.9f)));
+                        else if (((int)(gx / sq)) % 2 == 0 || ((int)(gy / sq)) % 2 == 0) GUI.DrawTexture(new Rect(gx, gy, sq, sq), Solid(new Color(0.93f, 0.6f, 0.58f, 0.6f)));
+                    }
+                GUI.EndGroup();
+                GUI.Box(new Rect(top.x, top.yMax - 8f, top.width, 8f), GUIContent.none, UiKit.Slice(new Color(0.7f, 0.18f, 0.17f), 4f, 4));   // the cloth's edge
+                // the wet streaks the rag leaves behind (dry up after a moment)
+                for (int i = wipeTrail.Count - 1; i >= 0; i--)
+                {
+                    float age = t - wipeTrail[i].z;
+                    if (age > 0.9f) { wipeTrail.RemoveAt(i); continue; }
+                    Blob(new Vector2(wipeTrail[i].x, wipeTrail[i].y), 70f, new Color(1f, 1f, 1f, 0.22f * (1f - age / 0.9f)));
+                }
             }
             else
-            {
+            {   // the sidewalk tiles out front, and the pandakot (dustpan) the dirt goes into
                 var floor = new Rect(stage.x + 10f, stage.y + 10f, stage.width - 20f, stage.height - 20f);
-                GUI.DrawTexture(floor, Solid(new Color(0.84f, 0.66f, 0.5f)));
-                for (float tx = floor.x; tx < floor.xMax; tx += 80f)   // tiles
-                    GUI.DrawTexture(new Rect(tx, floor.y, 2f, floor.height), Solid(new Color(0.7f, 0.52f, 0.38f)));
-                for (float ty = floor.y; ty < floor.yMax; ty += 80f)
-                    GUI.DrawTexture(new Rect(floor.x, ty, floor.width, 2f), Solid(new Color(0.7f, 0.52f, 0.38f)));
+                float tsz = 66f;
+                GUI.BeginGroup(floor);
+                for (float tx = 0; tx < floor.width; tx += tsz)
+                    for (float ty = 0; ty < floor.height; ty += tsz)
+                    {
+                        int k = ((int)(tx / tsz) + (int)(ty / tsz)) % 2;
+                        GUI.DrawTexture(new Rect(tx, ty, tsz, tsz), Solid(k == 0 ? new Color(0.86f, 0.62f, 0.48f) : new Color(0.93f, 0.8f, 0.66f)));
+                        GUI.DrawTexture(new Rect(tx, ty, tsz, 2f), Solid(new Color(0.72f, 0.55f, 0.42f)));
+                        GUI.DrawTexture(new Rect(tx, ty, 2f, tsz), Solid(new Color(0.72f, 0.55f, 0.42f)));
+                    }
+                GUI.EndGroup();
+                choreDustpan = new Rect(floor.xMax - 150f, floor.yMax - 100f, 130f, 86f);
+                var dp = choreDustpan;
+                GUI.Box(new Rect(dp.x + 4f, dp.y + 8f, dp.width, dp.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.2f), 14f, 14));
+                GUI.Box(dp, GUIContent.none, UiKit.Slice(new Color(0.25f, 0.55f, 0.85f), 14f, 14, new Color(0.15f, 0.38f, 0.65f), 3f));
+                GUI.Box(new Rect(dp.x + 10f, dp.y + 14f, dp.width - 30f, dp.height - 28f), GUIContent.none, UiKit.Slice(new Color(0.18f, 0.42f, 0.7f), 10f, 10));   // the scoop
+                GUI.Box(new Rect(dp.xMax - 16f, dp.y - 50f, 14f, 70f), GUIContent.none, UiKit.Slice(new Color(0.2f, 0.48f, 0.78f), 7f, 7));        // the handle
+                GUI.Label(new Rect(dp.x - 20f, dp.y - 26f, dp.width, 24f), Lang.T("Pandakot", "Dustpan"), UiKit.Label(15, UiKit.Brown, TextAnchor.MiddleCenter, true));
             }
 
             // ---- dirt: brown sauce on plates, stains on the table, crumbs and wrappers on the floor
@@ -211,15 +248,8 @@ namespace Carinderia
                     var s = choreSpots[i];
                     if (s.z <= 0.02f) continue;
                     var c = new Vector2(center.x + s.x, center.y + s.y);
-                    if (choreKind == ChoreKind.Sweep && i % 3 == 0)
-                    {   // a wrapper: a small tilted card
-                        var m = GUI.matrix; var pv = new Vector3(c.x, c.y, 0f);
-                        GUI.matrix = m * Matrix4x4.Translate(pv) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, i * 37f)) * Matrix4x4.Translate(-pv);
-                        GUI.color = new Color(1f, 1f, 1f, s.z);
-                        GUI.Box(new Rect(c.x - 22f, c.y - 14f, 44f, 28f), GUIContent.none, UiKit.Slice(i % 2 == 0 ? new Color(0.95f, 0.4f, 0.35f) : new Color(0.4f, 0.6f, 0.95f), 4f, 4));
-                        GUI.color = Color.white;
-                        GUI.matrix = m;
-                    }
+                    if (choreKind == ChoreKind.Sweep) { DrawLitter(c, i, s.z); continue; }
+                    if (choreKind == ChoreKind.Table) { DrawStain(c, i, s.z); continue; }
                     else
                     {
                         Color dc = rice ? new Color(0.85f, 0.85f, 0.82f) : choreKind == ChoreKind.Sweep ? new Color(0.55f, 0.4f, 0.25f) : choreKind == ChoreKind.Table ? new Color(0.42f, 0.25f, 0.12f) : new Color(0.55f, 0.36f, 0.2f);
@@ -249,15 +279,29 @@ namespace Carinderia
                     if (e.type == EventType.MouseDown) choreDragging = true;
                     Vector2 at = polled ? polledAt : e.mousePosition;
                     float moved = polled ? (at - chorePointer).magnitude : e.type == EventType.MouseDrag ? Mathf.Max(e.delta.magnitude, (at - chorePointer).magnitude) : 6f;
+                    Vector2 push = chorePointer.x > -900f && e.type != EventType.MouseDown ? at - chorePointer : Vector2.zero;
                     chorePointer = at;
                     bool hit = false;
+                    if (choreKind == ChoreKind.Table) { wipeTrail.Add(new Vector3(at.x, at.y, t)); if (wipeTrail.Count > 40) wipeTrail.RemoveAt(0); }
                     for (int i = 0; i < choreSpots.Count; i++)
                     {
                         var s = choreSpots[i];
                         if (s.z <= 0f) continue;
                         var c = new Vector2(center.x + s.x, center.y + s.y);
+                        if (choreKind == ChoreKind.Sweep)
+                        {   // the walis pushes the dirt the way you sweep; it's gone once it's in the pandakot
+                            if ((c - chorePointer).sqrMagnitude > 70f * 70f || push.sqrMagnitude < 1f) continue;
+                            var floorR = new Rect(stage.x + 24f, stage.y + 24f, stage.width - 48f, stage.height - 48f);
+                            c += push * 0.9f;
+                            c.x = Mathf.Clamp(c.x, floorR.x, floorR.xMax); c.y = Mathf.Clamp(c.y, floorR.y, floorR.yMax);
+                            s.x = c.x - center.x; s.y = c.y - center.y;
+                            if (choreDustpan.Contains(c)) { s.z = 0f; Sfx.Play("serve", 0.35f); }
+                            choreSpots[i] = s;
+                            hit = true;
+                            continue;
+                        }
                         if ((c - chorePointer).sqrMagnitude > 60f * 60f) continue;
-                        s.z = Mathf.Max(0f, s.z - moved * 0.012f);
+                        s.z = Mathf.Max(0f, s.z - moved * (choreKind == ChoreKind.Table ? 0.006f : 0.012f));   // a stain needs a few passes
                         choreSpots[i] = s;
                         hit = true;
                     }
@@ -284,12 +328,8 @@ namespace Carinderia
             {
                 if (choreKind == ChoreKind.Plate) Tex(new Rect(tp.x - 48f, tp.y - 48f, 96f, 96f), WashPic("sponge"));
                 else if (rice) Blob(tp, 70f, new Color(0.96f, 0.8f, 0.65f, 0.9f));   // your hand swishing the bigas
-                else if (choreKind == ChoreKind.Table)
-                {
-                    GUI.Box(new Rect(tp.x - 44f, tp.y - 30f, 88f, 60f), GUIContent.none, UiKit.Slice(new Color(0.95f, 0.9f, 0.75f), 10f, 10, new Color(0.8f, 0.72f, 0.55f), 2f));
-                    GUI.DrawTexture(new Rect(tp.x - 40f, tp.y - 6f, 80f, 3f), Solid(new Color(0.85f, 0.5f, 0.45f)));
-                }
-                else UiKit.DrawIcon(new Rect(tp.x - 46f, tp.y - 70f, 92f, 92f), "broom", new Color(0.55f, 0.38f, 0.2f));
+                else if (choreKind == ChoreKind.Table) DrawRag(tp, t);
+                else DrawWalis(tp, t);
                 if (!showTool)   // a hint: a finger going round
                     GUI.Label(new Rect(stage.x, stage.yMax - 40f, stage.width, 34f), Lang.T("I-drag ang daliri sa dumi!", "Drag your finger over the dirt!"),
                               UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleCenter, true));
@@ -354,8 +394,8 @@ namespace Carinderia
             string step = washFinishedAt > 0f ? Lang.T("Malinis lahat!", "All clean!")
                         : plate ? (choreRinsing ? Lang.T("2. Banlawan sa gripo", "2. Rinse under the faucet") : Lang.T("1. Kuskusin ang dumi gamit ang espongha", "1. Scrub the dirt off with the sponge"))
                         : rice ? (choreRinsing ? Lang.T("2. Lagyan ng tubig hanggang sa guhit", "2. Add water up to the line") : Lang.T("1. Hugasan ang bigas (kuskusin ang malabong tubig)", "1. Wash the rice (swish the cloudy water)"))
-                        : choreKind == ChoreKind.Table ? Lang.T("Punasan ang mantsa gamit ang basahan", "Wipe the stains off with the rag")
-                        : Lang.T("Walisin ang kalat", "Sweep up the mess");
+                        : choreKind == ChoreKind.Table ? Lang.T("Punasan ang mantsa at kanin gamit ang basahan", "Wipe the stains and rice off with the rag")
+                        : Lang.T("Walisin ang kalat papunta sa pandakot", "Sweep the mess into the dustpan");
             GUI.Label(pb, step, UiKit.Label(19, Color.white, TextAnchor.MiddleCenter, true));
             if (plate)
                 GUI.Label(new Rect(x, y + 40f, lw, 30f), Lang.T("Malinis: ", "Clean: ") + washDone + " / " + washTotal + Lang.T("   ·   Tip: ang tagalinis ang maghuhugas", "   ·   Tip: a cleaner washes for you"),
@@ -363,6 +403,117 @@ namespace Carinderia
         }
 
         static void Tex(Rect r, Texture2D tex) { if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit); }
+
+        static void Turn(Vector2 at, float deg) => GUI.matrix = GUI.matrix * Matrix4x4.Translate(at) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, deg)) * Matrix4x4.Translate(-(Vector3)at);
+
+        /// <summary>Table mess: a splotch of adobo sauce, spilled rice, a softdrink ring, a fish bone.</summary>
+        void DrawStain(Vector2 c, int i, float a)
+        {
+            switch (i % 4)
+            {
+                case 0:   // sauce: an uneven splotch with drips
+                    for (int k = 0; k < 6; k++)
+                        Blob(c + new Vector2(Mathf.Cos(k * 1.9f + i) * 14f, Mathf.Sin(k * 2.3f + i) * 10f), 26f + (k % 3) * 8f, new Color(0.38f, 0.22f, 0.1f, 0.8f * a));
+                    Blob(c + new Vector2(26f, 14f), 10f, new Color(0.38f, 0.22f, 0.1f, 0.8f * a));
+                    break;
+                case 1:   // spilled rice grains
+                    for (int k = 0; k < 9; k++)
+                    {
+                        var g = c + new Vector2(Mathf.Cos(k * 2.4f + i) * (8f + k * 3f), Mathf.Sin(k * 2.4f + i) * (6f + k * 2f));
+                        var m = GUI.matrix; Turn(g, k * 40f);
+                        GUI.Box(new Rect(g.x - 6f, g.y - 3f, 12f, 6f), GUIContent.none, UiKit.Slice(new Color(1f, 1f, 0.96f, a), 3f, 3, new Color(0.85f, 0.83f, 0.75f, a), 1f));
+                        GUI.matrix = m;
+                    }
+                    break;
+                case 2:   // a sticky softdrink ring
+                    GUI.Box(new Rect(c.x - 30f, c.y - 22f, 60f, 44f), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0f), 22f, 20, new Color(0.45f, 0.25f, 0.12f, 0.6f * a), 5f));
+                    Blob(c + new Vector2(20f, 18f), 12f, new Color(0.45f, 0.25f, 0.12f, 0.5f * a));
+                    break;
+                default:  // a fish bone and crumbs
+                {
+                    var m = GUI.matrix; Turn(c, 20f + i * 30f);
+                    GUI.Box(new Rect(c.x - 26f, c.y - 2f, 52f, 4f), GUIContent.none, UiKit.Slice(new Color(0.95f, 0.93f, 0.85f, a), 2f, 2));
+                    for (int k = -2; k <= 2; k++)
+                        GUI.Box(new Rect(c.x + k * 9f - 1f, c.y - 9f, 2f, 18f), GUIContent.none, UiKit.Slice(new Color(0.95f, 0.93f, 0.85f, a), 1f, 1));
+                    GUI.matrix = m;
+                    Blob(c + new Vector2(-24f, 16f), 7f, new Color(0.6f, 0.4f, 0.2f, a));
+                    Blob(c + new Vector2(18f, -14f), 6f, new Color(0.6f, 0.4f, 0.2f, a));
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Sidewalk mess: dust, a dry leaf, a candy wrapper, a bottle cap.</summary>
+        void DrawLitter(Vector2 c, int i, float a)
+        {
+            if (a <= 0f) return;
+            switch (i % 4)
+            {
+                case 0:   // a little pile of dust and sand
+                    for (int k = 0; k < 10; k++)
+                        Blob(c + new Vector2(Mathf.Cos(k * 2.1f + i) * (4f + k * 2.2f), Mathf.Sin(k * 2.1f + i) * (3f + k * 1.4f)), 6f + (k % 3) * 3f, new Color(0.5f, 0.4f, 0.3f, 0.85f));
+                    break;
+                case 1:   // a dry leaf with its vein
+                {
+                    var m = GUI.matrix; Turn(c, i * 47f);
+                    GUI.Box(new Rect(c.x - 22f, c.y - 10f, 44f, 20f), GUIContent.none, UiKit.Slice(i % 2 == 0 ? new Color(0.62f, 0.5f, 0.2f) : new Color(0.45f, 0.55f, 0.22f), 10f, 10, new Color(0.35f, 0.28f, 0.12f), 1f));
+                    GUI.Box(new Rect(c.x - 20f, c.y - 1f, 40f, 2f), GUIContent.none, UiKit.Slice(new Color(0.35f, 0.28f, 0.12f), 1f, 1));
+                    GUI.matrix = m;
+                    break;
+                }
+                case 2:   // a twisted candy wrapper
+                {
+                    var m = GUI.matrix; Turn(c, i * 31f);
+                    var col = i % 2 == 0 ? new Color(0.95f, 0.4f, 0.35f) : new Color(0.98f, 0.8f, 0.25f);
+                    GUI.Box(new Rect(c.x - 12f, c.y - 9f, 24f, 18f), GUIContent.none, UiKit.Slice(col, 5f, 5, Color.white, 1f));
+                    GUI.Box(new Rect(c.x - 22f, c.y - 6f, 10f, 12f), GUIContent.none, UiKit.Slice(col * 0.9f, 3f, 3));
+                    GUI.Box(new Rect(c.x + 12f, c.y - 6f, 10f, 12f), GUIContent.none, UiKit.Slice(col * 0.9f, 3f, 3));
+                    GUI.matrix = m;
+                    break;
+                }
+                default:  // a bottle cap
+                    GUI.Box(new Rect(c.x - 11f, c.y - 11f, 22f, 22f), GUIContent.none, UiKit.Slice(new Color(0.85f, 0.15f, 0.15f), 11f, 11, new Color(0.95f, 0.9f, 0.85f), 3f));
+                    break;
+            }
+        }
+
+        /// <summary>The basahan: a folded striped cloth that tilts as you wipe.</summary>
+        void DrawRag(Vector2 p, float t)
+        {
+            var m = GUI.matrix;
+            Turn(p, -12f + Mathf.Sin(t * 9f) * (choreDragging ? 8f : 2f));
+            var r = new Rect(p.x - 46f, p.y - 30f, 92f, 60f);
+            GUI.Box(new Rect(r.x + 4f, r.y + 6f, r.width, r.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.2f), 10f, 10));
+            GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(0.78f, 0.85f, 0.9f), 10f, 10, new Color(0.55f, 0.65f, 0.72f), 2f));
+            for (int k = 0; k < 3; k++)
+                GUI.Box(new Rect(r.x + 6f, r.y + 12f + k * 16f, r.width - 12f, 4f), GUIContent.none, UiKit.Slice(new Color(0.45f, 0.58f, 0.75f), 2f, 2));
+            GUI.Box(new Rect(r.x, r.y + r.height * 0.5f - 1f, r.width, 2f), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.65f, 0.72f), 1f, 1));   // the fold
+            GUI.matrix = m;
+        }
+
+        /// <summary>The walis tingting: a fan of thin sticks tied to a handle; the tips are where your finger is.</summary>
+        void DrawWalis(Vector2 p, float t)
+        {
+            var m = GUI.matrix;
+            float sway = choreDragging ? Mathf.Sin(t * 14f) * 10f : 0f;
+            Turn(p, 25f + sway);
+            var tie = new Vector2(p.x, p.y - 95f);
+            for (int k = -9; k <= 9; k++)   // the sticks
+            {
+                var m2 = GUI.matrix; Turn(tie, k * 2.6f);
+                GUI.Box(new Rect(tie.x - 1.5f, tie.y, 3f, 95f), GUIContent.none, UiKit.Slice(k % 2 == 0 ? new Color(0.62f, 0.5f, 0.3f) : new Color(0.7f, 0.58f, 0.36f), 1f, 1));
+                GUI.matrix = m2;
+            }
+            GUI.Box(new Rect(tie.x - 14f, tie.y - 6f, 28f, 14f), GUIContent.none, UiKit.Slice(new Color(0.85f, 0.2f, 0.2f), 5f, 5));   // the plastic tie
+            GUI.Box(new Rect(tie.x - 7f, tie.y - 90f, 14f, 88f), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.4f, 0.22f), 6f, 6));   // the handle
+            GUI.matrix = m;
+            if (choreDragging)   // dust kicked up
+                for (int k = 0; k < 5; k++)
+                {
+                    float life = Mathf.Repeat(t * 2.5f + k / 5f, 1f);
+                    Blob(p + new Vector2(-20f + k * 10f, -life * 30f), 6f + life * 8f, new Color(0.6f, 0.5f, 0.4f, 0.5f * (1f - life)));
+                }
+        }
 
         static void Blob(Vector2 c, float size, Color col)
         {

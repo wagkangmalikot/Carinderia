@@ -547,6 +547,7 @@ namespace Carinderia
             if (bag)
             {
                 carried.transform.localPosition = new Vector3(0f, 0.66f, 0.3f);
+                if (ModelLibrary.Spawn("Prop_TakeoutBag", carried.transform, Vector3.zero, 0f, Vector3.one) != null) return;
                 Prop(PrimitiveType.Cube, new Vector3(0f, 0f, 0f), new Vector3(0.2f, 0.2f, 0.1f), new Color(0.97f, 0.97f, 0.95f));
                 Prop(PrimitiveType.Cube, new Vector3(0f, 0.13f, 0f), new Vector3(0.12f, 0.03f, 0.02f), new Color(0.97f, 0.97f, 0.95f));
                 Prop(PrimitiveType.Cylinder, new Vector3(0f, 0.11f, 0f), new Vector3(0.16f, 0.005f, 0.08f), new Color(0.85f, 0.3f, 0.25f)); // tied top
@@ -554,6 +555,7 @@ namespace Carinderia
             else
             {
                 carried.transform.localPosition = new Vector3(0f, 0.7f, 0.3f);
+                if (ModelLibrary.Spawn("Prop_MealTray", carried.transform, Vector3.zero, 180f, Vector3.one) != null) return;
                 Prop(PrimitiveType.Cube, Vector3.zero, new Vector3(0.36f, 0.02f, 0.26f), new Color(0.55f, 0.36f, 0.22f));          // tray
                 Prop(PrimitiveType.Cylinder, new Vector3(-0.06f, 0.02f, 0f), new Vector3(0.18f, 0.01f, 0.18f), Color.white);        // plate
                 Prop(PrimitiveType.Sphere, new Vector3(-0.09f, 0.045f, 0f), new Vector3(0.08f, 0.05f, 0.08f), new Color(0.98f, 0.97f, 0.92f)); // rice

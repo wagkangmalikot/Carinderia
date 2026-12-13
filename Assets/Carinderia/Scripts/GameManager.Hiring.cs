@@ -374,25 +374,50 @@ namespace Carinderia
             GUI.Label(new Rect(bubble.x + 14f, bubble.y + 4f, bubble.width - 28f, bubble.height - 8f), said, UiKit.Label(19, UiKit.Brown, TextAnchor.MiddleLeft));
             y += 264f;
 
-            // Questions
+            // Questions: three side by side. An asked one turns into a grey "asked" card (not a faded button).
             bool prev = GUI.enabled;
-            float qh = 58f;
-            GUI.enabled = prev && !ap.askedWhy;
-            if (GUI.Button(new Rect(x, y, lw, qh), Lang.T("\"Bakit gusto mong magtrabaho dito?\"", "\"Why do you want to work here?\""), UiKit.ButtonH(qh, UiKit.Blue, 19))) AskWhy(ap);
-            y += qh + 8f;
-            GUI.enabled = prev && !ap.askedExp;
-            if (GUI.Button(new Rect(x, y, lw, qh), Lang.T("\"May karanasan ka na ba?\"", "\"Do you have experience?\""), UiKit.ButtonH(qh, UiKit.Blue, 19))) AskExperience(ap);
-            y += qh + 8f;
-            GUI.enabled = prev && !ap.haggled;
-            if (GUI.Button(new Rect(x, y, lw, qh), Lang.T("\"Pwede bang mas mababa ang sahod?\"", "\"Can you take a lower pay?\""), UiKit.ButtonH(qh, UiKit.Purple, 19))) Haggle(ap);
+            float qh = 72f, qw = (lw - 20f) / 3f;
+            string[] qs = { Lang.T("\"Bakit gusto mong magtrabaho dito?\"", "\"Why do you want to work here?\""),
+                            Lang.T("\"May karanasan ka na ba?\"", "\"Do you have experience?\""),
+                            Lang.T("\"Pwede bang mas mababa ang sahod?\"", "\"Can you take a lower pay?\"") };
+            bool[] asked = { ap.askedWhy, ap.askedExp, ap.haggled };
+            Color[] cols = { UiKit.Blue, UiKit.Blue, UiKit.Purple };
+            for (int i = 0; i < 3; i++)
+            {
+                var qr = new Rect(x + i * (qw + 10f), y, qw, qh);
+                if (!asked[i])
+                {
+                    if (GUI.Button(qr, GUIContent.none, UiKit.Button(cols[i], 16)))
+                    { if (i == 0) AskWhy(ap); else if (i == 1) AskExperience(ap); else Haggle(ap); }
+                    GUI.Label(new Rect(qr.x + 10f, qr.y + 2f, qr.width - 20f, qr.height - 12f), qs[i], UiKit.Label(16, Color.white, TextAnchor.MiddleCenter, true));
+                }
+                else
+                {
+                    GUI.Box(qr, GUIContent.none, UiKit.Slice(new Color(0.93f, 0.9f, 0.84f), 16f, 16, UiKit.CardEdge, 2f));
+                    UiKit.DrawIcon(new Rect(qr.x + 10f, qr.center.y - 13f, 26f, 26f), "check", UiKit.DarkGreen);
+                    GUI.Label(new Rect(qr.x + 40f, qr.y + 2f, qr.width - 48f, qr.height - 4f), qs[i], UiKit.Label(15, UiKit.Muted, TextAnchor.MiddleCenter));
+                }
+            }
             y += qh + 14f;
 
+            // Hire: green when you can pay; otherwise it says how much more you need (and still isn't a mystery grey bar)
             int cost = HireCost(interviewRole);
-            GUI.enabled = prev && Data.money >= cost;
+            bool canPay = Data.money >= cost;
             var hireR = new Rect(x, Mathf.Min(y, r.yMax - 92f), lw, 72f);
-            if (GUI.Button(hireR, Lang.T("I-HIRE si ", "HIRE ") + ap.name.Split(' ')[0] + "  (" + GameDatabase.Peso(cost) + ")", UiKit.ButtonH(72f, UiKit.Green, 24)))
+            string first = ap.name.Split(' ')[0];
+            if (canPay)
             {
-                if (HireApplicant(interviewRole, ap)) ActiveModal = Modal.Staff;
+                if (GUI.Button(hireR, Lang.T("I-HIRE si ", "HIRE ") + first + "  (" + GameDatabase.Peso(cost) + ")", UiKit.ButtonH(72f, UiKit.Green, 24)))
+                { if (HireApplicant(interviewRole, ap)) ActiveModal = Modal.Staff; }
+            }
+            else
+            {
+                GUI.Box(hireR, GUIContent.none, UiKit.Slice(new Color(0.93f, 0.9f, 0.84f), 22f, 22, UiKit.Red, 3f));
+                GUI.Label(new Rect(hireR.x, hireR.y + 4f, hireR.width, 36f), Lang.T("Kulang ang pera para i-hire si ", "Not enough money to hire ") + first,
+                          UiKit.Label(21, UiKit.Red, TextAnchor.MiddleCenter, true));
+                GUI.Label(new Rect(hireR.x, hireR.y + 38f, hireR.width, 28f),
+                          Lang.T("Kailangan pa ng ", "You need ") + GameDatabase.Peso(cost - Data.money) + Lang.T(" (bayad sa pag-hire: ", " more (hiring costs ") + GameDatabase.Peso(cost) + ")",
+                          UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter));
             }
             GUI.enabled = prev;
         }

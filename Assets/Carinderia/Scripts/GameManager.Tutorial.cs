@@ -102,6 +102,8 @@ namespace Carinderia
             if (!TutorialBlocking || feedbackOpen || closeEarlyPrompt) return true;
             if (tutorialCardRect.Contains(gui) || PauseRect.Contains(gui)) return true;
             foreach (var r in tutAllow) if (r.Contains(gui)) return true;
+            // Clearing plates, wiping tables and sweeping always work: customers need clean tables even mid-guide.
+            foreach (var r in choreButtonsLast) { var big = r; big.yMin -= 10f; big.yMax += 10f; if (big.Contains(gui)) return true; }
             return false;
         }
 

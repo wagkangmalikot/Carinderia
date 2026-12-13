@@ -105,6 +105,7 @@ namespace Carinderia
             askingUtang = false;
             if (yes)
             {
+                ReturnReceived();
                 Customer c = customer;
                 customer = null;
                 var gm = GameManager.Instance;
@@ -221,6 +222,7 @@ namespace Carinderia
         void DrawDrawerModal(float w)
         {
             var gm = GameManager.Instance;
+            SyncReceived();   // their money is in the drawer now (PaymentController.Barya.cs)
             int due = paid - total, left = due - GivenSum;
             bool hide = gm.HideChange;
             float pw = Mathf.Min(1000f, w - 40f);
@@ -290,6 +292,7 @@ namespace Carinderia
             }
             GUI.Label(new Rect(bar.x + 14f, bar.y, bar.width - 28f, bar.height), status,
                       GameManager.FitLabelPublic(UiKit.Label(22, sc, TextAnchor.MiddleCenter, true), status, bar.width - 28f, 15));
+            DrawSpeech(topPanel);   // what the customer just said, big (Barya.cs)
 
             bottomPanel = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight - 100f, pw, 88f);
             // Steps (or what the customer said) just above the money
@@ -378,7 +381,7 @@ namespace Carinderia
             if (g < correct)
             {
                 feedback = Lang.T("\"Kulang po ang sukli ko!\"", "\"My change is short!\"");
-                customer.Say(Lang.T("Kulang po ang sukli ko!", "My change is short!"));
+                Speak(Lang.T("Kulang po ang sukli ko!", "My change is short!"));
                 customer.Frown();
                 Sfx.Play("wrong");
                 return; // fix it and try again

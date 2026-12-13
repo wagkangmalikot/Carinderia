@@ -72,7 +72,11 @@ namespace Carinderia
             var t = restoLook.transform;
             RestoFloor(t, -3.85f, 3.85f, -3.95f, 3.82f);
             RestoWall(t, new Vector3(0f, 0f, 3.78f), new Vector3(7.6f, 0f, 0.04f));
-            RestoWall(t, new Vector3(-3.78f, 0f, 0f), new Vector3(0.04f, 0f, 7.56f));
+            {   // left wall, with a gap for the door into the bodega
+                float g0 = KitchenDoorZ - KitchenDoorW / 2f, g1 = KitchenDoorZ + KitchenDoorW / 2f;
+                RestoWall(t, new Vector3(-3.78f, 0f, (-3.78f + g0) / 2f), new Vector3(0.04f, 0f, g0 + 3.78f));
+                RestoWall(t, new Vector3(-3.78f, 0f, (g1 + 3.78f) / 2f), new Vector3(0.04f, 0f, 3.78f - g1));
+            }
             RestoWall(t, new Vector3(3.78f, 0f, 0f), new Vector3(0.04f, 0f, 7.56f));
 
             // the street front (awning + sign): only in the whole-store view, it would block the close-ups
@@ -104,6 +108,7 @@ namespace Carinderia
                 bulb.transform.SetParent(restoBoard.transform, false);
                 bulb.transform.localPosition = new Vector3(-2.47f + i * 0.38f, 2.98f, -4.12f);
                 bulb.transform.localScale = Vector3.one * 0.07f;
+                ModelLibrary.Swap(bulb, "Mesh_Bulb");
                 var m = bulb.GetComponent<Renderer>().material;
                 m.color = RestoBulb;
                 m.EnableKeyword("_EMISSION");
@@ -120,14 +125,18 @@ namespace Carinderia
             // pendant lamps over the tables
             foreach (var tb in Tables)
             {
-                ABox("Lamp cord", new Vector3(tb.center.x, 2.42f, tb.center.z), new Vector3(0.015f, 0.36f, 0.015f), RestoBlack, t);
-                ABox("Lamp shade", new Vector3(tb.center.x, 2.2f, tb.center.z), new Vector3(0.34f, 0.12f, 0.34f), new Color(0.15f, 0.32f, 0.22f), t);
+                if (ModelLibrary.Spawn("Prop_PendantLamp", t, new Vector3(tb.center.x, 2.11f, tb.center.z), 0f, Vector3.one) == null)
+                {
+                    ABox("Lamp cord", new Vector3(tb.center.x, 2.42f, tb.center.z), new Vector3(0.015f, 0.36f, 0.015f), RestoBlack, t);
+                    ABox("Lamp shade", new Vector3(tb.center.x, 2.2f, tb.center.z), new Vector3(0.34f, 0.12f, 0.34f), new Color(0.15f, 0.32f, 0.22f), t);
+                }
                 var b = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 Destroy(b.GetComponent<Collider>());
                 b.name = "Lamp bulb";
                 b.transform.SetParent(t, false);
                 b.transform.localPosition = new Vector3(tb.center.x, 2.11f, tb.center.z);
                 b.transform.localScale = Vector3.one * 0.12f;
+                ModelLibrary.Swap(b, "Mesh_Bulb");
                 var m = b.GetComponent<Renderer>().material;
                 m.color = RestoBulb;
                 m.EnableKeyword("_EMISSION");
@@ -135,7 +144,7 @@ namespace Carinderia
             }
 
             // pictures and a chalkboard menu on the side walls, plants in the front corners
-            Frame(t, new Vector3(-3.74f, 1.65f, 1.2f), true, new Color(0.35f, 0.6f, 0.75f));
+            Frame(t, new Vector3(-3.74f, 1.65f, 2.9f), true, new Color(0.35f, 0.6f, 0.75f));   // (moved off the bodega door)
             Frame(t, new Vector3(-3.74f, 1.65f, -0.6f), true, new Color(0.85f, 0.55f, 0.3f));
             Frame(t, new Vector3(3.74f, 1.65f, -0.4f), true, new Color(0.45f, 0.65f, 0.35f));
             ABox("Chalkboard", new Vector3(3.74f, 1.7f, 1.4f), new Vector3(0.04f, 0.8f, 1.1f), new Color(0.12f, 0.2f, 0.16f), t);
@@ -186,6 +195,8 @@ namespace Carinderia
 
         void Plant(Transform parent, Vector3 at)
         {
+            var pm = ModelLibrary.Spawn("Prop_PottedPlant", parent, new Vector3(at.x, 0.12f, at.z), at.x * 50f, Vector3.one * 1.15f);
+            if (pm != null) return;
             ABox("Plant pot", new Vector3(at.x, 0.32f, at.z), new Vector3(0.36f, 0.4f, 0.36f), new Color(0.72f, 0.38f, 0.24f), parent);
             for (int i = 0; i < 5; i++)
             {

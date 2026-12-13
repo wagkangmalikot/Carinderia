@@ -34,6 +34,15 @@ namespace Carinderia
             return s.Length > StoreNameMax ? s.Substring(0, StoreNameMax).TrimEnd() : s;
         }
 
+        /// <summary>The sign a new player gets: "KAINAN NI ALFIE" (just the name if that's too long for the board).</summary>
+        public static string StoreNameFor(string playerName)
+        {
+            string n = SanitizeStoreName(playerName);
+            if (n.Length == 0) return "";
+            string full = "KAINAN NI " + n;
+            return full.Length <= StoreNameMax ? full : n;
+        }
+
         /// <summary>Saves a new store name (empty = back to the default) and repaints the signboard.</summary>
         public void SetStoreName(string raw)
         {

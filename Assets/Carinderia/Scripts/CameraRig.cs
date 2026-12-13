@@ -30,7 +30,7 @@ namespace Carinderia
         /// <summary>You can only cook, serve or clean in the area you are zoomed into.</summary>
         public bool CanInteract(Vector3 p) => View != CameraView.Overview && AreaOf(p) == (View == CameraView.Cashier ? CameraView.Counter : View);
 
-        struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; public bool persp; public Vector3 focus; public float pitch, yaw, clip; }
+        struct Shot { public Vector3 pos; public Quaternion rot; public float size; public float near; public bool persp; public Vector3 focus; public float pitch, yaw, clip; public Vector3 shift; }
 
         // Close-ups use a perspective lens from an angle (things look solid and 3D); the whole-stall overview stays a
         // flat map. Between the two the projection blends, so the zoom is smooth.
@@ -76,7 +76,7 @@ namespace Carinderia
             counter = AimPersp(counterFocus, 22f, counterSize, 180f, 1.7f);
             // Bodega: a lower, straighter look through the doorway, aimed further back and a little higher, so the
             // shelves, rice sacks and delivery boxes fill the screen (the old steep shot was mostly empty floor).
-            storage = AimPersp(storageFocus + new Vector3(0f, 0.2f, 0.2f), 36f, storageSize * 0.8f, 0f);   // boxes mid-screen, shelves above
+            storage = AimPersp(storageFocus + new Vector3(0f, 0.2f, 0.2f), 36f, storageSize * 0.8f, 0f, 1.1f);   // boxes mid-screen, shelves above; the bodega's front wall (and its door) is clipped away
             View = CameraView.Overview;
             target = overview;
         }
@@ -113,6 +113,20 @@ namespace Carinderia
                    : v == CameraView.Storage ? storage : v == CameraView.Cashier ? (hasCashier ? cashier : counter) : overview;
             baseShot = target;
             if (instant) Apply(1f);
+        }
+
+        /// <summary>A close-up on one spot (the morning jobs). The spot lands at screen point ndc (-1..1, +y up)
+        /// instead of the middle, so a panel can cover the rest of the screen without hiding it.</summary>
+        public void SetTaskShot(CameraView area, Vector3 focus, float pitch, float yaw, float size, Vector2 ndc, float clipBehindFocus = 0f)
+        {
+            if (cam == null) return;
+            View = area;
+            panOffset = Vector3.zero; yawOffset = 0f; zoomMul = 1f;
+            var s = AimPersp(focus, pitch, size, yaw, clipBehindFocus);
+            s.shift = s.rot * new Vector3(-ndc.x * size * cam.aspect, -ndc.y * size, 0f);
+            s.pos += s.shift;
+            target = s;
+            baseShot = s;
         }
 
         // ---- Free look in the close-ups: drag to move around, two fingers (or right mouse) to turn, pinch / wheel to zoom.
@@ -195,8 +209,8 @@ namespace Carinderia
             float d = size / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
             Vector3 focus = b.focus + panOffset;
             float near = b.clip > 0f ? Mathf.Max(0.3f, d - b.clip) : 0.3f;
-            target = new Shot { pos = focus - forward * d, rot = rot, size = size, near = near, persp = true,
-                                focus = b.focus, pitch = b.pitch, yaw = b.yaw, clip = b.clip };
+            target = new Shot { pos = focus - forward * d + b.shift, rot = rot, size = size, near = near, persp = true,
+                                focus = b.focus, pitch = b.pitch, yaw = b.yaw, clip = b.clip, shift = b.shift };
         }
 
         /// <summary>

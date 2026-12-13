@@ -94,7 +94,9 @@ namespace Carinderia
         // ---- Simple vehicles built from boxes (forward = +Z)
         static void BuildJeepney(Transform p)
         {
-            Color body = JeepColors[Random.Range(0, JeepColors.Length)];
+            int pick = Random.Range(0, JeepColors.Length);
+            if (ModelLibrary.Spawn("Veh_Jeepney_" + pick, p, Vector3.zero, 0f, Vector3.one) != null) return;   // red, blue, yellow, silver
+            Color body = JeepColors[pick];
             Part(p, PrimitiveType.Cube, new Vector3(0f, 0.75f, -0.3f), new Vector3(1.2f, 0.9f, 2.9f), body);                // passenger body
             Part(p, PrimitiveType.Cube, new Vector3(0f, 0.62f, 1.55f), new Vector3(1.1f, 0.62f, 0.9f), body * 0.9f);        // hood
             Part(p, PrimitiveType.Cube, new Vector3(0f, 1.28f, -0.2f), new Vector3(1.32f, 0.08f, 3.4f), new Color(0.95f, 0.95f, 0.92f)); // roof
@@ -125,7 +127,9 @@ namespace Carinderia
                 foreach (var c in rider.GetComponentsInChildren<Collider>()) Destroy(c);
                 var ca = CharacterAnimator.Attach(rider, "Rider", "Sit");
             }
-            Color side = JeepColors[Random.Range(0, JeepColors.Length)];
+            int pick = Random.Range(0, JeepColors.Length);
+            if (ModelLibrary.Spawn("Veh_Sidecar_" + pick, p, Vector3.zero, 0f, Vector3.one) != null) return;
+            Color side = JeepColors[pick];
             Part(p, PrimitiveType.Cube, new Vector3(-0.55f, 0.65f, 0.05f), new Vector3(0.95f, 0.75f, 1.35f), side);          // sidecar
             Part(p, PrimitiveType.Cube, new Vector3(-0.55f, 1.4f, 0.05f), new Vector3(1.05f, 0.07f, 1.5f), side * 0.85f);     // sidecar roof
             Part(p, PrimitiveType.Cube, new Vector3(-0.55f, 0.9f, 0.05f), new Vector3(0.96f, 0.3f, 1.1f), new Color(0.15f, 0.17f, 0.2f)); // window

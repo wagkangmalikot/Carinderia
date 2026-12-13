@@ -46,10 +46,18 @@ namespace Carinderia
         public void Build(Vector3 top, Vector3 changeTrayAt)
         {
             const float colW = 0.19f, rowD = 0.2f;
-            Prim(PrimitiveType.Cube, "Drawer tray", transform, top + new Vector3(0f, 0.02f, 0f), new Vector3(0.8f, 0.04f, 0.44f), TrayDark);
-            for (int c = 1; c < 4; c++)
-                Prim(PrimitiveType.Cube, "Divider", transform, top + new Vector3(0.38f - c * colW, 0.05f, 0f), new Vector3(0.012f, 0.03f, 0.42f), Divider);
-            Prim(PrimitiveType.Cube, "Divider", transform, top + new Vector3(0f, 0.05f, 0f), new Vector3(0.78f, 0.03f, 0.012f), Divider);
+            var tray = Prim(PrimitiveType.Cube, "Drawer tray", transform, top + new Vector3(0f, 0.02f, 0f), new Vector3(0.8f, 0.04f, 0.44f), TrayDark);
+            if (ModelLibrary.Swap(tray, "Mesh_DrawerTray"))
+            {   // the real tray has its walls and compartments
+                tray.transform.position = top;
+                tray.transform.localScale = Vector3.one;
+            }
+            else
+            {
+                for (int c = 1; c < 4; c++)
+                    Prim(PrimitiveType.Cube, "Divider", transform, top + new Vector3(0.38f - c * colW, 0.05f, 0f), new Vector3(0.012f, 0.03f, 0.42f), Divider);
+                Prim(PrimitiveType.Cube, "Divider", transform, top + new Vector3(0f, 0.05f, 0f), new Vector3(0.78f, 0.03f, 0.012f), Divider);
+            }
 
             for (int i = 0; i < Values.Length; i++)
             {
@@ -78,7 +86,8 @@ namespace Carinderia
             changeTray = new GameObject("Change tray").transform;
             changeTray.SetParent(transform, false);
             changeTray.position = changeTrayAt;
-            Prim(PrimitiveType.Cube, "Change plate", changeTray, changeTrayAt, new Vector3(0.44f, 0.015f, 0.18f), new Color(0.86f, 0.7f, 0.5f));
+            var plate = Prim(PrimitiveType.Cube, "Change plate", changeTray, changeTrayAt, new Vector3(0.44f, 0.015f, 0.18f), new Color(0.86f, 0.7f, 0.5f));
+            if (ModelLibrary.Swap(plate, "Mesh_ChangePlate")) plate.transform.localScale = Vector3.one;
             Focus = (top + changeTrayAt) / 2f + new Vector3(0f, 0.05f, -0.18f);
         }
 
@@ -114,9 +123,10 @@ namespace Carinderia
         {
             float r = CoinRadius(v) * s;
             var go = Prim(PrimitiveType.Cylinder, "Coin " + v, parent, parent.position + local, new Vector3(r * 2f, 0.004f, r * 2f), CoinColor(v));
+            ModelLibrary.Swap(go, "Mesh_Coin");
             if (v == 20)   // bi-metal coin: gold centre, silver ring
-                Prim(PrimitiveType.Cylinder, "Coin centre", go.transform.parent, go.transform.position + Vector3.up * 0.0045f,
-                     new Vector3(r * 1.2f, 0.001f, r * 1.2f), Gold);
+                ModelLibrary.Swap(Prim(PrimitiveType.Cylinder, "Coin centre", go.transform.parent, go.transform.position + Vector3.up * 0.0045f,
+                     new Vector3(r * 1.2f, 0.001f, r * 1.2f), Gold), "Mesh_CoinCenter");
             if (v == 20) go.GetComponent<Renderer>().material.color = Silver;
         }
 
@@ -124,7 +134,9 @@ namespace Carinderia
         {
             var go = Prim(PrimitiveType.Cube, "Bill " + v, parent, parent.position + local, new Vector3(0.15f * s, 0.005f, 0.085f * s), BillColor(v));
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            ModelLibrary.Swap(go, "Mesh_Bill");
             var band = Prim(PrimitiveType.Cube, "Bill mark", go.transform, go.transform.position + Vector3.up * 0.003f, Vector3.one, Color.white * 0.95f);
+            ModelLibrary.Swap(band, "Mesh_BillMark");
             band.transform.localScale = new Vector3(0.28f, 1f, 0.55f);
             band.transform.localPosition = new Vector3(-0.22f, 0.6f, 0f);
         }

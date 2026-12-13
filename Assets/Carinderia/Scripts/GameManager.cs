@@ -182,6 +182,8 @@ namespace Carinderia
             UpdateLoanScene();
             UpdateAutoWash();
             UpdateOpenTask();   // opening checklist: a task being acted out
+            UpdateGate();       // rolling door + SARADO/BUKAS sign (GameManager.Gate.cs)
+            UpdateOwner();      // your avatar walks to the area you're looking at (GameManager.Gate.cs)
             UpdateLife();       // weather, spoilage, inspection, takeout, street sounds (GameManager.Life.cs)
             CheckSoldOutOrders();
             if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
@@ -367,8 +369,56 @@ namespace Carinderia
             Toast(Lang.T("Bukas na! Lumapit sa kahera, tap ang ulam o kanin, tapos tap ang customer.", "We're open! Zoom to the counter, tap a dish or the rice, then tap a customer."));
         }
 
+        // ---- clean up before the day summary: plates cleared, tables wiped, spills swept, dishes washed
+        bool closingWaitClean;
+        float cleanToastAt = -100f;
+        /// <summary>What's still dirty after the last customer (0 = all clean).</summary>
+        public int CleanupLeft => Builder == null ? 0 : Builder.DiningTasks + (RealisticProgress ? sinkPlates : 0);
+        bool CleanupPending => RealisticProgress && !TutorialActive && CleanupLeft > 0;   // (tests run without realism)
+
+        /// <summary>Lunch is over and everyone has left: close, but only once the stall is clean.</summary>
         void EnterClosing()
         {
+            if (CurrentPhase != Phase.Service) return;
+            if (CleanupPending)
+            {
+                if (!closingWaitClean || Time.unscaledTime - cleanToastAt > 25f)
+                {
+                    cleanToastAt = Time.unscaledTime;
+                    Sfx.Play("bell", 0.5f);
+                    Toast(Lang.T("Tapos na ang tanghalian! Linisin muna ang mesa, sahig at pinggan bago magsara.",
+                                 "Lunch is over! Clean the tables, floor and dishes before closing."));
+                }
+                closingWaitClean = true;
+                return;
+            }
+            closingWaitClean = false;
+            ForceEnterClosing();
+        }
+
+        /// <summary>The banner while closing waits for the cleanup: what's left, and where.</summary>
+        void DrawCleanupBanner(float w)
+        {
+            if (!closingWaitClean || CurrentPhase != Phase.Service || ActiveModal != Modal.None) return;
+            int plates = 0, tables = 0;
+            foreach (var t in Builder.Tables) { plates += t.DirtyPlates; if (t.stained) tables++; }
+            int spills = Builder.LitterCount, sink = RealisticProgress ? sinkPlates : 0;
+            var parts = new System.Collections.Generic.List<string>();
+            if (plates > 0) parts.Add(Lang.T("ligpitin " + plates + " pinggan", "clear " + plates + (plates == 1 ? " plate" : " plates")));
+            if (tables > 0) parts.Add(Lang.T("punasan " + tables + " mesa", "wipe " + tables + (tables == 1 ? " table" : " tables")));
+            if (spills > 0) parts.Add(Lang.T("walisin " + spills + " kalat", "sweep " + spills + (spills == 1 ? " spill" : " spills")));
+            if (sink > 0) parts.Add(Lang.T("hugasan " + sink + " pinggan", "wash " + sink + (sink == 1 ? " dish" : " dishes")));
+            string msg = Lang.T("Bago magsara: ", "Before closing: ") + string.Join(", ", parts);
+            float bw = Mathf.Min(900f, w - 40f);
+            var r = new Rect(w / 2f - bw / 2f, 170f, bw, 58f);
+            float pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 4f);
+            GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.6f, pulse), 22f, 22, UiKit.Orange, 3f));
+            GUI.Label(new Rect(r.x + 16f, r.y, r.width - 32f, r.height), msg, FitLabelPublic(UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true), msg, r.width - 32f, 14));
+        }
+
+        void ForceEnterClosing()
+        {
+            closingWaitClean = false;
             ReceiveAllDeliveries();
             foreach (var b in Burners)
                 if (b.gameObject.activeInHierarchy) b.ForceFinishToTray();
@@ -716,6 +766,7 @@ namespace Carinderia
             foreach (var kv in r.ingredients) AddPantry(kv.Key, -kv.Value);
             MenuToday.Add(r.id);
             MiniGame.Begin(r, pickerBurner, GetMastery(r.id), prep);
+            ApplyCookShot(pickerBurner);   // zoom in on the stove, you at it (GameManager.Gate.cs)
         }
 
         public void OnMiniGameFinished(RecipeDef r, Burner b, int stars)
@@ -725,6 +776,7 @@ namespace Carinderia
             OnMasteryCooked(r, levelBefore);   // GameManager.Mastery.cs
             b.StartCooking(r, stars);
             ActiveModal = Modal.None;
+            EndCookShot();
             Sfx.Play(r.merienda ? "fry" : "sizzle");
             Toast(r.name + Lang.T(" niluluto... ", " cooking... ") + new string('*', stars));
         }
@@ -962,6 +1014,25 @@ namespace Carinderia
                 loaded.pantry.Add(new IntEntry { id = PackId, value = 20 });   // a pack of take-out bags to start with
             }
             Data = loaded;
+            if (PendingEasyMode.HasValue)
+            {   // a new game: the mode picked after the age question (GameManager.MainMenu.cs)
+                Data.easyMode = PendingEasyMode.Value;
+                PendingEasyMode = null;
+            }
+            if (!string.IsNullOrEmpty(PendingPlayerName))
+            {   // ...with your name on the sign out front (GameManager.MainMenu.cs)
+                Data.playerName = PendingPlayerName;
+                Data.storeName = StoreNameFor(PendingPlayerName);
+                PendingPlayerName = null;
+                if (Builder != null) Builder.SetSignName(Data.StoreName);
+            }
+            if (PendingOwnerLook != null)
+            {   // ...and the avatar dressed for it (GameManager.StaffLook.cs)
+                Data.staffLooks.RemoveAll(l => l.role == OwnerActor.LookRole);
+                Data.staffLooks.Add(PendingOwnerLook);
+                PendingOwnerLook = null;
+                if (Builder != null && Builder.Owner != null) Builder.Owner.ApplyLook(OwnerActor.GetLook(Data));
+            }
             GameDatabase.PriceMultiplier = Data.renovated ? RenovationPriceMultiplier : 1f;
             // Saves from before permits: credit what the player already earned so nobody is set back.
             if (Data.saveVersion < 2)
@@ -1188,11 +1259,16 @@ namespace Carinderia
         int worldButtonsFrame = -1;
 
         /// <summary>A big tappable button floating at a world point (e.g. "Clear plates" over a table). True when tapped.</summary>
-        public bool WorldButton(Vector3 world, string icon, string text, Color fill)
+        readonly List<Rect> choreButtonsNow = new List<Rect>(), choreButtonsLast = new List<Rect>();
+
+        /// <param name="dropPx">Moves the button down the screen by this much (e.g. to sit under a pot's dish card).</param>
+        public bool WorldButton(Vector3 world, string icon, string text, Color fill, float dropPx = 0f)
         {
             if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return false;
+            p.y += dropPx;
             if (Time.frameCount != worldButtonsFrame)
             {
+                choreButtonsLast.Clear(); choreButtonsLast.AddRange(choreButtonsNow); choreButtonsNow.Clear();
                 worldButtonsLast.Clear(); worldButtonsLast.AddRange(worldButtons); worldButtons.Clear();
                 worldButtonsFrame = Time.frameCount;
             }
@@ -1204,7 +1280,15 @@ namespace Carinderia
             float bounce = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)) * 6f;
             var r = KeepClearOfHud(new Rect(p.x - w / 2f, p.y - h - bounce, w, h));
             worldButtons.Add(r);
-            bool hit = GUI.Button(r, GUIContent.none, UiKit.ButtonH(h, fill, 18));
+            if (icon == "broom" || icon == "table") choreButtonsNow.Add(r);   // chores stay tappable during the guide
+            // Taken on the press, over a steady (un-bounced, slightly bigger) area. A GUI.Button only fires if the press
+            // and release land on the same control: when a customer leaves, their labels vanish, every later control
+            // shifts, and the tap on Wipe / Sweep was lost (worst on the last customer of the day).
+            var hitArea = new Rect(r.x - 8f, r.y + bounce - 8f, r.width + 16f, r.height + 16f);
+            var ev = Event.current;
+            bool hit = false;
+            if (GUI.enabled && ev.type == EventType.MouseDown && hitArea.Contains(ev.mousePosition)) { hit = true; ev.Use(); }
+            GUI.Box(r, GUIContent.none, UiKit.ButtonH(h, fill, 18));
             float x = r.x + (w - (iconS + (tw > 0f ? 8f + tw : 0f))) / 2f;
             UiKit.DrawIcon(new Rect(x, r.y + (h - iconS) / 2f - 3f, iconS, iconS), icon, Color.white);
             if (tw > 0f) GUI.Label(new Rect(x + iconS + 8f, r.y, tw + 4f, h - 6f), text, lab);
@@ -1262,10 +1346,11 @@ namespace Carinderia
             GUI.matrix = Matrix4x4.TRS(new Vector3(sa.x, Screen.height - sa.yMax, 0f), Quaternion.identity, new Vector3(S, S, 1f));
             guiBaseMatrix = GUI.matrix;
             float w = VW;
+            GUI.enabled = true;   // never inherit a disabled state from the last pass (it made world buttons dead)
             if (feedbackOpen) { DrawFeedback(w); return; }   // on top of everything, nothing else takes taps
             TutorialInputGate();   // during the guide only the highlighted thing can be tapped
 
-            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode)
+            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode && !TaskDocked)   // a morning job: keep its close-up clear
             {
                 foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
                 RicePot.DrawLabel();
@@ -1288,18 +1373,19 @@ namespace Carinderia
             if (DecorMode) { DrawDecorUI(w); return; }
             if (ActiveModal == Modal.StaffLook) { DrawStaffLookModal(w); return; }
             if (ActiveModal == Modal.None || ActiveModal == Modal.Payment) DrawFloaters();
-            bool hudOn = ActiveModal == Modal.None && !quitPrompt && !closeEarlyPrompt;
+            bool hudOn = ActiveModal == Modal.None && !quitPrompt && !closeEarlyPrompt && !TaskDocked;   // a morning job's panel covers the right side
             GUI.enabled = hudOn;
             if (CurrentPhase != Phase.Closing) DrawTopBar(w);   // the day summary uses the whole screen
-            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None)
+            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None && !TaskDocked)
             {
                 DrawViewButtons(w);
                 DrawGoalPill(w);
+                DrawCleanupBanner(w);   // lunch is over: clean up before the summary
             }
 
             switch (CurrentPhase)
             {
-                case Phase.Prep: DrawPrepBar(w); break;
+                case Phase.Prep: if (!TaskDocked) DrawPrepBar(w); break;
                 case Phase.Service: DrawServiceBar(w); break;
                 case Phase.Closing: GUI.enabled = ActiveModal != Modal.StoreName; DrawClosing(w); break;
                 case Phase.Upgrades: GUI.enabled = ActiveModal != Modal.StoreName; DrawUpgrades(w); break;
@@ -1308,11 +1394,11 @@ namespace Carinderia
 
             // Tall fixed-size panels shrink a little to fit on the Big / Bigger text sizes.
             if (ActiveModal == Modal.RecipePicker) { var m = BeginFit(w, 640f); DrawRecipePicker(w); EndFit(m); }
-            else if (ActiveModal == Modal.MiniGame) { var m = BeginFit(w, 830f); MiniGame.DrawModal(w); EndFit(m); }
-            else if (ActiveModal == Modal.Wash) { var m = BeginFit(w, 660f); DrawWashScreen(w); EndFit(m); }
+            else if (ActiveModal == Modal.MiniGame) MiniGame.DrawModal(w);   // docked on the right, sized to fit
+            else if (ActiveModal == Modal.Wash) { var m = BeginFit(w, TaskDocked ? 0f : 660f); DrawWashScreen(w); EndFit(m); }
             else if (ActiveModal == Modal.Handbook) DrawHandbook(w);
             else if (ActiveModal == Modal.Listahan) { var m = BeginFit(w, 640f); DrawListahan(w); EndFit(m); }
-            else if (ActiveModal == Modal.OpenChecklist) { var m = BeginFit(w, 112f + OpenTasksNow.Length * 76f + 130f); DrawOpenChecklist(w); EndFit(m); }
+            else if (ActiveModal == Modal.OpenChecklist) { var m = BeginFit(w, 112f + (OpenTasksNow.Length + 1) * 76f + 130f); DrawOpenChecklist(w); EndFit(m); }
             else if (ActiveModal == Modal.Payment) Payment.DrawModal(w);   // not scaled: its panels are hit-tested against raw taps
             else if (ActiveModal == Modal.Order) DrawOrderModal(w);
             else if (ActiveModal == Modal.Upgrades) DrawUpgradesModal(w);
@@ -1376,7 +1462,10 @@ namespace Carinderia
                 CycleUiSize();
                 Sfx.Play("tap");
             }
-            if (GUI.Button(new Rect(x, r.y + 268f, bw, 70f), EasyMode ? Lang.T("Madaling laro: ON", "Easy mode: ON") : Lang.T("Madaling laro: OFF", "Easy mode: OFF"),
+            if (Builder != null && Builder.Owner != null && ActiveModal == Modal.None
+                && GUI.Button(new Rect(x + hw + 10f, r.y + 268f, hw, 70f), Lang.T("Itsura mo", "Your look"), UiKit.Button(UiKit.Teal, 20)))
+            { OpenOwnerLook(); return; }
+            if (GUI.Button(new Rect(x, r.y + 268f, Builder != null && Builder.Owner != null ? hw : bw, 70f), EasyMode ? Lang.T("Madali: ON", "Easy: ON") : Lang.T("Madali: OFF", "Easy: OFF"),
                            UiKit.Button(EasyMode ? UiKit.Pink : UiKit.Gray, 22)))
             {
                 Data.easyMode = !Data.easyMode;

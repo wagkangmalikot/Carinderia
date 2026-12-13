@@ -26,6 +26,35 @@ namespace Carinderia
 
         public static bool Has(string name) => Get(name) != null;
 
+        static readonly Dictionary<string, Dictionary<string, Mesh>> meshSets = new Dictionary<string, Dictionary<string, Mesh>>();
+
+        /// <summary>One mesh, by object name, out of a multi-mesh FBX (CookPieces, PropMeshes...); null if missing.</summary>
+        public static Mesh Mesh(string fbx, string name)
+        {
+            if (!meshSets.TryGetValue(fbx, out var set))
+            {
+                set = new Dictionary<string, Mesh>();
+                var go = Get(fbx);
+                if (go != null)
+                    foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+                        if (mf.sharedMesh != null) set[mf.gameObject.name] = mf.sharedMesh;
+                meshSets[fbx] = set;
+            }
+            return name != null && set.TryGetValue(name, out var m) ? m : null;
+        }
+
+        /// <summary>Gives a primitive the real mesh from PropMeshes.fbx (Tools/Blender/build_prop_meshes.py), keeping its
+        /// material, colour and scale. False (nothing changed) if the mesh is missing.</summary>
+        public static bool Swap(GameObject go, string mesh, string fbx = "PropMeshes")
+        {
+            if (go == null) return false;
+            var m = Mesh(fbx, mesh);
+            var mf = go.GetComponent<MeshFilter>();
+            if (m == null || mf == null) return false;
+            mf.sharedMesh = m;
+            return true;
+        }
+
         /// <summary>A material from the active render pipeline's default material, with palette.png as its texture.</summary>
         public static Material Palette
         {

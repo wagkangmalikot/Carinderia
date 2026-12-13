@@ -23,9 +23,11 @@ namespace Carinderia
             {
                 var b = Part(PrimitiveType.Cube, new Vector3(0f, 0.025f + i * 0.045f, 0f), new Vector3(0.2f, 0.04f, 0.15f), white);
                 b.transform.localRotation = Quaternion.Euler(0f, (i % 3 - 1) * 4f, 0f);   // a slightly messy stack
+                if (ModelLibrary.Swap(b, "Mesh_Styro")) b.transform.localScale = Vector3.one;
                 boxes.Add(b);
             }
             bag = Part(PrimitiveType.Cube, new Vector3(-0.17f, 0.09f, 0.02f), new Vector3(0.1f, 0.18f, 0.08f), new Color(0.78f, 0.6f, 0.38f));
+            if (ModelLibrary.Swap(bag, "Mesh_PaperBag")) bag.transform.localScale = Vector3.one;
             var col = gameObject.AddComponent<BoxCollider>();   // tap target for the reminder
             col.center = new Vector3(-0.05f, 0.18f, 0f);
             col.size = new Vector3(0.42f, 0.4f, 0.3f);

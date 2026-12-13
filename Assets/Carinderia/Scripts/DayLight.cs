@@ -40,6 +40,7 @@ namespace Carinderia
                 Destroy(bulb.GetComponent<Collider>());
                 bulb.transform.SetParent(go.transform, false);
                 bulb.transform.localScale = Vector3.one * 0.14f;
+                ModelLibrary.Swap(bulb, "Mesh_Bulb");
                 bulb.GetComponent<Renderer>().material.color = new Color(1f, 0.92f, 0.7f);
             }
         }

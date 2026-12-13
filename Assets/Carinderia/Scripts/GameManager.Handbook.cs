@@ -167,13 +167,13 @@ namespace Carinderia
             new HandbookChapter { pic = "ui:icon_store",
                 titleFil = "Pagbubukas at pagsasara", titleEn = "Opening and closing",
                 bodyFil =
-"· CHECKLIST: bago magbukas (mula ika-2 araw), gawin ang listahan: walisin ang harap, punasan ang counter at mesa, ilabas ang tray at sandok, buksan ang gas, maglagay ng barya sa kaha, at isabit ang \"BUKAS\". Kapag nagluto ka na sa umaga, bukas na ang gas. Ikaw mismo ang gagawa: i-drag ang walis at basahan, ilipat ang tray at sandok, ikutin ang balbula ng gas at sindihan, bilangin ang pera at barya papunta sa kaha, at itaas at baligtarin ang karatula. Ang staff ang gagawa ng kanilang bahagi.\n" +
+"· CHECKLIST: bago magbukas (mula ika-2 araw), gawin ang listahan: walisin ang harap, punasan ang counter at mesa, ilabas ang tray at sandok, buksan ang gas, maglagay ng barya sa kaha, at isabit ang \"BUKAS\". Kapag nagluto ka na sa umaga, bukas na ang gas. Ikaw mismo ang gagawa: i-drag ang walis at basahan, ilipat ang tray at sandok, ikutin ang balbula ng gas at sindihan, bilangin ang pera at barya papunta sa kaha, at itaas ang rolling door, isabit at baligtarin ang karatula. Ang staff ang gagawa ng kanilang bahagi.\n" +
 "· Tap ang BUKSAN NA! kapag handa na. Mas mabuti kung may luto nang ulam at kanin bago magbukas.\n" +
 "· MAGSARA nang maaga: lalabas ang button kapag wala nang customer at wala nang pagkaing ibebenta.\n" +
 "· Sa pagsasara: binabayaran ang sahod ng staff at ang hulog sa 5-6. Ang tirang ulam ay tinatapon - maliban kung may REF (malamig ito kinabukasan, kaya magluto para uminit).\n" +
 "· Pagkatapos magsara, pwede pang umorder para bukas (libre ang delivery).",
                 bodyEn =
-"· CHECKLIST: before opening (from day 2), do the list: sweep the front, wipe the counter and tables, set out the trays and ladles, open the gas, put change in the drawer, and hang the \"OPEN\" sign. If you already cooked that morning, the gas is already on. You do each by hand: drag the broom and rag, move the trays and ladles, turn the gas valve and light it, count the change into the drawer, and lift and flip the sign. Staff do their part.\n" +
+"· CHECKLIST: before opening (from day 2), do the list: sweep the front, wipe the counter and tables, set out the trays and ladles, open the gas, put change in the drawer, and hang the \"OPEN\" sign. If you already cooked that morning, the gas is already on. You do each by hand: drag the broom and rag, move the trays and ladles, turn the gas valve and light it, count the change into the drawer, and roll up the door, then hang and flip the sign. Staff do their part.\n" +
 "· Tap OPEN THE STALL! when you're ready. It's best to have ulam and rice cooked before you open.\n" +
 "· CLOSE early: the button appears when there are no customers left and no food left to sell.\n" +
 "· At closing: staff wages and the 5-6 payment are paid. Leftover ulam is thrown out - unless you have a FRIDGE (it's cold the next day, so cook to warm it).\n" +

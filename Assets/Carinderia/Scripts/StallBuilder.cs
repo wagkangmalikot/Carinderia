@@ -349,6 +349,7 @@ namespace Carinderia
             BuildDiningDoor(floor);
             BuildAnnex(gm, floor, tableScale, tableTop, potY);
             BuildRenovation(floor);
+            BuildGate(floor);   // rolling door + SARADO/BUKAS sign (StallBuilder.Gate.cs)
         }
 
         // ---- Cozy decorations (bought in Upgrades) ----------------------------------------------
@@ -361,11 +362,12 @@ namespace Carinderia
         {
             decorPlants = new GameObject("Decor plants");
             decorPlants.transform.SetParent(root, false);
-            foreach (var z in new[] { -1.7f, 0.9f })
+            foreach (var z in new[] { -1.7f, 0.25f })   // (clear of the bodega door at z 0.9 .. 1.9)
             {
                 var pot = new GameObject("Potted plant").transform;
                 pot.SetParent(decorPlants.transform, false);
                 pot.localPosition = new Vector3(-3.85f, floor, z);
+                if (ModelLibrary.Spawn("Prop_PottedPlant", pot, Vector3.zero, z * 70f, Vector3.one) != null) continue;
                 Cylinder("Pot", pot, new Vector3(0f, 0.17f, 0f), new Vector3(0.36f, 0.17f, 0.36f), new Color(0.78f, 0.45f, 0.3f));
                 Cylinder("Soil", pot, new Vector3(0f, 0.345f, 0f), new Vector3(0.32f, 0.01f, 0.32f), new Color(0.35f, 0.24f, 0.16f));
                 for (int i = 0; i < 6; i++)
@@ -384,15 +386,18 @@ namespace Carinderia
 
             decorTv = new GameObject("Decor TV");
             decorTv.transform.SetParent(root, false);
-            decorTv.transform.localPosition = new Vector3(-3.85f, floor, -0.4f);
+            decorTv.transform.localPosition = new Vector3(-3.85f, floor, -0.6f);
             decorTv.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);   // screen faces the tables
             var t = decorTv.transform;
+            if (ModelLibrary.Spawn("Prop_TV", t, Vector3.zero, 0f, Vector3.one) == null)
+            {
             Box("TV stand", new Vector3(0f, 0.38f, 0f), new Vector3(0.8f, 0.76f, 0.45f), new Color(0.58f, 0.38f, 0.24f), t);
             Box("TV", new Vector3(0f, 1.02f, 0f), new Vector3(0.72f, 0.5f, 0.3f), new Color(0.25f, 0.26f, 0.3f), t);
             Box("TV screen", new Vector3(-0.05f, 1.04f, 0.155f), new Vector3(0.5f, 0.38f, 0.02f), new Color(0.55f, 0.8f, 0.9f), t);
             Box("TV knob", new Vector3(0.27f, 1.08f, 0.155f), new Vector3(0.07f, 0.07f, 0.02f), new Color(0.9f, 0.75f, 0.3f), t);
             Box("TV antenna L", new Vector3(-0.08f, 1.42f, 0f), new Vector3(0.02f, 0.36f, 0.02f), new Color(0.8f, 0.8f, 0.82f), t).transform.localRotation = Quaternion.Euler(0f, 0f, 25f);
             Box("TV antenna R", new Vector3(0.08f, 1.42f, 0f), new Vector3(0.02f, 0.36f, 0.02f), new Color(0.8f, 0.8f, 0.82f), t).transform.localRotation = Quaternion.Euler(0f, 0f, -25f);
+            }
 
             decorLights = new GameObject("Decor string lights");
             decorLights.transform.SetParent(root, false);
@@ -407,6 +412,7 @@ namespace Carinderia
                 b.transform.SetParent(decorLights.transform, false);
                 b.transform.localPosition = new Vector3(x, 2.62f - sag, -4.22f);
                 b.transform.localScale = new Vector3(0.09f, 0.12f, 0.09f);
+                ModelLibrary.Swap(b, "Mesh_Bulb");
                 b.GetComponent<Renderer>().material.color = bulbs[i % bulbs.Length];
             }
 
@@ -429,6 +435,12 @@ namespace Carinderia
                     f.transform.localPosition = new Vector3(x, y - 0.08f, z);
                     f.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
                     f.transform.localScale = new Vector3(0.17f, 0.17f, 0.012f);
+                    if (ModelLibrary.Swap(f, "Mesh_Banderita"))
+                    {   // a paper pennant hanging from the string
+                        f.transform.localPosition = new Vector3(x, y + 0.02f, z);
+                        f.transform.localRotation = Quaternion.Euler(0f, 0f, (i % 2 == 0 ? 3f : -3f));
+                        f.transform.localScale = Vector3.one;
+                    }
                     f.GetComponent<Renderer>().material.color = flags[Mathf.Abs(i + Mathf.RoundToInt(z * 3f)) % flags.Length];
                     f.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
@@ -543,6 +555,7 @@ namespace Carinderia
             var t = new GameObject("Dining entrance").transform;
             t.SetParent(root, false);
             t.localPosition = new Vector3(DiningDoorX, floor, CounterEdgeZ - 1.4f);
+            if (ModelLibrary.Spawn("Prop_DiningEntrance", t, Vector3.zero, 0f, Vector3.one) != null) return;
             Box("Doormat", new Vector3(0f, 0.01f, 0f), new Vector3(0.9f, 0.02f, 1.2f), new Color(0.75f, 0.35f, 0.3f), t);
             Box("Doormat stripe", new Vector3(0f, 0.022f, 0f), new Vector3(0.7f, 0.006f, 0.12f), new Color(0.98f, 0.85f, 0.4f), t);
             var post = Box("Sign post", new Vector3(-0.62f, 1.1f, -0.45f), new Vector3(0.06f, 2.2f, 0.06f), new Color(0.45f, 0.32f, 0.22f), t);
@@ -601,6 +614,8 @@ namespace Carinderia
             var b = Cylinder("Crumbs", go.transform, new Vector3(0.15f, 0f, -0.08f), new Vector3(0.18f, 0.004f, 0.15f), new Color(0.85f, 0.8f, 0.6f));
             Destroy(a.GetComponent<Collider>());
             Destroy(b.GetComponent<Collider>());
+            ModelLibrary.Swap(a, "Mesh_Splat");
+            ModelLibrary.Swap(b, "Mesh_Crumbs");
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(1.3f, 0.5f, 1.1f);   // generous tap target over the whole tabletop
             go.AddComponent<Tappable>().onTap = () => GameManager.Instance.PlayerWipeTable(t);   // the rag mini-game
@@ -616,6 +631,8 @@ namespace Carinderia
             var napkin = Cylinder("Napkin", go.transform, new Vector3(0.16f, 0.03f, 0.1f), new Vector3(0.14f, 0.03f, 0.12f), Color.white);
             Destroy(puddle.GetComponent<Collider>());
             Destroy(napkin.GetComponent<Collider>());
+            ModelLibrary.Swap(puddle, "Mesh_Splat");
+            if (ModelLibrary.Swap(napkin, "Mesh_Napkin")) { napkin.transform.localScale = Vector3.one; napkin.transform.localPosition = new Vector3(0.16f, 0.02f, 0.1f); }
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(0.9f, 0.5f, 0.9f);
             go.AddComponent<Tappable>().onTap = () => GameManager.Instance.PlayerSweep(go);   // the walis mini-game
@@ -661,25 +678,144 @@ namespace Carinderia
             Box("Bodega floor", new Vector3(cx, floor / 2f, cz), new Vector3(w, Mathf.Max(floor, 0.02f), d), new Color(0.93f, 0.86f, 0.78f));
             Box("Bodega back wall", new Vector3(cx, 1.2f, maxZ), new Vector3(w, 2.4f, 0.12f), wall);
             Box("Bodega side wall", new Vector3(minX, 1.2f, cz), new Vector3(0.12f, 2.4f, d), wall);
-            // Front: low wall with a doorway so the camera can see inside.
-            float door = 1.1f;
-            float leftW = (cx - door / 2f) - minX, rightW = maxX - (cx + door / 2f);
-            Box("Bodega front L", new Vector3(minX + leftW / 2f, 0.5f, minZ), new Vector3(leftW, 1f, 0.12f), wall);
-            Box("Bodega front R", new Vector3(maxX - rightW / 2f, 0.5f, minZ), new Vector3(rightW, 1f, 0.12f), wall);
-            Box("Bodega trim", new Vector3(cx, 1.02f, minZ), new Vector3(w, 0.06f, 0.14f), trim);
+            // Front: a full wall with the big main door the delivery riders use. The storage camera cuts the front
+            // wall away (CameraRig: near clip), so it never blocks the boxes.
+            float fd = FrontDoorW, fh = FrontDoorH;
+            float sideW = (w - fd) / 2f;
+            Box("Bodega front L", new Vector3(minX + sideW / 2f, 1.2f, minZ), new Vector3(sideW, 2.4f, 0.12f), wall);
+            Box("Bodega front R", new Vector3(maxX - sideW / 2f, 1.2f, minZ), new Vector3(sideW, 2.4f, 0.12f), wall);
+            Box("Bodega front over door", new Vector3(cx, (fh + 0.12f + 2.4f) / 2f, minZ), new Vector3(fd, 2.4f - fh - 0.12f, 0.12f), wall);
+            Box("Bodega trim", new Vector3(cx, 2.42f, minZ), new Vector3(w, 0.06f, 0.14f), trim);
+            BuildFrontDoor(new Vector3(cx, floor, minZ), trim);
+            // Kitchen side: the stall's own tall wall is right there; the door goes through it (models layout).
+            if (maxX > -4.5f) BuildStorageDoor(maxX + 0.075f, floor, trim);
             // Shelf with rice sacks and bottles along the back wall (decor).
             Box("Shelf", new Vector3(cx, 0.9f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
             Box("Shelf top", new Vector3(cx, 1.5f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
             for (int i = 0; i < 3; i++)
             {
-                Box("Rice sack", new Vector3(minX + 0.45f + i * 0.5f, floor + 0.3f, maxZ - 0.35f), new Vector3(0.42f, 0.6f, 0.32f), new Color(0.95f, 0.93f, 0.85f));
-                Box("Bottles", new Vector3(minX + 0.5f + i * 0.7f, 1.06f, maxZ - 0.3f), new Vector3(0.3f, 0.28f, 0.12f), new Color(0.2f, 0.12f, 0.06f));
+                if (ModelLibrary.Spawn("Prop_RiceSack", root, new Vector3(minX + 0.45f + i * 0.5f, floor, maxZ - 0.35f), i * 23f - 20f, Vector3.one) == null)
+                    Box("Rice sack", new Vector3(minX + 0.45f + i * 0.5f, floor + 0.3f, maxZ - 0.35f), new Vector3(0.42f, 0.6f, 0.32f), new Color(0.95f, 0.93f, 0.85f));
+                if (ModelLibrary.Spawn("Prop_Bottles", root, new Vector3(minX + 0.5f + i * 0.7f, 0.925f, maxZ - 0.3f), 0f, Vector3.one) == null)
+                    Box("Bottles", new Vector3(minX + 0.5f + i * 0.7f, 1.06f, maxZ - 0.3f), new Vector3(0.3f, 0.28f, 0.12f), new Color(0.2f, 0.12f, 0.06f));
             }
 
             // Drop spots for delivery boxes (3 x 3), leaving the doorway clear.
-            for (int row = 0; row < 3; row++)
-                for (int col = 0; col < 3; col++)
-                    boxSlots.Add(new Vector3(minX + w * (col + 0.5f) / 3f, floor, minZ + 1.5f + row * 0.75f));
+            // toward the back (up the screen), away from the front door; the right-hand column stops short of the
+            // kitchen door's swing (it opens into the room at z ~0.9 - 1.9), the back row stops at the rice sacks
+            for (int row = 0; row < 4; row++)
+                for (int col = 0; col < 2; col++)
+                    boxSlots.Add(new Vector3(minX + w * (col + 0.5f) / 3f, floor, Mathf.Min(maxZ - 0.78f, 0.35f + row * 0.49f)));
+            boxSlots.Add(new Vector3(minX + w * 2.5f / 3f, floor, 0.35f));
+        }
+
+        /// <summary>Where the kitchen-to-bodega door is (z of its middle, width, height). The kitchen camera only sees
+        /// the stall's left wall from z ~0.6 back, and the sink corner takes z 2.4+, so the door sits under the jar
+        /// shelf's old spot, at the left edge of the kitchen view. The renovation / restaurant side walls
+        /// leave a gap here, and staff and your avatar walk through it (StaffRoute).</summary>
+        public const float KitchenDoorZ = 1.4f, KitchenDoorW = 0.95f, KitchenDoorH = 1.95f;   // (the jar shelf that was above it is gone from the stall model)
+        public const float FrontDoorH = 2.0f;
+        public const float KitchenDoorX = -3.925f;   // the middle of the stall's left wall
+
+        public const float FrontDoorW = 1.25f;
+
+        /// <summary>The bodega's main door, at the front (the delivery riders carry the boxes in through it): a big
+        /// frame, a dark doorway and one leaf that swings into the room when someone walks up.</summary>
+        void BuildFrontDoor(Vector3 mid, Color trim)
+        {
+            float h = FrontDoorH, w = FrontDoorW, x0 = mid.x - w / 2f;
+            var frame = new Color(0.53f, 0.36f, 0.22f);
+            GameObject Piece(string n, Vector3 at, Vector3 size, Color c, Transform parent = null)
+            {
+                var g = Box(n, at, size, c, parent);
+                Destroy(g.GetComponent<Collider>());
+                return g;
+            }
+            Piece("Main doorway", new Vector3(mid.x, mid.y + h / 2f, mid.z + 0.05f), new Vector3(w, h, 0.01f), new Color(0.16f, 0.12f, 0.1f));
+            foreach (float x in new[] { x0 - 0.05f, x0 + w + 0.05f })
+                Piece("Main door jamb", new Vector3(x, mid.y + (h + 0.1f) / 2f, mid.z), new Vector3(0.1f, h + 0.1f, 0.2f), frame);
+            Piece("Main door head", new Vector3(mid.x, mid.y + h + 0.07f, mid.z), new Vector3(w + 0.2f, 0.14f, 0.2f), frame);
+            Piece("Main door step", new Vector3(mid.x, mid.y + 0.02f, mid.z - 0.12f), new Vector3(w + 0.2f, 0.04f, 0.2f), new Color(0.7f, 0.68f, 0.64f));
+
+            var hinge = new GameObject("Main door hinge").transform;
+            hinge.SetParent(root, false);
+            hinge.localPosition = new Vector3(x0, mid.y, mid.z);
+            var wood = new Color(0.66f, 0.45f, 0.27f);
+            var inset = new Color(0.52f, 0.34f, 0.2f);
+            float lw = w - 0.02f;
+            if (ModelLibrary.Spawn("Prop_DoorLeaf_Front", hinge, Vector3.zero, 0f, Vector3.one) != null)
+            {
+                var md = hinge.gameObject.AddComponent<StorageDoor>();
+                md.Init(root.TransformPoint(mid), w, 0f, 95f);
+                return;
+            }
+            Piece("Main door leaf", new Vector3(lw / 2f, h / 2f - 0.01f, 0f), new Vector3(lw, h - 0.04f, 0.045f), wood, hinge);
+            for (int i = 0; i < 2; i++)
+                for (int k = 0; k < 2; k++)   // four raised panels on the street side
+                    Piece("Main door panel", new Vector3(lw * (0.27f + 0.46f * k), 0.5f + i * 0.85f, -0.03f), new Vector3(lw * 0.38f, 0.62f, 0.012f), inset, hinge);
+            Piece("Main door knob", new Vector3(lw - 0.1f, 0.98f, -0.05f), new Vector3(0.06f, 0.06f, 0.05f), new Color(0.95f, 0.8f, 0.35f), hinge);
+            Piece("Main door knob (in)", new Vector3(lw - 0.1f, 0.98f, 0.05f), new Vector3(0.06f, 0.06f, 0.05f), new Color(0.95f, 0.8f, 0.35f), hinge);
+            for (int i = 0; i < 3; i++)
+                Piece("Main door hinge", new Vector3(0.015f, 0.25f + i * 0.7f, -0.03f), new Vector3(0.03f, 0.11f, 0.015f), new Color(0.3f, 0.3f, 0.32f), hinge);
+            var door = hinge.gameObject.AddComponent<StorageDoor>();
+            // the leaf lies along +X; yaw 0 -> +95 swings it out to point -Z (onto the street: the boxes stay clear inside)
+            door.Init(root.TransformPoint(mid), w, 0f, 95f);
+        }
+
+        /// <summary>A full-size door in the wall between the kitchen and the bodega: a frame through the wall, a dark
+        /// doorway, and a door leaf on each side (each swings into its own room when someone walks up).</summary>
+        void BuildStorageDoor(float wallX, float floor, Color trim)
+        {
+            float z0 = KitchenDoorZ - KitchenDoorW / 2f, z1 = KitchenDoorZ + KitchenDoorW / 2f, h = KitchenDoorH;
+            var frame = new Color(0.53f, 0.36f, 0.22f);
+            GameObject Piece(string n, Vector3 at, Vector3 size, Color c, Transform parent = null)
+            {
+                var g = Box(n, at, size, c, parent);
+                Destroy(g.GetComponent<Collider>());
+                return g;
+            }
+            // the opening (dark, a little proud of both faces of the 0.15 m wall) and the frame round it
+            Piece("Doorway (kitchen side)", new Vector3(wallX + 0.081f, floor + h / 2f, KitchenDoorZ), new Vector3(0.01f, h, KitchenDoorW), new Color(0.16f, 0.12f, 0.1f));
+            Piece("Doorway (bodega side)", new Vector3(wallX - 0.081f, floor + h / 2f, KitchenDoorZ), new Vector3(0.01f, h, KitchenDoorW), new Color(0.16f, 0.12f, 0.1f));
+            foreach (float z in new[] { z0 - 0.045f, z1 + 0.045f })
+                Piece("Door jamb", new Vector3(wallX, floor + (h + 0.08f) / 2f, z), new Vector3(0.22f, h + 0.08f, 0.09f), frame);
+            Piece("Door head", new Vector3(wallX, floor + h + 0.06f, KitchenDoorZ), new Vector3(0.22f, 0.12f, KitchenDoorW + 0.18f), frame);
+            Piece("Door head trim", new Vector3(wallX, floor + h + 0.14f, KitchenDoorZ), new Vector3(0.24f, 0.04f, KitchenDoorW + 0.24f), trim);
+
+            // a leaf on each side, hinged at the front jamb; it lies along +Z in the wall and swings away from it
+            Transform Leaf(string n, float faceX, float side)   // side: +1 = kitchen (+X), -1 = bodega (-X)
+            {
+                var hinge = new GameObject(n).transform;
+                hinge.SetParent(root, false);
+                hinge.localPosition = new Vector3(faceX, floor, z0);
+                var wood = new Color(0.66f, 0.45f, 0.27f);
+                var inset = new Color(0.52f, 0.34f, 0.2f);
+                float w = KitchenDoorW - 0.02f;
+                // local axes before turning: leaf along +X; the hinge turns it to run along +Z (yaw -90),
+                // which makes local -Z face +X (the kitchen) and local +Z face -X (the bodega)
+                float outZ = -side * 0.03f;
+                if (ModelLibrary.Spawn("Prop_DoorLeaf_Kitchen", hinge, new Vector3(0f, 0f, outZ * 0.5f), 0f, Vector3.one) != null)
+                {
+                    hinge.localRotation = Quaternion.Euler(0f, -90f, 0f);
+                    return hinge;
+                }
+                Piece("Door leaf", new Vector3(w / 2f, h / 2f - 0.01f, outZ * 0.5f), new Vector3(w, h - 0.04f, 0.035f), wood, hinge);
+                for (int i = 0; i < 2; i++)
+                    Piece("Door panel", new Vector3(w / 2f, 0.45f + i * 0.85f, outZ), new Vector3(w - 0.22f, 0.62f, 0.012f), inset, hinge);
+                Piece("Door knob", new Vector3(w - 0.09f, 0.98f, outZ * 1.6f), new Vector3(0.06f, 0.06f, 0.05f), new Color(0.95f, 0.8f, 0.35f), hinge);
+                for (int i = 0; i < 3; i++)
+                    Piece("Door hinge", new Vector3(0.015f, 0.25f + i * 0.7f, outZ), new Vector3(0.03f, 0.11f, 0.015f), new Color(0.3f, 0.3f, 0.32f), hinge);
+                hinge.localRotation = Quaternion.Euler(0f, -90f, 0f);
+                return hinge;
+            }
+            // ONE door: it swings into the bodega. From the kitchen you see its kitchen face; that face is a separate
+            // piece that hides while the door is open (the solid wall is behind it, so the dark doorway shows).
+            var kitchenFace = Leaf("Kitchen door (kitchen face)", wallX + 0.085f, +1f);
+            var leaf = Leaf("Kitchen door", wallX - 0.085f, -1f);
+            var door = leaf.gameObject.AddComponent<StorageDoor>();
+            // yaw -90 -> -185 swings the leaf to point -X (into the bodega)
+            door.Init(root.TransformPoint(new Vector3(wallX, floor, KitchenDoorZ)), KitchenDoorW, -90f, -95f);
+            door.hideWhenOpen = kitchenFace.gameObject;
         }
 
         void AddSign(string text, Vector3 pos)
@@ -740,6 +876,7 @@ namespace Carinderia
             var holder = new GameObject("Carton");
             holder.transform.SetParent(parent, false);
             holder.transform.localPosition = localPos;
+            if (ModelLibrary.Spawn("Prop_Carton", holder.transform, Vector3.zero, 0f, Vector3.one) != null) return holder;
             var box = Box("Carton body", Vector3.zero, Vector3.one, new Color(0.72f, 0.55f, 0.35f), holder.transform);
             box.transform.localPosition = new Vector3(0f, 0.22f, 0f);
             box.transform.localScale = new Vector3(0.55f, 0.44f, 0.5f);
@@ -843,6 +980,8 @@ namespace Carinderia
                 Destroy(body.GetComponent<Collider>());
             }
             // the classic big umbrella on the back of the bike
+            if (ModelLibrary.Spawn("Prop_VendorUmbrella", bike, Vector3.zero, 0f, Vector3.one) == null)
+            {
             var pole = Cylinder("Umbrella pole", bike, new Vector3(0f, 1.25f, -0.62f), new Vector3(0.03f, 0.75f, 0.03f), new Color(0.75f, 0.75f, 0.78f));
             Destroy(pole.GetComponent<Collider>());
             Color[] stripes = { new Color(0.95f, 0.35f, 0.3f), new Color(0.98f, 0.85f, 0.35f), new Color(0.35f, 0.65f, 0.95f), new Color(0.4f, 0.8f, 0.5f) };
@@ -857,6 +996,7 @@ namespace Carinderia
                 panel.transform.localRotation = Quaternion.Euler(0f, i * 45f, 0f) * Quaternion.Euler(-18f, 0f, 0f);
                 panel.transform.localScale = new Vector3(0.48f, 0.08f, 0.66f);
                 panel.GetComponent<Renderer>().material.color = stripes[i % stripes.Length];
+            }
             }
 
             var walker = new GameObject("Collector").transform;
@@ -1128,6 +1268,42 @@ namespace Carinderia
             }
         }
 
+        /// <summary>Where your avatar waits in each area (beside, not on, the hired staff's spots), and what it faces.</summary>
+        public Vector3 OwnerSpot(CameraView v, out Vector3 face)
+        {
+            float y = UsingModels ? floorY : 0f;
+            switch (v)
+            {
+                case CameraView.Counter:
+                case CameraView.Cashier:
+                {
+                    // to the side, so it doesn't block the counter camera, but clear of the stall's side wall (its inside
+                    // face, with the green wainscot, is at x ~3.82; the avatar is ~0.35 wide each way) and of the table's back edge
+                    var p = UsingModels ? new Vector3(Mathf.Min(CashierSpot.x + 0.4f, 3.82f - 0.36f), y, CashierSpot.z + 0.62f) : new Vector3(2.4f, y, -1.2f);
+                    face = p + Vector3.back;   // toward the customers
+                    return p;
+                }
+                case CameraView.Dining:
+                {
+                    var p = UsingModels ? new Vector3(2.3f, y, -0.75f) : new Vector3(4.4f, y, -0.8f);
+                    face = Tables.Count > 0 ? Tables[0].center : p + Vector3.right;
+                    return p;
+                }
+                case CameraView.Storage:
+                {
+                    var p = new Vector3(StorageFocus.x - 0.45f, y, StorageFocus.z - 0.1f);   // in the middle of the bodega, in view
+                    face = new Vector3(StorageFocus.x, y, StorageFocus.z + 1f);
+                    return p;
+                }
+                default:   // the kitchen: in front of the stoves, between the head cook's and the rice cook's spots
+                {
+                    var p = UsingModels ? new Vector3(0.2f, y, 1.45f) : new Vector3(0f, y, 0.8f);
+                    face = p + Vector3.forward;
+                    return p;
+                }
+            }
+        }
+
         Vector3 RicePotSpot => UsingModels ? new Vector3(2.6f, floorY, 1.45f) : new Vector3(4.4f, 0f, 0.8f);
 
         public void DrawStaffLabels()
@@ -1315,6 +1491,57 @@ namespace Carinderia
                 o.GetComponent<Renderer>().material.color = c;
                 return o;
             }
+            // real meshes (the cooking pieces and PropMeshes); the code-made shapes below only if they're missing
+            GameObject R(Mesh mesh, Vector3 pos, float s, Color c, Vector3 euler = default)
+            {
+                var o = P(PrimitiveType.Cube, pos, Vector3.one * s, c, euler);
+                o.GetComponent<MeshFilter>().sharedMesh = mesh;
+                return o;
+            }
+            bool real = PotContents.CookMesh("Ing_LiempoMeat") != null && ModelLibrary.Mesh("PropMeshes", "Mesh_SauceBowl") != null;
+            if (real && r.id == "lechonkawali")
+            {   // crispy chunks: golden meat and fat under puffed, crackling skin
+                for (int k = 0; k < 8; k++)
+                {
+                    float x = -0.3f + (k % 4) * 0.17f, z = k < 4 ? -0.08f : 0.1f;
+                    var e = new Vector3(0f, 25f * k + 90f, 0f);
+                    var at = new Vector3(x, 0.09f, z);
+                    R(PotContents.CookMesh("Ing_LiempoMeat"), at, 0.8f, new Color(0.88f, 0.66f, 0.42f), e).name = "Liempo";
+                    R(PotContents.CookMesh("Ing_LiempoFat"), at, 0.8f, new Color(0.96f, 0.84f, 0.6f), e).name = "Fat";
+                    R(PotContents.CookMesh("Ing_LiempoSkin"), at, 0.8f, new Color(0.72f, 0.4f, 0.14f), e).name = "Crackling";
+                }
+                R(ModelLibrary.Mesh("PropMeshes", "Mesh_SauceBowl"), new Vector3(0.32f, 0.1f, 0.17f), 1f, new Color(0.95f, 0.95f, 0.92f)).name = "Sauce bowl";
+                R(ModelLibrary.Mesh("PropMeshes", "Mesh_SauceSurface"), new Vector3(0.32f, 0.118f, 0.17f), 1f, new Color(0.42f, 0.25f, 0.13f)).name = "Liver sauce";
+                return g;
+            }
+            if (real)
+            {   // kare-kare: thick peanut sauce, oxtail rounds, pechay, sitaw, eggplant
+                R(ModelLibrary.Mesh("PropMeshes", "Mesh_SaucePool"), new Vector3(0f, 0.07f, 0f), 1f, new Color(0.86f, 0.5f, 0.2f)).name = "Peanut sauce (ink)";
+                for (int k = 0; k < 4; k++)
+                {
+                    var at = new Vector3(-0.24f + k * 0.15f, 0.095f, (k % 2 == 0) ? -0.07f : 0.06f);
+                    var e = new Vector3(0f, k * 40f, 0f);
+                    R(PotContents.CookMesh("Ing_OxtailMeat"), at, 1f, new Color(0.45f, 0.22f, 0.12f), e).name = "Oxtail";
+                    R(PotContents.CookMesh("Ing_OxtailBone"), at, 1f, new Color(0.96f, 0.93f, 0.84f), e).name = "Bone (ink)";
+                    R(PotContents.CookMesh("Ing_OxtailMarrow"), at, 1f, new Color(0.62f, 0.36f, 0.24f), e).name = "Marrow";
+                }
+                for (int k = 0; k < 3; k++)
+                {
+                    var at = new Vector3(0.24f, 0.1f, -0.12f + k * 0.11f);
+                    var e = new Vector3(0f, 30f * k + 90f, 0f);
+                    R(PotContents.CookMesh("Ing_Pechay"), at, 1f, new Color(0.24f, 0.52f, 0.24f), e).name = "Pechay";
+                    R(PotContents.CookMesh("Ing_PechayStem"), at, 1f, new Color(0.88f, 0.92f, 0.78f), e).name = "Pechay stem";
+                }
+                for (int k = 0; k < 4; k++)
+                    R(PotContents.CookMesh("Ing_Sitaw"), new Vector3(-0.1f + k * 0.07f, 0.1f, 0.17f), 1.2f, new Color(0.45f, 0.72f, 0.3f), new Vector3(0f, 10f * k, 0f)).name = "Sitaw";
+                for (int k = 0; k < 2; k++)
+                {
+                    var at = new Vector3(-0.31f + k * 0.1f, 0.095f, 0.16f);
+                    R(PotContents.CookMesh("Ing_EggplantFlesh"), at, 1f, new Color(0.86f, 0.8f, 0.6f)).name = "Talong";
+                    R(PotContents.CookMesh("Ing_EggplantSkin"), at, 1f, new Color(0.38f, 0.18f, 0.4f)).name = "Talong skin";
+                }
+                return g;
+            }
             if (r.id == "lechonkawali")
             {
                 var meat = new Color(0.9f, 0.74f, 0.55f);
@@ -1354,6 +1581,35 @@ namespace Carinderia
             g.transform.SetParent(parent, false);
             var gold = new Color(0.86f, 0.58f, 0.22f);
             var caramel = new Color(0.62f, 0.32f, 0.12f);
+            Mesh turonM = PotContents.CookMesh("Ing_Turon"), sabaM = PotContents.CookMesh("Ing_Saba"), stickM = ModelLibrary.Mesh("PropMeshes", "Mesh_Skewer");
+            if (turonM != null && sabaM != null && stickM != null)
+            {
+                GameObject R(Mesh mesh, Vector3 pos, float sc, Color c, Vector3 euler)
+                {
+                    var o = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(o.GetComponent<Collider>());
+                    o.GetComponent<MeshFilter>().sharedMesh = mesh;
+                    o.transform.SetParent(g.transform, false);
+                    o.transform.localPosition = pos;
+                    o.transform.localRotation = Quaternion.Euler(euler);
+                    o.transform.localScale = Vector3.one * sc;
+                    o.GetComponent<Renderer>().material.color = c;
+                    return o;
+                }
+                for (int k = 0; k < 6; k++)
+                {
+                    float x = -0.32f + (k % 3) * 0.32f, z = k < 3 ? -0.1f : 0.12f;
+                    if (r.id == "turon")
+                        R(turonM, new Vector3(x, 0.1f, z), 1.15f, k % 2 == 0 ? gold : new Color(0.8f, 0.5f, 0.18f), new Vector3(0f, 90f + 15f * (k - 2), 0f)).name = "Turon";
+                    else
+                    {   // banana cue: two caramelised saba on a bamboo stick
+                        for (int b = 0; b < 2; b++)
+                            R(sabaM, new Vector3(x - 0.06f + b * 0.12f, 0.085f, z), 1.55f, caramel, new Vector3(0f, b * 180f, 0f)).name = "Saba";
+                        R(stickM, new Vector3(x, 0.09f, z), 1f, new Color(0.86f, 0.75f, 0.55f), Vector3.zero).name = "Stick (ink)";
+                    }
+                }
+                return g;
+            }
             for (int k = 0; k < 6; k++)
             {
                 float x = -0.32f + (k % 3) * 0.32f, z = k < 3 ? -0.1f : 0.12f;
@@ -1403,13 +1659,17 @@ namespace Carinderia
             var soda = new GameObject("Softdrinks").transform;
             soda.SetParent(sodaRoot, false);
             soda.localScale = Vector3.one * k;
-            NoCollider(Box("Crate", Vector3.zero, Vector3.one, new Color(0.85f, 0.2f, 0.18f), soda), new Vector3(0f, 0.07f, 0f), new Vector3(0.4f, 0.14f, 0.3f));
-            NoCollider(Box("Crate rim", Vector3.zero, Vector3.one, new Color(0.95f, 0.95f, 0.9f), soda), new Vector3(0f, 0.145f, -0.151f), new Vector3(0.4f, 0.025f, 0.01f));
+            if (ModelLibrary.Spawn("Prop_SodaCrate", soda, Vector3.zero, 0f, Vector3.one) == null)
+            {
+                NoCollider(Box("Crate", Vector3.zero, Vector3.one, new Color(0.85f, 0.2f, 0.18f), soda), new Vector3(0f, 0.07f, 0f), new Vector3(0.4f, 0.14f, 0.3f));
+                NoCollider(Box("Crate rim", Vector3.zero, Vector3.one, new Color(0.95f, 0.95f, 0.9f), soda), new Vector3(0f, 0.145f, -0.151f), new Vector3(0.4f, 0.025f, 0.01f));
+            }
             var bottles = new GameObject("Bottles");
             bottles.transform.SetParent(soda, false);
             for (int bx = 0; bx < 3; bx++)
                 for (int bz = 0; bz < 2; bz++)
                 {
+                    if (ModelLibrary.Spawn("Prop_SodaBottle", bottles.transform, new Vector3(-0.12f + bx * 0.12f, 0.09f, -0.065f + bz * 0.13f), bx * 40f, Vector3.one) != null) continue;
                     var b = Cylinder("Bottle", bottles.transform, new Vector3(-0.12f + bx * 0.12f, 0.2f, -0.065f + bz * 0.13f), new Vector3(0.075f, 0.1f, 0.075f), new Color(0.32f, 0.16f, 0.08f));
                     Destroy(b.GetComponent<Collider>());
                     var cap = Cylinder("Cap", bottles.transform, new Vector3(-0.12f + bx * 0.12f, 0.31f, -0.065f + bz * 0.13f), new Vector3(0.04f, 0.012f, 0.04f), new Color(0.9f, 0.15f, 0.12f));
@@ -1424,10 +1684,17 @@ namespace Carinderia
             var jug = new GameObject("Gulaman").transform;
             jug.SetParent(jugRoot, false);
             jug.localScale = Vector3.one * k;
-            var body = Cylinder("Jug (empty)", jug, new Vector3(0f, 0.16f, 0f), new Vector3(0.22f, 0.16f, 0.22f), new Color(0.82f, 0.88f, 0.9f));
-            Destroy(body.GetComponent<Collider>());
+            bool jugModel = ModelLibrary.Spawn("Prop_Jug", jug, Vector3.zero, 0f, Vector3.one) != null;
+            if (!jugModel)
+            {
+                var body = Cylinder("Jug (empty)", jug, new Vector3(0f, 0.16f, 0f), new Vector3(0.22f, 0.16f, 0.22f), new Color(0.82f, 0.88f, 0.9f));
+                Destroy(body.GetComponent<Collider>());
+            }
             var drink = new GameObject("Gulaman drink");
             drink.transform.SetParent(jug, false);
+            if (jugModel && ModelLibrary.Spawn("Prop_JugDrink", drink.transform, Vector3.zero, 0f, Vector3.one) != null) { }
+            else
+            {
             var liquid = Cylinder("Liquid", drink.transform, new Vector3(0f, 0.15f, 0f), new Vector3(0.235f, 0.145f, 0.235f), new Color(0.62f, 0.3f, 0.2f));
             Destroy(liquid.GetComponent<Collider>());
             for (int s = 0; s < 4; s++)   // sago pearls / gulaman cubes on top
@@ -1440,8 +1707,12 @@ namespace Carinderia
                 pearl.GetComponent<Renderer>().material.color = s % 2 == 0 ? new Color(0.95f, 0.93f, 0.88f) : new Color(0.25f, 0.5f, 0.3f);
                 Destroy(pearl.GetComponent<Collider>());
             }
-            var lid = Cylinder("Lid", jug, new Vector3(0f, 0.33f, 0f), new Vector3(0.16f, 0.015f, 0.16f), new Color(0.98f, 0.98f, 0.98f));
-            Destroy(lid.GetComponent<Collider>());
+            if (!jugModel)
+            {
+                var lid = Cylinder("Lid", jug, new Vector3(0f, 0.33f, 0f), new Vector3(0.16f, 0.015f, 0.16f), new Color(0.98f, 0.98f, 0.98f));
+                Destroy(lid.GetComponent<Collider>());
+            }
+            }
             var jc = jug.gameObject.AddComponent<BoxCollider>();
             jc.center = new Vector3(0f, 0.17f, 0f); jc.size = new Vector3(0.36f, 0.4f, 0.4f);
 
@@ -1463,12 +1734,18 @@ namespace Carinderia
         void BuildCashier(Vector3 p)
         {
             const float top = 0.84f;
-            var desk = Box("Cashier table", p + new Vector3(0f, top / 2f, 0f), new Vector3(1.1f, top, 0.7f), Wood);
-            Destroy(desk.GetComponent<Collider>());
-            var till = Box("Cash register", p + new Vector3(0.42f, top + 0.11f, 0.12f), new Vector3(0.22f, 0.22f, 0.28f), new Color(0.36f, 0.38f, 0.44f));
-            Destroy(till.GetComponent<Collider>());
-            var screen = Box("Register screen", p + new Vector3(0.42f, top + 0.28f, 0.05f), new Vector3(0.2f, 0.12f, 0.03f), new Color(0.45f, 0.8f, 0.6f));
-            Destroy(screen.GetComponent<Collider>());
+            if (ModelLibrary.Spawn("Prop_CashierTable", root, p, 0f, Vector3.one) == null)
+            {
+                var desk = Box("Cashier table", p + new Vector3(0f, top / 2f, 0f), new Vector3(1.1f, top, 0.7f), Wood);
+                Destroy(desk.GetComponent<Collider>());
+            }
+            if (ModelLibrary.Spawn("Prop_CashRegister", root, p + new Vector3(0.42f, top, 0.12f), 0f, Vector3.one) == null)
+            {
+                var till = Box("Cash register", p + new Vector3(0.42f, top + 0.11f, 0.12f), new Vector3(0.22f, 0.22f, 0.28f), new Color(0.36f, 0.38f, 0.44f));
+                Destroy(till.GetComponent<Collider>());
+                var screen = Box("Register screen", p + new Vector3(0.42f, top + 0.28f, 0.05f), new Vector3(0.2f, 0.12f, 0.03f), new Color(0.45f, 0.8f, 0.6f));
+                Destroy(screen.GetComponent<Collider>());
+            }
             // Open cash drawer in the middle of the table; change tray at the customer's edge.
             Drawer = new GameObject("Cash drawer").AddComponent<CashDrawer>();
             Drawer.transform.SetParent(root, false);
@@ -1525,6 +1802,57 @@ namespace Carinderia
             tm.alignment = TextAlignment.Center;
             tm.color = new Color(0.6f, 0.1f, 0.1f);
             go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+        }
+    }
+
+    /// <summary>The bodega's swinging door: opens (into the room) while you, a staff member or a delivery rider is
+    /// near the doorway, with a creak, and swings shut a moment after.</summary>
+    public class StorageDoor : MonoBehaviour
+    {
+        Vector3 doorway;
+        float reach, angle, openUntil;
+        bool wasOpen;
+        float nextScan;
+        readonly System.Collections.Generic.List<Transform> walkers = new System.Collections.Generic.List<Transform>();
+
+        public bool IsOpen => Mathf.Abs(angle) > Mathf.Abs(openAngle) * 0.5f;
+
+        float baseYaw, openAngle = -95f;
+        /// <summary>The door's other face (seen from the kitchen): shown only while the door is shut.</summary>
+        public GameObject hideWhenOpen;
+        bool quiet;
+        public void Init(Vector3 doorwayCentre, float width, float yaw, float open, bool silent = false)
+        {
+            quiet = silent;
+            baseYaw = yaw;
+            openAngle = open;
+            doorway = doorwayCentre;
+            reach = width * 0.5f + 0.9f;
+        }
+
+        void Update()
+        {
+            if (Time.time >= nextScan)
+            {   // who could walk through: your avatar, the staff, delivery riders (rescanned now and then)
+                nextScan = Time.time + 0.5f;
+                walkers.Clear();
+                var gm = GameManager.Instance;
+                if (gm != null && gm.Builder != null && gm.Builder.Owner != null) walkers.Add(gm.Builder.Owner.transform);
+                foreach (var w in FindObjectsByType<StaffWorker>()) walkers.Add(w.transform);
+                foreach (var r in FindObjectsByType<DeliveryRun>()) walkers.Add(r.transform);
+            }
+            foreach (var t in walkers)
+            {
+                if (t == null) continue;
+                Vector3 d = t.position - doorway;
+                d.y = 0f;
+                if (d.magnitude < reach) { openUntil = Time.time + 0.8f; break; }
+            }
+            bool open = Time.time < openUntil;
+            if (open != wasOpen) { wasOpen = open; if (!quiet) Sfx.Play("tap", 0.25f); }   // one creak per door, not per leaf
+            angle = Mathf.MoveTowards(angle, open ? openAngle : 0f, (open ? 320f : 200f) * Time.deltaTime);
+            transform.localRotation = Quaternion.Euler(0f, baseYaw + angle, 0f);
+            if (hideWhenOpen != null) hideWhenOpen.SetActive(Mathf.Abs(angle) < 4f);
         }
     }
 }
