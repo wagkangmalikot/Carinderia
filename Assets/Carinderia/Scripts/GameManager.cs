@@ -122,6 +122,7 @@ namespace Carinderia
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            Lang.Fill = FillNames;   // {ka} -> "Kuya Alfie" / "Ate Alfie" in dialogue (GameManager.Looks.cs)
 #if UNITY_WEBGL && !UNITY_EDITOR
             // Browsers: -1 lets the page's own animation frame drive the game. Any fixed number makes Unity fall back
             // to a timer, which stutters badly on iPhone / iPad Safari.
@@ -175,7 +176,11 @@ namespace Carinderia
             UpdateMemories();   // scrapbook milestones (GameManager.Scrapbook.cs)
             if (Builder != null && Rig != null) Builder.UpdateForView(Rig.View);   // signboard / sign lettering per view
             if (InMainMenu) { UpdateMainMenu(); return; }
-            if (TapInput.BackPressed()) SetQuitPrompt(!quitPrompt);
+            if (TapInput.BackPressed())
+            {
+                if (photoMode) ClosePhotoMode();   // back leaves photo mode first
+                else SetQuitPrompt(!quitPrompt);
+            }
             if (quitPrompt) return;
 
             UpdateTutorial();
@@ -184,6 +189,7 @@ namespace Carinderia
             UpdateOpenTask();   // opening checklist: a task being acted out
             UpdateGate();       // rolling door + SARADO/BUKAS sign (GameManager.Gate.cs)
             UpdateOwner();      // your avatar walks to the area you're looking at (GameManager.Gate.cs)
+            UpdateOwnerSweat(); // ...and wipes its sweat in the rush (GameManager.Looks.cs)
             UpdateLife();       // weather, spoilage, inspection, takeout, street sounds (GameManager.Life.cs)
             CheckSoldOutOrders();
             SpinPreview();
@@ -195,8 +201,12 @@ namespace Carinderia
                     // free look in the close-ups: a drag that starts over the 3D world moves the camera
                     bool overWorld = ActiveModal == Modal.None && !openTaskManual && !TutorialBlocking && !feedbackOpen && !closeEarlyPrompt
                                      && TapInput.Pointer(out Vector2 pp, out _, out _, out _) && !TapIsOnHud(ScreenToGui(pp));
-                    Rig.UpdateFreeLook(overWorld);
-                    HandleWorldTap();
+                    if (photoMode) UpdatePhotoMode();   // GameManager.Photo.cs: look around, no taps on the stall
+                    else
+                    {
+                        Rig.UpdateFreeLook(overWorld);
+                        HandleWorldTap();
+                    }
                 }
                 UpdateDeliveries();
             }
@@ -302,6 +312,7 @@ namespace Carinderia
             else
                 Toast(Lang.T("Tap ang kusina para lumapit, tapos tap ang kalan para magluto.", "Tap the kitchen to zoom in, then tap a stove to cook."));
             AnnounceDayEvent();
+            if (!TutorialActive) AnnounceLookUnlocks();   // new outfits / hats (GameManager.Looks.cs)
             if (!brokeScene) ShowMorningNews(); else collectingNews = false;   // one morning report (GameManager.Life3.cs)
             if (brokeScene) StartLoanScene(true);
         }
@@ -545,7 +556,7 @@ namespace Carinderia
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
             if (closeEarlyPrompt) return true;
             if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || (CanCloseEarly && LeftSlot(2).Contains(gui)) || (ShowWashButton && LeftSlot(3).Contains(gui))) return true;
-            if (TapOnTutorialCard(gui) || TapOnWorldButton(gui)) return true;
+            if (TapOnTutorialCard(gui) || TapOnWorldButton(gui) || TapOnJobs(gui) || TapOnSukiPanel(gui)) return true;
             return settingsOpen && SettingsPanelRect.Contains(gui);
         }
 
@@ -583,6 +594,8 @@ namespace Carinderia
                 UiKit.IconButton(LeftSlot(3), Lang.T("Hugasan", "Wash"), UiKit.Teal, "broom", sinkPlates.ToString(),
                                  CleanPlates == 0 ? UiKit.Red : UiKit.Orange, fontSize: 20))
                 WashPlates();
+            DrawJobs();   // "Gawain 1/3" (GameManager.Jobs.cs)
+            DrawSukiRequestPanel();   // "What does Aling Nena always ask for?" (GameManager.Suki.cs)
         }
 
         // ---- Close early: end lunch now (customers already here are still served, then the day summary) ----
@@ -775,6 +788,7 @@ namespace Carinderia
             mastery[r.id] = GetMastery(r.id) + 1;
             OnMasteryCooked(r, levelBefore);   // GameManager.Mastery.cs
             b.StartCooking(r, stars);
+            if (stars >= 3) { OwnerEmote(OwnerActor.EmoteKind.Cheer); JobProgress(JobKind.ThreeStar); }
             ActiveModal = Modal.None;
             EndCookShot();
             Sfx.Play(r.merienda ? "fry" : "sizzle");
@@ -840,6 +854,7 @@ namespace Carinderia
             int usual = RewardRegular(c);
             if (usual > 0) { tip += usual; message += Lang.T("  \"Natandaan mo ang dati ko!\"", "  \"You remembered my usual!\""); }
             tip += StoryVisitPaid(c, ref message);   // a suki's group: thank-you tip when the last one pays
+            tip += SukiRequestBonus(c, ref message);  // their usual request, done right (GameManager.Suki.cs)
             RushCustomerDone(c, true);
             Data.money += moneyIn + tip;
             MaybeReview(c, moneyIn);   // GameManager.Life3.cs
@@ -849,6 +864,10 @@ namespace Carinderia
             Data.totalServed++;
             paymentsTotal++;
             if (correctFirstTry) paymentsCorrect++;
+            JobProgress(JobKind.Serve);                                    // daily jobs (GameManager.Jobs.cs)
+            if (correctFirstTry && moneyIn > 0) JobProgress(JobKind.RightChange);
+            if (c.RegularId != null) JobProgress(JobKind.Suki);
+            if (moneyIn + tip > 0) JobProgress(JobKind.Earn, moneyIn + tip);
             Sfx.Play(moneyIn > 0 ? "register" : "coin");
             ChangeReputation(c.Happiness > 0.6f ? 0.05f : -0.05f);
             Vector3 head = c.transform.position + Vector3.up * 1.75f;
@@ -916,6 +935,7 @@ namespace Carinderia
             ChangeReputation(0.02f);
             Sfx.Play("clean");
             Toast(Lang.T("Malinis na ang mesa!", "Table is clean!"));
+            JobProgress(JobKind.WipeTable);
         }
 
         public void SweepLitter(GameObject item)
@@ -1348,11 +1368,13 @@ namespace Carinderia
             float w = VW;
             GUI.enabled = true;   // never inherit a disabled state from the last pass (it made world buttons dead)
             if (feedbackOpen) { DrawFeedback(w); return; }   // on top of everything, nothing else takes taps
+            if (photoMode) { DrawPhotoMode(w); return; }      // photo mode: only its own buttons (GameManager.Photo.cs)
             TutorialInputGate();   // during the guide only the highlighted thing can be tapped
 
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode && !TaskDocked)   // a morning job: keep its close-up clear
             {
                 foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
+                DrawOwnerEmote();   // your avatar's little reaction bubble (GameManager.Looks.cs)
                 RicePot.DrawLabel();
                 if (Builder.RiceCounter != null && Builder.RiceCounter.gameObject.activeInHierarchy) Builder.RiceCounter.DrawLabel();
                 if (Builder.Drinks != null && Builder.Drinks.gameObject.activeInHierarchy) Builder.Drinks.DrawLabel();

@@ -374,11 +374,14 @@ namespace Carinderia
         {
             inspectionDone = true;
             int p = InspectionProblems();
+            bool neat = WearingFoodSafety() && p > 0;   // hairnet, face mask or chef's hat (Itsura mo)
+            if (neat) p--;
             if (p <= 1)
             {
                 ChangeReputation(0.1f);
                 Sfx.Play("unlock");
                 Toast(Lang.T("Pasado sa inspeksyon! \"Malinis ang tindahan mo.\" (+reputasyon)", "Passed the inspection! \"Your stall is clean.\" (+reputation)"));
+                if (neat) Toast(Lang.T("Inspektor: \"Ayos, malinis ang porma mo sa kusina.\"", "Inspector: \"Good, you dress clean for the kitchen.\""));
             }
             else
             {
@@ -460,7 +463,7 @@ namespace Carinderia
                 p.happyUntilDay = Data.day + 3;
                 p.refusals = 0;
                 Sfx.Play("coin");
-                Toast(Lang.T(p.name + ": \"Salamat po, boss! Lalo ko pong sisipagan!\"", p.name + ": \"Thank you, boss! I'll work even harder!\""));
+                Toast(Lang.T(p.name + ": \"Salamat po, {boss}! Lalo ko pong sisipagan!\"", p.name + ": \"Thank you, {boss}! I'll work even harder!\""));
             }
             else
             {
@@ -504,7 +507,7 @@ namespace Carinderia
             p.happyUntilDay = Data.day + 5;
             Sfx.Play("unlock");
             var w = Builder.GetStaff(birthdayRole.Value);
-            if (w != null) FloatText(w.transform.position + Vector3.up * 2.1f, Lang.T("Salamat, boss!", "Thanks, boss!"), UiKit.Pink, "star");
+            if (w != null) FloatText(w.transform.position + Vector3.up * 2.1f, Lang.T("Salamat, {boss}!", "Thanks, {boss}!"), UiKit.Pink, "star");
             Toast(Lang.T("Pinakain mo ng pancit si " + p.name + " - masayang-masaya siya!", "You treated " + p.name + " to pancit - they're so happy!"));
         }
 
@@ -526,7 +529,7 @@ namespace Carinderia
                 new[] { "Pumasa ang apo ko! Libre ko siya dito sa susunod.", "My grandson passed! I'll treat him here next time." },
                 new[] { "Uuwi na ang anak ko galing Dubai sa Pasko!", "My daughter's coming home from Dubai for Christmas!" },
                 new[] { "Dinala ko ang litrato ng anak ko. Ang ganda niya no?", "I brought my daughter's photo. Isn't she lovely?" },
-                new[] { "Ikaw na ang paborito kong karinderya, anak.", "You're my favorite carinderia now, iha/iho." } } },
+                new[] { "Ikaw na ang paborito kong karinderya, {iho}.", "You're my favorite carinderia now, {iho}." } } },
             { "tonyo", new[] {
                 new[] { "Construction ako sa tapat. Kailangan ko ng lakas!", "I work construction across the street. I need my strength!" },
                 new[] { "Ang init sa site! Buti may sabaw dito.", "It's so hot at the site! Good thing there's soup here." },
@@ -547,7 +550,7 @@ namespace Carinderia
                 new[] { "Nag-thesis defense po ako kanina... kinakabahan pa ako.", "I had my thesis defense earlier... still nervous." },
                 new[] { "Pumasa po ako! Gagraduate na ako!", "I passed! I'm graduating!" },
                 new[] { "May trabaho na po ako! Ako na ang manlilibre sa nanay ko.", "I got a job! Now I'll treat my mom." },
-                new[] { "Kahit may sweldo na ako, dito pa rin ako, Ate/Kuya.", "Even with a salary now, I still eat here." } } },
+                new[] { "Kahit may sweldo na ako, dito pa rin ako, {ka}.", "Even with a salary now, I still eat here, {ka}." } } },
             { "joy", new[] {
                 new[] { "Hi guys! Vlog ko 'to - carinderia hopping!", "Hi guys! This is my vlog - carinderia hopping!" },
                 new[] { "Ang dami nag-comment sa video natin! Gusto nila ng adobo mo.", "So many comments on our video! They want your adobo." },

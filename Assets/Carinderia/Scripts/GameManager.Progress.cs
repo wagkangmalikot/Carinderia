@@ -65,6 +65,7 @@ namespace Carinderia
 
         void PickDailyGoal()
         {
+            PickDailyJobs();   // the three small jobs with stickers (GameManager.Jobs.cs)
             var rnd = new System.Random(Data.day * 7919 + 13);
             GoalRewarded = false;
             goalDishServed = 0;

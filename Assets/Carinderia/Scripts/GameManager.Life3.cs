@@ -63,7 +63,7 @@ namespace Carinderia
         }
 
         // ================================================================== the phone
-        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup, Restaurant, Scrapbook }
+        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup, Restaurant, Scrapbook, Stickers }
         PhoneApp phoneApp;
         Vector2 phoneScroll;
         string backupMsg = "";
@@ -100,6 +100,7 @@ namespace Carinderia
                 case PhoneApp.Catering: DrawCateringApp(area); break;
                 case PhoneApp.Restaurant: DrawRestaurantApp(area); break;
                 case PhoneApp.Scrapbook: DrawScrapbookApp(area); break;
+                case PhoneApp.Stickers: DrawStickerApp(area); break;
                 default: DrawBackupApp(area); break;
             }
         }
@@ -119,6 +120,8 @@ namespace Carinderia
                 ("Scrapbook", UiKit.Orange, "star", () => phoneApp = PhoneApp.Scrapbook, MemoryCount + "/" + MemoryTotal),
                 ("Backup", UiKit.Gray, "box", () => phoneApp = PhoneApp.Backup, null),
                 (Lang.T("I-share", "Share"), UiKit.Green, "star", () => { ActiveModal = Modal.None; OpenShare(); }, null),
+                (Lang.T("Litrato", "Photo"), UiKit.Purple, "heart", () => OpenPhotoMode(), null),
+                ("Stickers", UiKit.Yellow, "star", () => phoneApp = PhoneApp.Stickers, null),
             };
             if (Data.restaurant) apps.Add(("Restaurant", new Color(0.55f, 0.15f, 0.18f), "table", () => phoneApp = PhoneApp.Restaurant, Reservations.Count(r => !r.done) > 0 ? Reservations.Count(r => !r.done).ToString() : null));
             if (takeout != null && takeout.accepted && !takeout.pickedUp)

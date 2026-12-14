@@ -29,6 +29,14 @@ namespace Carinderia
             }
         }
 
-        public static string T(string filipino, string englishText) => English ? englishText : filipino;
+        public static string T(string filipino, string englishText)
+        {
+            string s = English ? englishText : filipino;
+            return Fill != null && s != null && s.IndexOf('{') >= 0 ? Fill(s) : s;
+        }
+
+        /// <summary>Fills in how people call you: {ka} = "Kuya Alfie" / "Ate Alfie", {boss} = "Boss Alfie",
+        /// {iho} = iho / iha, {name} = "Alfie" (set by GameManager.Looks.cs). Other braces are left alone.</summary>
+        public static System.Func<string, string> Fill;
     }
 }

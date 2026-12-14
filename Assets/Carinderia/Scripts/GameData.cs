@@ -232,6 +232,17 @@ namespace Carinderia
         public int gender;
         public string hairStyle, mouth, hat;
         public bool glasses;
+        public string outfit;          // "" / "barong" / "filipiniana" / "chef" (unlocked as you grow)
+        public string accs = "";       // extras, comma separated: mask, flower, towel, hairnet, mole, freckles, beard
+        public bool noApron;
+        public bool HasAcc(string a) => !string.IsNullOrEmpty(accs) && ("," + accs + ",").Contains("," + a + ",");
+        public void SetAcc(string a, bool on)
+        {
+            var list = new List<string>(string.IsNullOrEmpty(accs) ? new string[0] : accs.Split(','));
+            list.Remove(a);
+            if (on) list.Add(a);
+            accs = string.Join(",", list);
+        }
 
         public StaffLookData Copy() => (StaffLookData)MemberwiseClone();
     }
@@ -317,6 +328,8 @@ namespace Carinderia
         public bool renovated;                                        // stage 2: renovation (+20% prices, Cozy +2)
         public string storeName = "";                                 // on the sign out front ("" = default)
         public string playerName = "";                                // asked when starting a new game (the sign says KAINAN NI <NAME>)
+        public string looksSeen = "";
+        public List<int> stickers = new List<int>();                  // sticker album: how many of each (GameManager.Jobs.cs)                                 // unlocked avatar items already announced (GameManager.Looks.cs)
         public const string DefaultStoreName = "KAIN NA! KAINAN";
         public string StoreName => string.IsNullOrEmpty(storeName) ? DefaultStoreName : storeName;
         public bool AnyExtension => kitchenExt || diningExt;

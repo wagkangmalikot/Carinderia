@@ -47,6 +47,10 @@ Other Kain Na menu items:
 | `GameManager.Events.cs` | Fiesta every 7th day, Payday every 15th day (bigger crowd and tips) |
 | `GameManager.Decor.cs` | Decorate mode: 0.5 m grid in 4 floor zones; drag, rotate, recolour, sell at 50%; saved in `SaveData.decor` |
 | `GameManager.StaffLook.cs` | Customize-staff / "Itsura mo" screen: preview rendered to a RenderTexture (sways, doesn't spin); tabs Body / Hair / Face / Clothes (drag-scroll if they don't fit). Your avatar also gets boy/girl (`Staff_OwnerM` / `Staff_OwnerF`), 12 hair styles, mouth, glasses and hat style (swappable meshes from `build_staff_faces.py`) |
+| `GameManager.Looks.cs` | Avatar unlocks (barong/Filipiniana at day 7, hard hat at renovation, chef jacket as a restaurant), "Bahala na!" random look, "Gaya ko" (staff copies your face), hairnet/mask/toque helps at inspection, emotes (cheer on 3 stars, sweat in the rush, droop on burnt), `Lang.Fill` tokens `{ka}` `{boss}` `{iho}` `{name}` (Kuya/Ate + your name) |
+| `GameManager.Photo.cs` | Photo mode (phone app "Litrato"): no HUD, pick a view + pose, snap with the store name; Android Gallery via MediaStore, WebGL share/download (`KainNaPhoto` in the jslib) |
+| `GameManager.Jobs.cs` | 3 daily jobs ("Gawain" button, LeftSlot(4)) with stickers; sticker album phone app |
+| `GameManager.Suki.cs` | Each regular has a usual request; "Hiling?" world button at the counter, pick the right one for a tip bonus (bigger if remembered) |
 | `GameManager.Keypad.cs` | On-screen ABC keypad for the name and store-name screens, and `PollKeyboard` (keeps phone-keyboard text when it's closed by back / tapping outside) |
 | Other partials | `Loan`, `MainMenu`, `Pantry`, `Progress`, `Juice` |
 

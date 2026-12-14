@@ -74,16 +74,16 @@ namespace Carinderia
                 lines.Add(Narrator("Teka, may motor na paparating!", "Wait, someone's coming on a motorbike!", "truck"));
             }
             else lines.Add(Narrator("May bisita ka! Paparating sa kahera...", "You have a visitor! They're coming to the counter...", "truck"));
-            lines.Add(Raj("Magandang umaga, boss! Ako si Mang Kanor. Nagpapautang ako, 5-6.",
-                          "Good morning, boss! I'm Mang Kanor. I lend money, 5-6 style.", here));
+            lines.Add(Raj("Magandang umaga, {ka}! Ako si Mang Kanor. Nagpapautang ako, 5-6.",
+                          "Good morning, {ka}! I'm Mang Kanor. I lend money, 5-6 style.", here));
             lines.Add(Raj("Pautangin kita ng " + a + ". Pero ang babayaran mo sa akin: " + back + ".",
                           "I can lend you " + a + ". But you pay me back " + back + "."));
             lines.Add(Raj("Hulugan lang: " + daily + " tuwing sarado ang tindahan, sa loob ng " + days + " araw. Pupunta ako sa kahera para kunin.",
                           "Bit by bit: " + daily + " every time you close the stall, for " + days + " days. I'll come to your counter to collect."));
             lines.Add(Raj("Pero kapag kulang ang pera mo pag-sarado, may multang " + fee + " ha!",
                           "But if you don't have enough at closing, that's a " + fee + " late fee, ha!"));
-            lines.Add(Raj(broke ? "Ano, boss? Uutang ka ba para makapagluto?" : "Ano, boss? Uutang ka ba?",
-                          broke ? "So, boss? Want to borrow so you can cook?" : "So, boss? Want to borrow?"));
+            lines.Add(Raj(broke ? "Ano, {ka}? Uutang ka ba para makapagluto?" : "Ano, {ka}? Uutang ka ba?",
+                          broke ? "So, {ka}? Want to borrow so you can cook?" : "So, {ka}? Want to borrow?"));
 
             var choices = new[]
             {
@@ -92,8 +92,8 @@ namespace Carinderia
                     BorrowFromLender(amt);
                     StartStory(new[]
                     {
-                        Raj("Ayan, boss! " + a + ". Bili ka na ng sangkap. Kita tayo pag-sarado!",
-                            "There you go, boss! " + a + ". Go buy your ingredients. See you at closing!"),
+                        Raj("Ayan, {ka}! " + a + ". Bili ka na ng sangkap. Kita tayo pag-sarado!",
+                            "There you go, {ka}! " + a + ". Go buy your ingredients. See you at closing!"),
                         Narrator("Tandaan: " + daily + " ang kukunin ni Mang Kanor tuwing sarado. Magtabi ng pera!",
                                  "Remember: Mang Kanor takes " + daily + " every closing. Keep some money for him!", "coin"),
                     }, null, FinishLoanScene);
@@ -109,8 +109,8 @@ namespace Carinderia
                 {
                     StartStory(new[]
                     {
-                        Raj("Sige, boss! Nandito lang ako kapag kailangan mo. Tap lang ang UTANG.",
-                            "Okay, boss! I'm here if you need me. Just tap LOAN."),
+                        Raj("Sige, {ka}! Nandito lang ako kapag kailangan mo. Tap lang ang UTANG.",
+                            "Okay, {ka}! I'm here if you need me. Just tap LOAN."),
                     }, null, () => { FinishLoanScene(); if (broke) CheckSukiLoan(); });
                 } },
             };
@@ -140,8 +140,8 @@ namespace Carinderia
             int due = Mathf.Min(Data.lenderDaily, Data.lenderOwed);
             run.onArrive = () => { Rig.SetView(CameraView.Counter); StartStory(new[]
             {
-                Raj("Boss! Sarado na kayo, kaya oras na ng hulog: " + GameDatabase.Peso(due) + ".",
-                    "Boss! You're closing, so it's time for today's payment: " + GameDatabase.Peso(due) + "."),
+                Raj("{ka}! Sarado na kayo, kaya oras na ng hulog: " + GameDatabase.Peso(due) + ".",
+                    "{ka}! You're closing, so it's time for today's payment: " + GameDatabase.Peso(due) + "."),
                 Raj(Data.money >= due ? "Kukunin ko ito tuwing sarado hanggang bayad na lahat. Utang pa: " + GameDatabase.Peso(Data.lenderOwed) + "."
                                       : "Kulang ang pera mo... may multa ha. Magtabi ka next time!",
                     Data.money >= due ? "I'll take this every closing until it's all paid. Still owed: " + GameDatabase.Peso(Data.lenderOwed) + "."

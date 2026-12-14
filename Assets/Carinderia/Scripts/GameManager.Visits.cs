@@ -29,14 +29,14 @@ namespace Carinderia
             { "nena", new StoryVisit { visit = 3, fil = "Ito ang apo kong pumasa! Libre ko siya ngayon.", en = "This is my grandson who passed! It's my treat today.",
                 guests = new[] { ("Customer_Student", "Salamat po, Lola! Gutom na po ako.", "Thanks, Lola! I'm starving.") } } },
             { "tonyo", new StoryVisit { visit = 3, fil = "Mga pare, libre ko kayo ngayon - foreman na ako!", en = "Guys, it's on me today - I'm foreman now!",
-                guests = new[] { ("Customer_Worker", "Salamat, boss!", "Thanks, boss!"), ("Customer_Worker", "Ito pala yung sinasabi mo, pare!", "So this is the place you talk about!"),
+                guests = new[] { ("Customer_Worker", "Salamat, {ka}!", "Thanks, {ka}!"), ("Customer_Worker", "Ito pala yung sinasabi mo, pare!", "So this is the place you talk about!"),
                                  ("Customer_Athlete", "Dalawang kanin sa akin!", "Two rice for me!") } } },
             { "jun", new StoryVisit { visit = 5, fil = "Kasama ko ang fiancee ko - titikman niya ang adobo mo!", en = "I brought my fiancee - she's trying your adobo!",
                 guests = new[] { ("Customer_Office", "Sabi ni Jun, ito raw ang pinakamasarap dito.", "Jun says this is the best food around.") } } },
             { "bea", new StoryVisit { visit = 5, fil = "Si Nanay po! Ako na ang taya ngayon - may sweldo na ako!", en = "This is my mom! My treat today - I get paid now!",
                 guests = new[] { ("Customer_Tita", "Ang laki na ng anak ko... Salamat sa pagpapakain sa kanya.", "My girl's all grown up... Thank you for feeding her.") } } },
             { "joy", new StoryVisit { visit = 4, fil = "Rolling na! Kasama ko ang cameraman ko ngayon.", en = "We're rolling! I brought my cameraman today.",
-                guests = new[] { ("Customer_Gamer", "Smile sa camera, boss! Para sa sponsor 'to.", "Smile for the camera! This is for the sponsor.") } } },
+                guests = new[] { ("Customer_Gamer", "Smile sa camera, {ka}! Para sa sponsor 'to.", "Smile for the camera! This is for the sponsor.") } } },
         };
 
         /// <summary>A regular who came with guests today -> how many of the group still have to be served.</summary>

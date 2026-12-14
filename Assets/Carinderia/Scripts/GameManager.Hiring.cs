@@ -268,8 +268,8 @@ namespace Carinderia
             if (p != null && p.raiseAsk > 0)
             {
                 GUI.Label(new Rect(x + 16, y + 6, lw - bw - 30, 30), p.name + "  ·  " + GameDatabase.Peso(p.wage) + Lang.T("/araw", "/day"), UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
-                GUI.Label(new Rect(x + 16, y + 36, lw - bw - 30, 56), Lang.T("\"Boss, pwede po bang dagdag na " + GameDatabase.Peso(p.raiseAsk) + " sa sahod?\"",
-                                                                             "\"Boss, could I get " + GameDatabase.Peso(p.raiseAsk) + " more a day?\""),
+                GUI.Label(new Rect(x + 16, y + 36, lw - bw - 30, 56), Lang.T("\"{boss}, pwede po bang dagdag na " + GameDatabase.Peso(p.raiseAsk) + " sa sahod?\"",
+                                                                             "\"{boss}, could I get " + GameDatabase.Peso(p.raiseAsk) + " more a day?\""),
                           UiKit.Label(18, UiKit.Purple, TextAnchor.MiddleLeft, true));
                 if (GUI.Button(new Rect(x + lw - bw - 8, y + 6, bw, 40), Lang.T("Payag", "Yes"), UiKit.ButtonH(40, UiKit.Green, 18))) AnswerRaise(r, true);
                 if (GUI.Button(new Rect(x + lw - bw - 8, y + 50, bw, 40), Lang.T("Hindi muna", "Not now"), UiKit.ButtonH(40, UiKit.Gray, 18))) AnswerRaise(r, false);

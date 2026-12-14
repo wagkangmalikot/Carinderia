@@ -41,7 +41,36 @@ namespace Carinderia
         public static readonly string[] HairStyles = { "short", "spiky", "shonen", "buzz", "curly", "bob", "long", "ponytail",
                                                        "pigtails", "twintails", "bun", "hime" };
         public static readonly string[] Mouths = { "smile", "grin", "cat", "o" };
-        public static readonly string[] Hats = { "none", "toque", "bandana", "headband" };
+        public static readonly string[] Hats = { "none", "toque", "bandana", "headband", "hardhat" };
+        public static readonly string[] Outfits = { "none", "barong", "filipiniana", "chef" };
+        public static readonly string[] HeadAccs = { "flower", "hairnet" };
+        public static readonly string[] FaceAccs = { "mole", "freckles", "beard", "mask" };
+        public static readonly string[] BodyAccs = { "towel" };
+
+        public static string OutfitName(string o)
+        {
+            switch (o)
+            {
+                case "barong": return Lang.T("Barong", "Barong");
+                case "filipiniana": return Lang.T("Filipiniana", "Filipiniana");
+                case "chef": return Lang.T("Chef jacket", "Chef jacket");
+                default: return Lang.T("Wala", "None");
+            }
+        }
+        public static string AccName(string a)
+        {
+            switch (a)
+            {
+                case "flower": return Lang.T("Gumamela", "Flower");
+                case "hairnet": return Lang.T("Hairnet", "Hairnet");
+                case "mole": return Lang.T("Nunal", "Mole");
+                case "freckles": return Lang.T("Pekas", "Freckles");
+                case "beard": return Lang.T("Balbas", "Beard");
+                case "mask": return Lang.T("Face mask", "Face mask");
+                case "towel": return Lang.T("Bimpo", "Towel");
+                default: return a;
+            }
+        }
 
         public static string HairName(string h)
         {
@@ -78,6 +107,7 @@ namespace Carinderia
                 case "toque": return Lang.T("Toque", "Chef hat");
                 case "bandana": return Lang.T("Bandana", "Bandana");
                 case "headband": return Lang.T("Headband", "Headband");
+                case "hardhat": return Lang.T("Hard hat", "Hard hat");
                 default: return Lang.T("Wala", "None");
             }
         }
@@ -186,10 +216,31 @@ namespace Carinderia
             var all = model.GetComponentsInChildren<Transform>(true);
             Show(all, "Eyes_", string.IsNullOrEmpty(d.eyes) ? Default(role).eyes : d.eyes);
             // the avatar models only (staff models have none of these pieces, so nothing changes there)
-            Show(all, "Hair_", string.IsNullOrEmpty(d.hairStyle) ? DefaultHair(d.gender) : d.hairStyle);
+            string hair = string.IsNullOrEmpty(d.hairStyle) ? DefaultHair(d.gender) : d.hairStyle;
+            string hat = string.IsNullOrEmpty(d.hat) ? "none" : d.hat;
+            // under a hat: the same style without the top-knot / spikes (so nothing pokes through the hat)
+            bool hatHair = hat != "none" && Has(all, "HatHair_" + hair);
+            if (Has(all, "Hair_" + hair))
+            {
+                Show(all, "Hair_", hatHair ? "" : hair, true);
+                Show(all, "HatHair_", hatHair ? hair : "", true);
+            }
             Show(all, "Mouth_", string.IsNullOrEmpty(d.mouth) ? "smile" : d.mouth);
-            Show(all, "Hat_", string.IsNullOrEmpty(d.hat) ? "none" : d.hat, true);
-            foreach (var c in all) if (BaseName(c.name) == "Acc_glasses") c.gameObject.SetActive(d.glasses);
+            Show(all, "Hat_", hat, true);
+            Show(all, "Outfit_", string.IsNullOrEmpty(d.outfit) ? "none" : d.outfit, true);
+            foreach (var c in all)
+            {
+                string n = BaseName(c.name);
+                if (n == "Apron_on") c.gameObject.SetActive(!d.noApron);
+                else if (n == "Acc_glasses") c.gameObject.SetActive(d.glasses);
+                else if (n.StartsWith("Acc_") && !c.name.EndsWith(" (ink)")) c.gameObject.SetActive(d.HasAcc(n.Substring(4)));
+            }
+        }
+
+        static bool Has(Transform[] all, string piece)
+        {
+            foreach (var c in all) if (BaseName(c.name) == piece) return true;
+            return false;
         }
 
         public static string DefaultHair(int gender) => gender == 1 ? "ponytail" : "short";

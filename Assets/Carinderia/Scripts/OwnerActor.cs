@@ -28,6 +28,32 @@ namespace Carinderia
         // ---- little acting on top of the clip (lean in to add, sway while tossing)
         float leanUntil = -1f, swayUntil = -1f;
 
+        // ---- emotes: a happy hop (3-star dish), wiping sweat (the rush), a droop (burnt food)
+        public enum EmoteKind { None, Cheer, Sweat, Droop }
+        EmoteKind emote;
+        float emoteUntil = -1f, emoteFrom, nextEmoteOk;
+        public EmoteKind CurrentEmote => Time.time < emoteUntil ? emote : EmoteKind.None;
+
+        /// <summary>React to something (shown for a moment, with a little bubble drawn by GameManager.DrawOwnerEmote).
+        /// A new emote won't cut into one that just started, except a cheer.</summary>
+        /// <summary>Photo mode: hold a pose until changed (None = stop).</summary>
+        public void SetPose(EmoteKind kind)
+        {
+            emote = kind;
+            emoteFrom = Time.time;
+            emoteUntil = kind == EmoteKind.None ? -1f : float.MaxValue;
+        }
+
+        public void Emote(EmoteKind kind, float seconds = 1.8f)
+        {
+            if (visual == null || !Showing) return;
+            if (kind != EmoteKind.Cheer && Time.time < nextEmoteOk) return;
+            emote = kind;
+            emoteFrom = Time.time;
+            emoteUntil = Time.time + seconds;
+            nextEmoteOk = Time.time + seconds + 0.5f;
+        }
+
         public bool Showing => visual != null && visual.gameObject.activeSelf;
         public bool OnJob => onJob;
         public bool Walking => hasTarget;
@@ -214,7 +240,24 @@ namespace Carinderia
             // lean in / sway on top of the clip
             float lean = Time.time < leanUntil ? Mathf.Sin((1f - (leanUntil - Time.time) / 0.45f) * Mathf.PI) * 18f : 0f;
             float sway = Time.time < swayUntil ? Mathf.Sin(Time.time * 18f) * 7f : 0f;
+            float hop = 0f;
+            switch (CurrentEmote)
+            {
+                case EmoteKind.Cheer:   // two happy hops and a little wiggle
+                    hop = Mathf.Abs(Mathf.Sin((Time.time - emoteFrom) * 9f)) * 0.14f;
+                    sway += Mathf.Sin((Time.time - emoteFrom) * 14f) * 6f;
+                    break;
+                case EmoteKind.Sweat:   // leans back, tired, rocking side to side
+                    lean -= 6f;
+                    sway += Mathf.Sin((Time.time - emoteFrom) * 7f) * 5f;
+                    break;
+                case EmoteKind.Droop:   // shoulders down, head down
+                    lean += 16f;
+                    hop = -0.04f;
+                    break;
+            }
             visual.localRotation = Quaternion.Slerp(visual.localRotation, Quaternion.Euler(lean, 0f, sway), 0.35f);
+            visual.localPosition = Vector3.Lerp(visual.localPosition, new Vector3(0f, hop, 0f), 0.4f);
         }
 
         /// <summary>An ingredient flying from your hand into the pot (a little picture card that drops in).</summary>

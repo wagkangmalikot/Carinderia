@@ -65,7 +65,9 @@ def headwear(p, role, hz):
     hat(p, "toque", hz)
 
 
-HATS = ["none", "toque", "bandana", "headband"]
+HATS = ["none", "toque", "bandana", "headband", "hardhat"]
+OUTFITS = ["barong", "filipiniana", "chef"]                     # over the shirt; unlocked in the game
+ACCESSORIES = ["mask", "flower", "towel", "hairnet", "mole", "freckles", "beard"]
 
 
 def hat(p, style, hz):
@@ -75,6 +77,13 @@ def hat(p, style, hz):
     HR, HZ = B.PROTO_HR, B.PROTO_HZ
     cap = C["peach"]
     if style == "none":
+        return
+    if style == "hardhat":    # construction hard hat (renovation), recolourable like the other hats
+        y0, z0 = 0.02, HZ + 0.075
+        h.sphere(HR * 1.22, (0, y0, z0), cap, scale=(1.0, 1.04, 0.92), seg=36, rings=20, half=True)
+        h.cyl(HR * 1.23, 0.03, (0, y0, z0 + 0.01), cap, seg=36)
+        h.sphere(HR * 1.13, (0, y0, z0 + 0.005), cap, scale=(0.14, 1.02, 1.0), seg=24, rings=14, half=True)   # ridge
+        h.sphere(HR * 0.9, (0, y0 - HR * 1.03, z0 + 0.012), cap, scale=(1.0, 0.6, 0.07), seg=28, rings=10)    # peak
         return
     if style == "toque":      # chef's toque: pleated band and a big puffy top
         h.cyl(HR * 0.9, 0.11, (0, 0.03, HZ + 0.21), cap, r_top=HR * 0.95, seg=32, rot=(-0.22, 0, 0))
@@ -88,8 +97,8 @@ def hat(p, style, hz):
             h.sphere(r, (x, y, HZ + z), cap, seg=18, rings=12)
     elif style == "bandana":  # snug bandana over the curls, folded edge, knot and tails at the back
         rot = (-0.55, 0, 0)
-        h.sphere(HR * 1.2, (0, 0.04, HZ + 0.03), cap, scale=(1.03, 1.0, 0.98), seg=36, rings=20, half=True, rot=rot)
-        h.cyl(HR * 1.2 * 1.03, 0.035, (0, 0.04, HZ + 0.03), cap, seg=36, rot=rot, caps=False)                # fold
+        h.sphere(HR * 1.3, (0, 0.04, HZ + 0.03), cap, scale=(1.03, 1.0, 0.98), seg=36, rings=20, half=True, rot=rot)
+        h.cyl(HR * 1.3 * 1.03, 0.035, (0, 0.04, HZ + 0.03), cap, seg=36, rot=rot, caps=False)                # fold
         h.sphere(0.04, (0, 0.27, HZ - 0.07), cap, seg=14, rings=10)                                         # knot
         for sx in (-1, 1):
             h.sphere(0.05, (sx * 0.055, 0.28, HZ - 0.05), cap, scale=(1.2, 0.5, 0.8), seg=14, rings=10, rot=(0, sx * 0.5, 0))
@@ -100,7 +109,7 @@ def hat(p, style, hz):
             ph = 0.55 + 0.25 * (k % 2)
             d = Vector((math.sin(ph) * math.sin(a), -math.sin(ph) * math.cos(a), math.cos(ph)))
             d.rotate(Euler(rot))
-            pos = Vector((0, 0.04, HZ + 0.03)) + Vector((d.x * 1.03, d.y, d.z * 0.98)) * HR * 1.2
+            pos = Vector((0, 0.04, HZ + 0.03)) + Vector((d.x * 1.03, d.y, d.z * 0.98)) * HR * 1.3
             h.sphere(0.014, tuple(pos), C["cream_white"], scale=(1, 1, 0.4), seg=10, rings=6,
                      rot=Vector((0, 0, 1)).rotation_difference(d).to_euler())
     else:                     # headband: sporty headband under spiky hair, with a little side tab
@@ -121,8 +130,7 @@ def build_owner(mat, coll, name):
             hs = B._HeadSpace(p.on("Head") or p, hz)
             for sx in (-1, 1):
                 hs.sphere(0.014, (sx * B.PROTO_HR * 0.98, 0.0, B.PROTO_HZ - 0.06), C["butter"], seg=10, rings=6)
-    apron(p, tz)
-    body = p.to_object("Staff_" + name, mat, coll=coll)
+    body = p.to_object("Staff_" + name, mat, coll=coll)   # the apron is its own piece ("Apron_on"): it can be taken off
     parts = face_meshes(mat, coll, r)
 
     def piece(nm, fn):
@@ -136,10 +144,128 @@ def build_owner(mat, coll, name):
         parts.append(piece("Mouth_" + st, lambda q, st=st: B.mouth(B._HeadSpace(q.on("Head") or q, STAFF_HEAD_Z), st, STAFF_FACE)))
     for st in B.HAIR_STYLES:
         parts.append(piece("Hair_" + st, lambda q, st=st: B.chibi_hair(q, C[r["hair"]], STAFF_HEAD_Z, st)))
+        # the same style under a hat (no top-knot / spikes poking through); the game picks it while a hat is on
+        parts.append(piece("HatHair_" + st, lambda q, st=st: B.chibi_hair(q, C[r["hair"]], STAFF_HEAD_Z, st, "keep")))
     for st in HATS[1:]:
         parts.append(piece("Hat_" + st, lambda q, st=st: hat(q, st, STAFF_HEAD_Z)))
     parts.append(piece("Acc_glasses", lambda q: L.glasses(q, STAFF_HEAD_Z)))
+    parts.append(piece("Apron_on", lambda q: apron(q, B.TORSO_C)))
+    for st in OUTFITS:
+        parts.append(piece("Outfit_" + st, lambda q, st=st: owner_outfit(q, st)))
+    for st in ACCESSORIES:
+        parts.append(piece("Acc_" + st, lambda q, st=st: accessory(q, st, C[r["hair"]], STAFF_HEAD_Z)))
     return body, parts
+
+
+def owner_outfit(p, style):
+    """Special outfits over the shirt (no apron needed): a barong (sheer cream with embroidery), a Filipiniana
+    (butterfly sleeves, in the shirt colour "lavender" so it can be recoloured) and a white chef's jacket."""
+    tz, th = B.TORSO_C, B.TORSO_H
+    sh = tz + th / 2 - 0.05
+    p.on("Spine")
+    if style == "barong":
+        cream, emb = C["wall_cream"], C["butter"]
+        p.cyl(0.213, th * 1.12, (0, 0, tz - 0.04), cream, seg=28, r_top=0.194)                  # untucked, past the belt
+        p.sphere(0.2, (0, 0, tz + th / 2 - 0.03), cream, scale=(1.07, 0.87, 0.43), seg=28, rings=14)
+        p.cyl(0.08, 0.04, (0, 0, tz + th / 2 + 0.01), cream, seg=20, caps=False)                # collar
+        for k in range(5):                                                                     # embroidery down the front
+            z = tz + 0.13 - k * 0.055
+            for sx in (-1, 1):
+                a = sx * (0.28 + 0.05 * (k % 2))
+                p.sphere(0.016, (math.sin(a) * 0.21, -math.cos(a) * 0.21, z), emb, scale=(1, 0.4, 1.3), seg=8, rings=6)
+            p.sphere(0.011, (0, -0.214, z - 0.02), cream, seg=8, rings=6)                       # buttons
+        for k in range(9):                                                                     # embroidered hem band
+            a = -1.2 + k * 0.3
+            p.sphere(0.014, (math.sin(a) * 0.214, -math.cos(a) * 0.214, tz - 0.25), emb, scale=(1.2, 0.4, 0.8), seg=8, rings=6)
+        for sx, side in ((1, "L"), (-1, "R")):                                                 # long sleeves
+            x = sx * 0.215
+            p.on("Arm." + side)
+            p.sphere(0.078, (x, 0, sh), cream, seg=16, rings=10)
+            p.cyl(0.07, 0.26, (x + sx * 0.02, -0.002, sh - 0.12), cream, seg=18, r_top=0.077, rot=(0, sx * 0.12, 0))
+            p.cyl(0.05, 0.03, (x + sx * 0.035, -0.006, sh - 0.24), C["butter"], seg=16, rot=(0, sx * 0.12, 0))   # cuff
+        p.on("Spine")
+    elif style == "filipiniana":
+        c = C["lavender"]
+        p.cyl(0.21, th * 0.95, (0, 0, tz - 0.01), c, seg=28, r_top=0.19)                       # bodice
+        p.sphere(0.2, (0, 0, tz + th / 2 - 0.03), c, scale=(1.07, 0.87, 0.43), seg=28, rings=14)
+        for sx, side in ((1, "L"), (-1, "R")):                                                 # butterfly (terno) sleeves
+            p.on("Arm." + side)
+            p.sphere(0.1, (sx * 0.23, 0, sh + 0.04), c, scale=(0.9, 1.0, 1.15), seg=18, rings=12, half=True)
+            p.sphere(0.095, (sx * 0.235, 0, sh + 0.035), C["cream_white"], scale=(0.92, 1.02, 0.2), seg=18, rings=8)
+        p.on("Spine")
+        p.sphere(0.05, (0, -0.19, tz + 0.03), C["cream_white"], scale=(1.2, 0.4, 0.5), seg=12, rings=8)   # sash knot
+        p.cyl(0.214, 0.04, (0, 0, tz - 0.1), C["cream_white"], seg=28, caps=False)            # sash
+        p.on("Hips")
+        p.cyl(0.27, 0.34, (0, 0, 0.44), c, seg=28, r_top=0.21)                                 # long skirt
+        p.cyl(0.275, 0.03, (0, 0, 0.28), C["cream_white"], seg=28, caps=False)
+    else:   # chef's jacket: white, double-breasted, two rows of buttons, mandarin collar
+        w = C["cream_white"]
+        p.cyl(0.214, th * 1.0, (0, 0, tz - 0.02), w, seg=28, r_top=0.194)
+        p.sphere(0.2, (0, 0, tz + th / 2 - 0.03), w, scale=(1.08, 0.88, 0.44), seg=28, rings=14)
+        p.cyl(0.085, 0.05, (0, 0, tz + th / 2 + 0.015), w, seg=20, caps=False)
+        p.box((0.16, 0.02, th * 0.9), (0.04, -0.205, tz - 0.02), w, rnd=0.008)                # overlap flap
+        for k in range(3):
+            for sx in (-1, 1):
+                p.sphere(0.014, (0.04 + sx * 0.055, -0.22, tz + 0.1 - k * 0.08), C["cocoa"], seg=8, rings=6)
+        for sx, side in ((1, "L"), (-1, "R")):
+            x = sx * 0.215
+            p.on("Arm." + side)
+            p.sphere(0.08, (x, 0, sh), w, seg=16, rings=10)
+            p.cyl(0.074, 0.22, (x + sx * 0.016, 0, sh - 0.1), w, seg=18, r_top=0.08, rot=(0, sx * 0.12, 0))
+        p.on("Spine")
+
+
+def face_y(x, z):
+    """Front of the head (prototype space) at side offset x and height z from the head centre."""
+    HR = B.PROTO_HR
+    k = 1.0 - (x / (0.96 * HR)) ** 2 - (z / (1.02 * HR)) ** 2
+    return -0.98 * HR * math.sqrt(max(0.0, k))
+
+
+def accessory(p, style, hair, hz):
+    """Little extras in prototype head space (or on the body): face mask, a gumamela behind the ear, a good-morning
+    towel round the neck, a hairnet, a mole, freckles and a short beard (hair colour)."""
+    p.on("Head")
+    h = B._HeadSpace(p, hz)
+    HR, HZ = B.PROTO_HR, B.PROTO_HZ
+    fy = -HR * 0.9
+    if style == "mask":
+        h.sphere(HR * 0.66, (0, fy + 0.07, HZ - 0.11), C["sky"], scale=(1.15, 0.55, 0.62), seg=24, rings=12)
+        for sx in (-1, 1):   # ear loops
+            h.cyl(0.006, 0.17, (sx * HR * 0.86, -0.02, HZ - 0.07), C["cream_white"], seg=6, rot=(1.4, 0, sx * 0.3))
+        for k in range(3):   # pleats
+            h.box((0.2, 0.004, 0.006), (0, fy - 0.035, HZ - 0.09 - k * 0.03), C["cream_white"], rnd=0.002)
+    elif style == "flower":  # gumamela over the left ear
+        cx, cy, cz = HR * 0.86, 0.0, HZ + 0.07
+        for k in range(5):
+            a = k * 2 * math.pi / 5
+            h.sphere(0.035, (cx + 0.02, cy + math.cos(a) * 0.035, cz + math.sin(a) * 0.035), C["sign_red"],
+                     scale=(0.35, 1.0, 1.0), seg=10, rings=8, rot=(a, 0, 0))
+        h.sphere(0.016, (cx + 0.035, cy, cz), C["butter"], seg=8, rings=6)
+    elif style == "hairnet":
+        h.sphere(HR * 1.18, (0, 0.03, HZ + 0.045), C["steel"], scale=(1.05, 1.03, 0.98), seg=36, rings=20, half=True, rot=(-0.35, 0, 0))
+        h.cyl(HR * 1.18 * 1.05, 0.02, (0, 0.03, HZ + 0.045), C["cream_white"], seg=36, rot=(-0.35, 0, 0), caps=False)   # elastic
+    elif style == "mole":
+        h.sphere(0.014, (-0.075, face_y(-0.075, -0.13) - 0.006, HZ - 0.13), C["cocoa"], scale=(1, 0.6, 1), seg=8, rings=6)
+    elif style == "freckles":
+        for sx in (-1, 1):
+            for i, (dx, dz) in enumerate(((0.0, 0.0), (0.025, 0.014), (0.048, -0.004), (0.022, -0.022), (0.05, 0.022))):
+                x, z = sx * (0.115 + dx * 0.8), -0.1 + dz * 0.8      # over the rosy cheeks
+                h.sphere(0.0065, (x, min(face_y(x, z), -0.186) - 0.004, HZ + z), C["rust"], scale=(1, 0.5, 1), seg=8, rings=4)
+    elif style == "beard":   # short boxed beard along the jaw and chin (hair colour)
+        for k in range(9):
+            a = -1.15 + k * 0.2875
+            r = HR * 0.93
+            h.sphere(0.042, (math.sin(a) * r, -math.cos(a) * r * 0.95, HZ - 0.15 + 0.035 * abs(math.sin(a))), hair,
+                     scale=(1.0, 0.6, 1.0), seg=12, rings=8)
+        h.sphere(0.03, (0, fy - 0.005, HZ - 0.08), hair, scale=(1.6, 0.4, 0.45), seg=12, rings=8)   # moustache
+    elif style == "towel":   # white towel with a red stripe round the neck, ends hanging in front
+        p.on("Spine")
+        tz, th = B.TORSO_C, B.TORSO_H
+        p.cyl(0.125, 0.07, (0, 0.0, tz + th / 2 + 0.005), C["cream_white"], seg=24, rot=(-0.25, 0, 0))     # round the neck
+        for sx in (-1, 1):   # wide soft ends over the chest, with a red stripe ("Good Morning" towel)
+            p.box((0.11, 0.035, 0.17), (sx * 0.085, -0.195, tz + 0.1), C["cream_white"], rot=(0.12, 0, sx * 0.18), rnd=0.025)
+            p.box((0.112, 0.037, 0.022), (sx * 0.095, -0.2, tz + 0.04), C["sign_red"], rot=(0.12, 0, sx * 0.18), rnd=0.006)
 
 
 def build(mat, coll, role):

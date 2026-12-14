@@ -239,6 +239,13 @@ namespace Carinderia
                         }
                     }
                     changed |= SwatchRow(ref y, 0f, cw, Lang.T("Balat", "Skin"), StaffLook.Skin, ref d.skin);
+                    if (!lookOwner)
+                    {   // "Gaya ko": this staff member gets your face (skin, hair colour, eyes)
+                        var gr = new Rect(150f, y, Mathf.Min(320f, cw - 150f), 52f);
+                        if (GUI.Button(gr, Lang.T("Gaya ko (mukha ko)", "Like me (my face)"), UiKit.ButtonFor(gr, UiKit.Teal, 18)))
+                        { CopyFace(OwnerActor.GetLook(Data), d); changed = true; }
+                        y += 60f;
+                    }
                     break;
                 case 1:   // hair
                     if (lookOwner)
@@ -248,6 +255,7 @@ namespace Carinderia
                         { d.hairStyle = hs; changed = true; }
                     }
                     changed |= SwatchRow(ref y, 0f, cw, Lang.T("Kulay", "Colour"), StaffLook.Hair, ref d.hair);
+                    if (lookOwner) changed |= AccRow(ref y, cw, Lang.T("Sa ulo", "On your head"), StaffLook.HeadAccs, d);
                     break;
                 case 2:   // face
                 {
@@ -263,22 +271,41 @@ namespace Carinderia
                         if (ChoiceRow(ref y, 0f, cw, Lang.T("Salamin", "Glasses"), new[] { "no", "yes" },
                                       v => v == "yes" ? Lang.T("Meron", "Yes") : Lang.T("Wala", "No"), d.glasses ? "yes" : "no", 4, out string gl))
                         { d.glasses = gl == "yes"; changed = true; }
+                        changed |= AccRow(ref y, cw, Lang.T("Dagdag", "Extras"), StaffLook.FaceAccs, d);
                     }
                     break;
                 }
                 default:  // clothes
-                    changed |= SwatchRow(ref y, 0f, cw, Lang.T("Damit", "Shirt"), StaffLook.Uniform, ref d.shirt);
+                    if (lookOwner)
+                    {   // special outfits (barong, Filipiniana, chef jacket) unlock as the stall grows
+                        string of = string.IsNullOrEmpty(d.outfit) ? "none" : d.outfit;
+                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Suot", "Outfit"), StaffLook.Outfits, LockedName(StaffLook.OutfitName), of, 4, out string ov)
+                            && TryUnlocked(ov))
+                        {
+                            d.outfit = ov == "none" ? "" : ov;
+                            d.noApron = ov == "barong" || ov == "filipiniana";   // dressed up: apron off (can be put back on)
+                            changed = true;
+                        }
+                    }
+                    changed |= SwatchRow(ref y, 0f, cw, d.outfit == "filipiniana" ? Lang.T("Kulay ng suot", "Dress colour") : Lang.T("Damit", "Shirt"),
+                                         StaffLook.Uniform, ref d.shirt);
                     if (lookOwner)
                     {
                         string hat = string.IsNullOrEmpty(d.hat) ? "none" : d.hat;
-                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Sombrero", "Hat"), StaffLook.Hats, StaffLook.HatName, hat, 4, out string hv))
+                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Sombrero", "Hat"), StaffLook.Hats, LockedName(StaffLook.HatName), hat, 4, out string hv)
+                            && TryUnlocked(hv))
                         { d.hat = hv; changed = true; hat = hv; }
                         if (hat != "none")
                             changed |= SwatchRow(ref y, 0f, cw, Lang.T("Kulay nito", "Hat colour"), StaffLook.Uniform, ref d.cap);
                     }
                     else if (!bareHead)
                         changed |= SwatchRow(ref y, 0f, cw, waiter ? Lang.T("Bow tie", "Bow tie") : Lang.T("Sombrero", "Cap"), StaffLook.Uniform, ref d.cap);
-                    changed |= SwatchRow(ref y, 0f, cw, waiter ? Lang.T("Tsaleko", "Vest") : Lang.T("Apron", "Apron"), StaffLook.Uniform, ref d.apron);
+                    if (lookOwner && ChoiceRow(ref y, 0f, cw, Lang.T("Apron", "Apron"), new[] { "on", "off" },
+                                               v => v == "on" ? Lang.T("Suot", "On") : Lang.T("Wala", "Off"), d.noApron ? "off" : "on", 4, out string ap))
+                    { d.noApron = ap == "off"; changed = true; }
+                    if (!lookOwner || !d.noApron)
+                        changed |= SwatchRow(ref y, 0f, cw, waiter ? Lang.T("Tsaleko", "Vest") : Lang.T("Kulay ng apron", "Apron colour"), StaffLook.Uniform, ref d.apron);
+                    if (lookOwner) changed |= AccRow(ref y, cw, Lang.T("Dagdag", "Extras"), StaffLook.BodyAccs, d);
                     break;
             }
             lookContentH = y + 6f;
@@ -297,8 +324,17 @@ namespace Carinderia
                 int keepGender = d.gender;
                 d.shirt = def.shirt; d.cap = def.cap; d.apron = def.apron; d.skin = def.skin; d.hair = def.hair; d.iris = def.iris; d.eyes = def.eyes;
                 d.mouth = def.mouth; d.hat = def.hat; d.glasses = def.glasses;
+                d.outfit = ""; d.accs = ""; d.noApron = false;
                 d.gender = keepGender; d.hairStyle = lookOwner ? StaffLook.DefaultHair(keepGender) : null;   // reset keeps boy / girl
                 if (lookOwner && keepGender == 1) d.eyes = "lashes";
+                changed = true;
+            }
+            var rnd = new Rect(ox + bw + (ow - 3f * bw) / 2f, r.yMax - 84f, bw, 62f);
+            if (ow >= 3f * bw + 20f && GUI.Button(rnd, Lang.T("Bahala na!", "Surprise me!"), UiKit.ButtonH(62, UiKit.Purple, 22)))
+            {
+                int g = d.gender;
+                RandomLook(d, lookOwner);
+                d.gender = g;
                 changed = true;
             }
             if (GUI.Button(new Rect(r.xMax - 24f - bw, r.yMax - 84f, bw, 62f), lookForNewGame ? Lang.T("Susunod", "Next") : Lang.T("Tapos", "Done"), UiKit.ButtonH(62, UiKit.Green, 24)))
@@ -332,6 +368,37 @@ namespace Carinderia
                 lookScroll.y = Mathf.Clamp(lookScroll.y + e.delta.y * 20f, 0f, Mathf.Max(0f, lookContentH - view.height));
                 e.Use();
             }
+        }
+
+        /// <summary>Names locked pieces with a little lock note ("Barong (lock)").</summary>
+        System.Func<string, string> LockedName(System.Func<string, string> name) =>
+            v => LookUnlocked(v) ? name(v) : name(v) + Lang.T(" (sarado)", " (locked)");
+
+        /// <summary>A locked piece can't be picked yet: says how to get it.</summary>
+        bool TryUnlocked(string item)
+        {
+            if (LookUnlocked(item)) return true;
+            Sfx.Play("wrong");
+            Toast(UnlockHint(item));
+            return false;
+        }
+
+        /// <summary>Extras you can switch on and off together (any number at once).</summary>
+        bool AccRow(ref float y, float width, string label, string[] items, StaffLookData d)
+        {
+            GUI.Label(new Rect(0f, y, 150f, 48f), label, UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            const int perRow = 4;
+            float gap = 8f, bwid = (width - 150f - gap * (perRow - 1)) / perRow;
+            bool changed = false;
+            for (int i = 0; i < items.Length; i++)
+            {
+                var br = new Rect(150f + (i % perRow) * (bwid + gap), y + (i / perRow) * 54f, bwid, 48f);
+                bool on = d.HasAcc(items[i]);
+                if (GUI.Button(br, StaffLook.AccName(items[i]), UiKit.ButtonFor(br, on ? UiKit.Teal : UiKit.Gray, 17)))
+                { d.SetAcc(items[i], !on); changed = true; }
+            }
+            y += ((items.Length + perRow - 1) / perRow) * 54f + 8f;
+            return changed;
         }
 
         /// <summary>A row of named buttons (label on the left, perRow buttons per line). True when a new one is picked.</summary>

@@ -93,6 +93,7 @@ namespace Carinderia
                 {
                     State = BurnerState.Burnt;
                     Sfx.Play("burn");
+                    if (gm.Builder != null && gm.Builder.Owner != null) gm.Builder.Owner.Emote(OwnerActor.EmoteKind.Droop);
                     gm.Toast(Lang.T("Nasunog ang " + Recipe.name + "!", "The " + Recipe.name + " burned!"));
                 }
             }
