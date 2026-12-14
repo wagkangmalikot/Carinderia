@@ -186,7 +186,7 @@ namespace Carinderia
             UpdateOwner();      // your avatar walks to the area you're looking at (GameManager.Gate.cs)
             UpdateLife();       // weather, spoilage, inspection, takeout, street sounds (GameManager.Life.cs)
             CheckSoldOutOrders();
-            if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
+            SpinPreview();
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
             {
                 if (DecorMode) UpdateDecor();

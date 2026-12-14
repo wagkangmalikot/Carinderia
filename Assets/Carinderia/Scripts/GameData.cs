@@ -227,6 +227,13 @@ namespace Carinderia
         public string role;
         public int shirt, cap, apron, skin, hair, iris;
         public string eyes;
+        // your own avatar only ("Itsura mo"): 0 = boy, 1 = girl; hair style, mouth, hat ("none" / "toque"...), glasses.
+        // Empty = the default for that body (older saves).
+        public int gender;
+        public string hairStyle, mouth, hat;
+        public bool glasses;
+
+        public StaffLookData Copy() => (StaffLookData)MemberwiseClone();
     }
 
     /// <summary>Who you hired for a job (from the interview): their name, how hardworking and fast they are, their pay,

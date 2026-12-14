@@ -14,8 +14,8 @@ namespace Carinderia
         GameObject previewRoot, previewModel;
         Camera previewCam;
         RenderTexture previewTex;
-        StaffRole previewRoleBuilt = (StaffRole)(-1);
-        bool previewOwnerBuilt;
+        string previewModelBuilt;
+        int lookTab;   // 0 body, 1 hair, 2 face, 3 clothes
         // "Itsura mo": the same screen dresses your own avatar (OwnerActor), from Settings or when starting a new game
         bool lookOwner, lookForNewGame;
         public static StaffLookData PendingOwnerLook;   // picked before a new game's save exists (applied in LoadGame)
@@ -28,6 +28,7 @@ namespace Carinderia
         {
             lookOwner = true;
             lookForNewGame = newGame;
+            lookTab = 0; lookScroll = Vector2.zero;
             settingsOpen = false;
             ActiveModal = Modal.StaffLook;
             ShowPreview(true);
@@ -69,6 +70,7 @@ namespace Carinderia
             if (hired.Count == 0 || CurrentPhase != Phase.Prep) return;
             if (!hired.Contains(lookRole)) lookRole = hired[0];
             lookOwner = lookForNewGame = false;
+            lookTab = 0; lookScroll = Vector2.zero;
             ActiveModal = Modal.StaffLook;
             ShowPreview(true);
             Sfx.Play("tap");
@@ -81,7 +83,8 @@ namespace Carinderia
             if (lookForNewGame)
             {   // the old save is about to be wiped: carry the look over to the new one
                 var d = OwnerActor.GetLook(Data);
-                PendingOwnerLook = new StaffLookData { role = OwnerActor.LookRole, shirt = d.shirt, cap = d.cap, apron = d.apron, skin = d.skin, hair = d.hair, iris = d.iris, eyes = d.eyes };
+                PendingOwnerLook = d.Copy();
+                PendingOwnerLook.role = OwnerActor.LookRole;
                 lookForNewGame = false;
                 lookOwner = false;
                 menuNewStep = 3;   // last: your name, for the sign out front (GameManager.MainMenu.cs)
@@ -101,11 +104,11 @@ namespace Carinderia
                 previewRoot.transform.position = new Vector3(0f, -60f, 0f);
                 var camGo = new GameObject("Preview camera");
                 camGo.transform.SetParent(previewRoot.transform, false);
-                camGo.transform.localPosition = new Vector3(0f, 1.0f, -4f);
+                camGo.transform.localPosition = new Vector3(0f, 1.08f, -4f);
                 camGo.transform.localRotation = Quaternion.Euler(4f, 0f, 0f);
                 previewCam = camGo.AddComponent<Camera>();
                 previewCam.orthographic = true;
-                previewCam.orthographicSize = 0.95f;
+                previewCam.orthographicSize = 1.1f;   // room for a chef's hat or spiky hair
                 previewCam.clearFlags = CameraClearFlags.SolidColor;
                 previewCam.backgroundColor = new Color(1f, 0.96f, 0.88f);
                 previewCam.nearClipPlane = 0.1f;
@@ -117,18 +120,27 @@ namespace Carinderia
             BuildPreviewModel();
         }
 
+        string PreviewModelName => lookOwner ? StaffLook.OwnerModel(CurLook().gender) : StaffLook.ModelFor(lookRole);
+
         void BuildPreviewModel()
         {
-            if (previewRoleBuilt == lookRole && previewOwnerBuilt == lookOwner && previewModel != null) { ApplyLookEverywhere(); return; }
+            string want = PreviewModelName;
+            if (previewModelBuilt == want && previewModel != null) { ApplyLookEverywhere(); return; }
             if (previewModel != null) Destroy(previewModel);
             var holder = new GameObject("Model holder");
             holder.transform.SetParent(previewRoot.transform, false);
             previewModel = holder;
-            var m = ModelLibrary.Spawn(StaffLook.ModelFor(PreviewRole), holder.transform, Vector3.zero, 180f, Vector3.one);
-            if (m != null) CharacterAnimator.Attach(m, StaffLook.ModelFor(PreviewRole));
-            previewRoleBuilt = lookRole;
-            previewOwnerBuilt = lookOwner;
+            var m = ModelLibrary.Spawn(want, holder.transform, Vector3.zero, 180f, Vector3.one);
+            if (m != null) CharacterAnimator.Attach(m, want);
+            previewModelBuilt = want;
             ApplyLookEverywhere();
+        }
+
+        /// <summary>The preview sways left and right so you mostly see the face (it used to spin all the way round).</summary>
+        void SpinPreview()
+        {
+            if (ActiveModal != Modal.StaffLook || previewModel == null) return;
+            previewModel.transform.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.unscaledTime * 0.7f) * 35f, 0f);
         }
 
         void ApplyLookEverywhere()
@@ -162,7 +174,10 @@ namespace Carinderia
             }
 
             // left: preview + staff tabs
-            float px = r.x + 24f, py = r.y + 100f, pwid = 300f, ph = pwid * 1.25f;
+            bool staffTabs = !lookForNewGame && CurrentPhase == Phase.Prep && !InMainMenu;
+            int tabRows = 1 + (staffTabs ? (AllRoles.Count(Hired) + 1) / 2 : 0);   // "You" shares the first row
+            float px = r.x + 24f, py = r.y + 100f, pwid = 300f;
+            float ph = Mathf.Min(pwid * 1.25f, r.yMax - 12f - py - tabRows * 52f - 12f);   // shrinks with big text so the tabs stay on the panel
             if (previewTex != null) GUI.DrawTexture(new Rect(px, py, pwid, ph), previewTex, ScaleMode.ScaleToFit);
             float ty = py + ph + 12f;
             int col = 0;   // two columns of tabs: you, then the hired staff (only during prep, and not for a new game)
@@ -171,7 +186,7 @@ namespace Carinderia
             if (GUI.Button(you, Lang.T("Ikaw", "You"), UiKit.ButtonFor(you, lookOwner ? UiKit.Orange : UiKit.Gray, 18)) && !lookOwner)
             { lookOwner = true; BuildPreviewModel(); Sfx.Play("tap"); }
             col = 1;
-            if (!lookForNewGame && CurrentPhase == Phase.Prep && !InMainMenu)
+            if (staffTabs)
                 foreach (var role in AllRoles)
                 {
                     if (!Hired(role)) continue;
@@ -183,45 +198,159 @@ namespace Carinderia
                     if (++col == 2) { col = 0; ty += 52f; }
                 }
 
-            // right: options
+            // right: tabs (Body / Hair / Face / Clothes) so every choice fits, even with big text
             var d = CurLook();
-            float ox = px + pwid + 30f, ow = r.xMax - 24f - ox, oy = r.y + 100f;
-            bool changed = false;
-            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Damit", "Shirt"), StaffLook.Uniform, ref d.shirt);
-            bool waiter = !lookOwner && StaffLook.ModelRole(lookRole) == StaffRole.Waiter;   // the waiter's "cap" is a bow tie and the "apron" a vest
-            var mr = StaffLook.ModelRole(lookRole);
-            bool bareHead = !lookOwner && (mr == StaffRole.Cleaner || mr == StaffRole.Stocker);   // no cap or headband any more
-            if (!bareHead)
-                changed |= SwatchRow(ref oy, ox, ow, waiter ? Lang.T("Bow tie", "Bow tie") : Lang.T("Sombrero", "Cap"), StaffLook.Uniform, ref d.cap);
-            changed |= SwatchRow(ref oy, ox, ow, waiter ? Lang.T("Tsaleko", "Vest") : Lang.T("Apron", "Apron"), StaffLook.Uniform, ref d.apron);
-            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Balat", "Skin"), StaffLook.Skin, ref d.skin);
-            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Buhok", "Hair"), StaffLook.Hair, ref d.hair);
-            changed |= SwatchRow(ref oy, ox, ow, Lang.T("Kulay ng mata", "Eye colour"), StaffLook.Iris, ref d.iris);
-
-            GUI.Label(new Rect(ox, oy, ow, 30f), Lang.T("Mata", "Eyes"), UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
-            oy += 34f;
-            const int perRow = 6;   // 12 eye styles: two rows of six
-            float ew = (ow - (perRow - 1) * 8f) / perRow;
-            for (int i = 0; i < StaffLook.Eyes.Length; i++)
+            float ox = px + pwid + 30f, ow = r.xMax - 24f - ox, oy = r.y + 96f;
+            string[] tabs = { Lang.T("Katawan", "Body"), Lang.T("Buhok", "Hair"), Lang.T("Mukha", "Face"), Lang.T("Damit", "Clothes") };
+            float tgap = 8f, tabW = (ow - tgap * (tabs.Length - 1)) / tabs.Length;
+            for (int i = 0; i < tabs.Length; i++)
             {
-                string e = StaffLook.Eyes[i];
-                bool on = (d.eyes ?? StaffLook.Default(PreviewRole).eyes) == e;
-                var er = new Rect(ox + (i % perRow) * (ew + 8f), oy + (i / perRow) * 54f, ew, 48f);
-                if (GUI.Button(er, StaffLook.EyeName(e), UiKit.ButtonFor(er, on ? UiKit.Purple : UiKit.Gray, 17)) && !on)
-                { d.eyes = e; changed = true; }
+                var tr = new Rect(ox + i * (tabW + tgap), oy, tabW, 52f);
+                if (GUI.Button(tr, tabs[i], UiKit.ButtonFor(tr, lookTab == i ? UiKit.Orange : UiKit.Gray, 20)) && lookTab != i)
+                { lookTab = i; lookScroll = Vector2.zero; Sfx.Play("tap"); }
             }
-            oy += ((StaffLook.Eyes.Length + perRow - 1) / perRow) * 54f + 6f;
+
+            // the options for that tab; drag up/down if they don't fit (bigger text sizes)
+            var view = new Rect(ox, oy + 62f, ow, r.yMax - 96f - (oy + 62f));
+            bool scroll = lookContentH > view.height + 1f;
+            if (scroll) LookDragScroll(view);
+            else lookScroll = Vector2.zero;
+            lookScroll = GUI.BeginScrollView(view, lookScroll, new Rect(0f, 0f, ow - (scroll ? 14f : 0f), Mathf.Max(view.height, lookContentH)),
+                                             false, false, GUIStyle.none, GUIStyle.none);
+            float cw = ow - (scroll ? 14f : 0f), y = 6f;
+            bool changed = false, rebuild = false;
+            var mr = StaffLook.ModelRole(lookRole);
+            bool waiter = !lookOwner && mr == StaffRole.Waiter;   // the waiter's "cap" is a bow tie and the "apron" a vest
+            bool bareHead = !lookOwner && (mr == StaffRole.Cleaner || mr == StaffRole.Stocker);   // no cap or headband any more
+            switch (lookTab)
+            {
+                case 0:   // body
+                    if (lookOwner)
+                    {
+                        int g = d.gender;
+                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Ikaw ay", "You are"), new[] { "0", "1" },
+                                      v => v == "1" ? Lang.T("Babae", "Girl") : Lang.T("Lalaki", "Boy"), d.gender.ToString(), 2, out string gs))
+                        {
+                            d.gender = gs == "1" ? 1 : 0;
+                            // a fresh pick of hair and eyes to suit; everything can still be changed
+                            d.hairStyle = StaffLook.DefaultHair(d.gender);
+                            if (d.eyes == "lashes" || d.eyes == "happy") d.eyes = d.gender == 1 ? "lashes" : "happy";
+                            changed = rebuild = g != d.gender;
+                        }
+                    }
+                    changed |= SwatchRow(ref y, 0f, cw, Lang.T("Balat", "Skin"), StaffLook.Skin, ref d.skin);
+                    break;
+                case 1:   // hair
+                    if (lookOwner)
+                    {
+                        string cur = string.IsNullOrEmpty(d.hairStyle) ? StaffLook.DefaultHair(d.gender) : d.hairStyle;
+                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Estilo", "Style"), StaffLook.HairStyles, StaffLook.HairName, cur, 4, out string hs))
+                        { d.hairStyle = hs; changed = true; }
+                    }
+                    changed |= SwatchRow(ref y, 0f, cw, Lang.T("Kulay", "Colour"), StaffLook.Hair, ref d.hair);
+                    break;
+                case 2:   // face
+                {
+                    string cur = d.eyes ?? StaffLook.Default(PreviewRole).eyes;
+                    if (ChoiceRow(ref y, 0f, cw, Lang.T("Mata", "Eyes"), StaffLook.Eyes, StaffLook.EyeName, cur, 4, out string es))
+                    { d.eyes = es; changed = true; }
+                    changed |= SwatchRow(ref y, 0f, cw, Lang.T("Kulay ng mata", "Eye colour"), StaffLook.Iris, ref d.iris);
+                    if (lookOwner)
+                    {
+                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Bibig", "Mouth"), StaffLook.Mouths, StaffLook.MouthName,
+                                      string.IsNullOrEmpty(d.mouth) ? "smile" : d.mouth, 4, out string ms))
+                        { d.mouth = ms; changed = true; }
+                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Salamin", "Glasses"), new[] { "no", "yes" },
+                                      v => v == "yes" ? Lang.T("Meron", "Yes") : Lang.T("Wala", "No"), d.glasses ? "yes" : "no", 4, out string gl))
+                        { d.glasses = gl == "yes"; changed = true; }
+                    }
+                    break;
+                }
+                default:  // clothes
+                    changed |= SwatchRow(ref y, 0f, cw, Lang.T("Damit", "Shirt"), StaffLook.Uniform, ref d.shirt);
+                    if (lookOwner)
+                    {
+                        string hat = string.IsNullOrEmpty(d.hat) ? "none" : d.hat;
+                        if (ChoiceRow(ref y, 0f, cw, Lang.T("Sombrero", "Hat"), StaffLook.Hats, StaffLook.HatName, hat, 4, out string hv))
+                        { d.hat = hv; changed = true; hat = hv; }
+                        if (hat != "none")
+                            changed |= SwatchRow(ref y, 0f, cw, Lang.T("Kulay nito", "Hat colour"), StaffLook.Uniform, ref d.cap);
+                    }
+                    else if (!bareHead)
+                        changed |= SwatchRow(ref y, 0f, cw, waiter ? Lang.T("Bow tie", "Bow tie") : Lang.T("Sombrero", "Cap"), StaffLook.Uniform, ref d.cap);
+                    changed |= SwatchRow(ref y, 0f, cw, waiter ? Lang.T("Tsaleko", "Vest") : Lang.T("Apron", "Apron"), StaffLook.Uniform, ref d.apron);
+                    break;
+            }
+            lookContentH = y + 6f;
+            GUI.EndScrollView();
+            if (scroll)
+            {   // a thin bar on the right shows there's more below
+                float frac = view.height / lookContentH, max = lookContentH - view.height;
+                float bh = Mathf.Max(40f, view.height * frac), by = view.y + (view.height - bh) * (max > 0f ? lookScroll.y / max : 0f);
+                GUI.Box(new Rect(view.xMax - 8f, by, 8f, bh), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.4f, 0.28f, 0.6f), 4f, 4));
+            }
 
             float bw = 200f;
             if (GUI.Button(new Rect(ox, r.yMax - 84f, bw, 62f), Lang.T("Ibalik", "Reset"), UiKit.ButtonH(62, UiKit.Gray, 22)))
             {
                 var def = lookOwner ? OwnerActor.DefaultLook() : StaffLook.Default(lookRole);
+                int keepGender = d.gender;
                 d.shirt = def.shirt; d.cap = def.cap; d.apron = def.apron; d.skin = def.skin; d.hair = def.hair; d.iris = def.iris; d.eyes = def.eyes;
+                d.mouth = def.mouth; d.hat = def.hat; d.glasses = def.glasses;
+                d.gender = keepGender; d.hairStyle = lookOwner ? StaffLook.DefaultHair(keepGender) : null;   // reset keeps boy / girl
+                if (lookOwner && keepGender == 1) d.eyes = "lashes";
                 changed = true;
             }
             if (GUI.Button(new Rect(r.xMax - 24f - bw, r.yMax - 84f, bw, 62f), lookForNewGame ? Lang.T("Susunod", "Next") : Lang.T("Tapos", "Done"), UiKit.ButtonH(62, UiKit.Green, 24)))
             { CloseStaffLook(); return; }
-            if (changed) { ApplyLookEverywhere(); Sfx.Play("tap"); }
+            if (changed)
+            {
+                if (rebuild) BuildPreviewModel(); else ApplyLookEverywhere();
+                Sfx.Play("tap");
+            }
+        }
+
+        Vector2 lookScroll;
+        float lookContentH;
+        bool lookDragging;
+        float lookDragDist;
+
+        /// <summary>Finger-drag scrolling for the options list. A real drag cancels the button under the finger.</summary>
+        void LookDragScroll(Rect view)
+        {
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && view.Contains(e.mousePosition)) { lookDragging = true; lookDragDist = 0f; }
+            else if (e.type == EventType.MouseDrag && lookDragging)
+            {
+                lookScroll.y = Mathf.Clamp(lookScroll.y - e.delta.y, 0f, Mathf.Max(0f, lookContentH - view.height));
+                lookDragDist += Mathf.Abs(e.delta.y);
+                if (lookDragDist > 10f) { GUIUtility.hotControl = 0; e.Use(); }
+            }
+            else if (e.type == EventType.MouseUp) lookDragging = false;
+            else if (e.type == EventType.ScrollWheel && view.Contains(e.mousePosition))
+            {
+                lookScroll.y = Mathf.Clamp(lookScroll.y + e.delta.y * 20f, 0f, Mathf.Max(0f, lookContentH - view.height));
+                e.Use();
+            }
+        }
+
+        /// <summary>A row of named buttons (label on the left, perRow buttons per line). True when a new one is picked.</summary>
+        bool ChoiceRow(ref float y, float x, float width, string label, string[] options, System.Func<string, string> name,
+                       string current, int perRow, out string picked)
+        {
+            picked = current;
+            GUI.Label(new Rect(x, y, 150f, 48f), label, UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            float bx = x + 150f, gap = 8f, bwid = (width - 150f - gap * (perRow - 1)) / perRow;
+            bool changed = false;
+            for (int i = 0; i < options.Length; i++)
+            {
+                var br = new Rect(bx + (i % perRow) * (bwid + gap), y + (i / perRow) * 54f, bwid, 48f);
+                bool on = options[i] == current;
+                if (GUI.Button(br, name(options[i]), UiKit.ButtonFor(br, on ? UiKit.Purple : UiKit.Gray, 17)) && !on)
+                { picked = options[i]; changed = true; }
+            }
+            y += ((options.Length + perRow - 1) / perRow) * 54f + 8f;
+            return changed;
         }
 
         bool SwatchRow(ref float y, float x, float width, string label, Color[] colors, ref int value)

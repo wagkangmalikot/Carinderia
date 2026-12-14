@@ -32,6 +32,12 @@ ROLES = {
     # palette copy, so they never clash); the shirt / bow tie / vest use the shirt / cap / apron swatches.
     "Waiter":  dict(skin="skin_mid", hair="hair_cream", hair_style="short", iris="iris_blue", mouth="smile"),
 }
+# The player's own avatar ("Itsura mo"): a boy and a girl body. Hair, hats, eyes, mouths and glasses are separate
+# meshes the game swaps (StaffLook.cs). Same swatches as the cook, so StaffLook repaints them like the cook's.
+OWNERS = {
+    "OwnerM": dict(skin="skin_light", hair="hair_orange", iris="iris_teal", girl=False),
+    "OwnerF": dict(skin="skin_light", hair="hair_orange", iris="iris_teal", girl=True),
+}
 # Optional: build only some roles:  python3 Tools/Blender/build_staff_faces.py -- Waiter
 ONLY = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
@@ -54,13 +60,23 @@ class _BigHead:
 
 def headwear(p, role, hz):
     """Recolourable ("peach") headwear that sits on top of the hair instead of swallowing the head."""
+    if role in ("Waiter", "Cleaner", "Stocker"):   # no headwear: their own hair shows (the waiter's "cap" colour is the bow tie)
+        return
+    hat(p, "toque", hz)
+
+
+HATS = ["none", "toque", "bandana", "headband"]
+
+
+def hat(p, style, hz):
+    """One headwear style ("peach" = the cap colour): toque, bandana or headband."""
     p.on("Head")
     h = B._HeadSpace(p, hz)
     HR, HZ = B.PROTO_HR, B.PROTO_HZ
     cap = C["peach"]
-    if role in ("Waiter", "Cleaner", "Stocker"):   # no headwear: their own hair shows (the waiter's "cap" colour is the bow tie)
+    if style == "none":
         return
-    if role == "Cook":        # chef's toque: pleated band and a big puffy top
+    if style == "toque":      # chef's toque: pleated band and a big puffy top
         h.cyl(HR * 0.9, 0.11, (0, 0.03, HZ + 0.21), cap, r_top=HR * 0.95, seg=32, rot=(-0.22, 0, 0))
         for k in range(12):   # pleats
             a = k * 2 * math.pi / 12
@@ -70,7 +86,7 @@ def headwear(p, role, hz):
         for x, y, z, r in ((-0.11, 0.04, 0.37, 0.1), (0.11, 0.04, 0.37, 0.1), (0, -0.05, 0.38, 0.1), (0, 0.15, 0.38, 0.1),
                            (0, 0.05, 0.43, 0.11)):
             h.sphere(r, (x, y, HZ + z), cap, seg=18, rings=12)
-    elif role == "Cleaner":   # snug bandana over the curls, folded edge, knot and tails at the back
+    elif style == "bandana":  # snug bandana over the curls, folded edge, knot and tails at the back
         rot = (-0.55, 0, 0)
         h.sphere(HR * 1.2, (0, 0.04, HZ + 0.03), cap, scale=(1.03, 1.0, 0.98), seg=36, rings=20, half=True, rot=rot)
         h.cyl(HR * 1.2 * 1.03, 0.035, (0, 0.04, HZ + 0.03), cap, seg=36, rot=rot, caps=False)                # fold
@@ -87,13 +103,48 @@ def headwear(p, role, hz):
             pos = Vector((0, 0.04, HZ + 0.03)) + Vector((d.x * 1.03, d.y, d.z * 0.98)) * HR * 1.2
             h.sphere(0.014, tuple(pos), C["cream_white"], scale=(1, 1, 0.4), seg=10, rings=6,
                      rot=Vector((0, 0, 1)).rotation_difference(d).to_euler())
-    else:                     # Stocker: sporty headband under spiky hair, with a little side tab
+    else:                     # headband: sporty headband under spiky hair, with a little side tab
         h.cyl(HR * 1.03, 0.055, (0, 0.0, HZ + 0.085), cap, seg=36, rot=(-0.12, 0, 0), caps=False)
         h.cyl(HR * 1.05, 0.03, (0, 0.0, HZ + 0.085), cap, seg=36, rot=(-0.12, 0, 0), caps=False)
         h.box((0.04, 0.05, 0.06), (HR * 1.04, 0.01, HZ + 0.08), C["cream_white"], rnd=0.012)
 
 
+def build_owner(mat, coll, name):
+    import build_people_looks as L
+    r = OWNERS[name]
+    p = Part()
+    with _BigHead():
+        B.person(p, C[r["skin"]], C["lavender"], C["navy"], C[r["hair"]], skirt=C["navy"] if r["girl"] else None,
+                 hair_style=None, hat=False, iris=r["iris"], eyes=None, mouth_style=None, face=STAFF_FACE)
+        tz, hz = B.TORSO_C, B.HEAD_Z
+        if r["girl"]:   # little gold stud earrings
+            hs = B._HeadSpace(p.on("Head") or p, hz)
+            for sx in (-1, 1):
+                hs.sphere(0.014, (sx * B.PROTO_HR * 0.98, 0.0, B.PROTO_HZ - 0.06), C["butter"], seg=10, rings=6)
+    apron(p, tz)
+    body = p.to_object("Staff_" + name, mat, coll=coll)
+    parts = face_meshes(mat, coll, r)
+
+    def piece(nm, fn):
+        q = Part()
+        q.outline = True
+        with _BigHead():
+            fn(q)
+        return q.to_object(nm, mat, coll=coll)
+
+    for st in B.MOUTHS:
+        parts.append(piece("Mouth_" + st, lambda q, st=st: B.mouth(B._HeadSpace(q.on("Head") or q, STAFF_HEAD_Z), st, STAFF_FACE)))
+    for st in B.HAIR_STYLES:
+        parts.append(piece("Hair_" + st, lambda q, st=st: B.chibi_hair(q, C[r["hair"]], STAFF_HEAD_Z, st)))
+    for st in HATS[1:]:
+        parts.append(piece("Hat_" + st, lambda q, st=st: hat(q, st, STAFF_HEAD_Z)))
+    parts.append(piece("Acc_glasses", lambda q: L.glasses(q, STAFF_HEAD_Z)))
+    return body, parts
+
+
 def build(mat, coll, role):
+    if role in OWNERS:
+        return build_owner(mat, coll, role)
     r = ROLES[role]
     p = Part()
     with _BigHead():
@@ -234,7 +285,7 @@ def main():
     scene.collection.children.link(coll)
     img = B.make_palette_image("/tmp/staff_palette.png")
     mat = B.make_material(img)
-    built = [build(mat, coll, role) for role in ROLES if not ONLY or role in ONLY]
+    built = [build(mat, coll, role) for role in list(ROLES) + list(OWNERS) if not ONLY or role in ONLY]
     B.build_actions(coll)
     scene.render.fps = B.FPS
     for body, eyes in built:

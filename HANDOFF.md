@@ -46,7 +46,8 @@ Other Kain Na menu items:
 | `GameManager.Dining.cs` | Dine-in perks: extra orders (drinks 30%), clean-table tips, reputation |
 | `GameManager.Events.cs` | Fiesta every 7th day, Payday every 15th day (bigger crowd and tips) |
 | `GameManager.Decor.cs` | Decorate mode: 0.5 m grid in 4 floor zones; drag, rotate, recolour, sell at 50%; saved in `SaveData.decor` |
-| `GameManager.StaffLook.cs` | Customize-staff screen: preview rendered to a RenderTexture; uniform, skin, hair and eye colours; 7 eye styles |
+| `GameManager.StaffLook.cs` | Customize-staff / "Itsura mo" screen: preview rendered to a RenderTexture (sways, doesn't spin); tabs Body / Hair / Face / Clothes (drag-scroll if they don't fit). Your avatar also gets boy/girl (`Staff_OwnerM` / `Staff_OwnerF`), 12 hair styles, mouth, glasses and hat style (swappable meshes from `build_staff_faces.py`) |
+| `GameManager.Keypad.cs` | On-screen ABC keypad for the name and store-name screens, and `PollKeyboard` (keeps phone-keyboard text when it's closed by back / tapping outside) |
 | Other partials | `Loan`, `MainMenu`, `Pantry`, `Progress`, `Juice` |
 
 ### Other scripts

@@ -70,16 +70,7 @@ namespace Carinderia
 
         void DrawFeedback(float w)
         {
-            if (feedbackKeyboard != null)
-            {
-                if (feedbackKeyboard.status == TouchScreenKeyboard.Status.Canceled || feedbackKeyboard.status == TouchScreenKeyboard.Status.LostFocus)
-                    feedbackKeyboard = null;
-                else
-                {
-                    feedbackText = feedbackKeyboard.text ?? "";
-                    if (feedbackKeyboard.status == TouchScreenKeyboard.Status.Done) feedbackKeyboard = null;
-                }
-            }
+            feedbackText = PollKeyboard(ref feedbackKeyboard, feedbackText);
             if (feedbackText.Length > FeedbackMax) feedbackText = feedbackText.Substring(0, FeedbackMax);
 
             GUI.enabled = true;
