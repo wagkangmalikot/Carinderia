@@ -62,7 +62,15 @@ namespace Carinderia.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;      // Android 8.0 and up
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)TargetApi;
             PlayerSettings.Android.forceInternetPermission = false;
-            PlayerSettings.submitAnalytics = false;   // no Unity hardware statistics: the privacy policy says nothing leaves the phone   // the phone build has no network code (see OnlineFeatures)
+            // No Unity hardware statistics: the privacy policy says nothing leaves the phone. (No public API for it in
+            // Unity 6, so set the project setting "submitAnalytics" directly.)
+            var psAsset = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (psAsset != null && psAsset.Length > 0)
+            {
+                var so = new SerializedObject(psAsset[0]);
+                var hw = so.FindProperty("submitAnalytics");
+                if (hw != null && hw.boolValue) { hw.boolValue = false; so.ApplyModifiedPropertiesWithoutUndo(); }
+            }   // the phone build has no network code (see OnlineFeatures)
 
             // iOS: let Xcode handle signing with the user's Apple ID / team
             PlayerSettings.iOS.appleEnableAutomaticSigning = true;
