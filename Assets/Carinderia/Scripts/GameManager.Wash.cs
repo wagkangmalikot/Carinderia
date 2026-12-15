@@ -268,7 +268,7 @@ namespace Carinderia
                 // straight from the pointer every frame while it's held down.
                 bool polled = false;
                 Vector2 polledAt = default;
-                if (e.type == EventType.Repaint && choreDragging && TapInput.Pointer(out Vector2 sp, out _, out bool held, out _) && held)
+                if (e.type == EventType.Repaint && choreDragging && !quitPrompt && TapInput.Pointer(out Vector2 sp, out _, out bool held, out _) && held)
                 {
                     polledAt = GUIUtility.ScreenToGUIPoint(new Vector2(sp.x, Screen.height - sp.y));
                     polled = (polledAt - chorePointer).sqrMagnitude > 4f;

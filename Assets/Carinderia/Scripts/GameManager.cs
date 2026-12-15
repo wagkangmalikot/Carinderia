@@ -1391,6 +1391,14 @@ namespace Carinderia
             guiBaseMatrix = GUI.matrix;
             float w = VW;
             GUI.enabled = true;   // never inherit a disabled state from the last pass (it made world buttons dead)
+            // Paused: only the pause box takes clicks. Everything else is still drawn behind it (on Layout/Repaint),
+            // but its buttons (world buttons, an open panel, the guide) never see the click.
+            if (quitPrompt && Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout)
+            {
+                DrawQuitPrompt(w);
+                if (Event.current.type != EventType.Used) Event.current.Use();
+                return;
+            }
             if (feedbackOpen) { DrawFeedback(w); return; }   // on top of everything, nothing else takes taps
             if (photoMode) { DrawPhotoMode(w); return; }      // photo mode: only its own buttons (GameManager.Photo.cs)
             TutorialInputGate();   // during the guide only the highlighted thing can be tapped

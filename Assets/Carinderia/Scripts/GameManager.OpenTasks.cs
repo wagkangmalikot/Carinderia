@@ -540,6 +540,7 @@ namespace Carinderia
         bool SignPointer(out Vector2 p, out bool pressed, out bool held)
         {
             p = default; pressed = held = false;
+            if (quitPrompt) return false;   // paused: the sign can't be painted behind the pause box
             if (!TapInput.Pointer(out Vector2 sp, out _, out bool h, out _)) return false;
             p = GUIUtility.ScreenToGUIPoint(new Vector2(sp.x, Screen.height - sp.y));
             held = h; pressed = h && !signPrevHeld; signPrevHeld = h;
