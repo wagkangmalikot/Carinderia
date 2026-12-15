@@ -355,6 +355,280 @@ ob = obj("Mesh_Skewer", bm)
 for v in ob.data.vertices: v.co = Vector((v.co.z, v.co.y, v.co.x))
 
 
+# ---------------------------------------------------------------- building pieces (replace the game's plain boxes)
+# Each keeps the game's own colour: the game swaps these in by the object's name (StallBuilder.Detail).
+# "cube" space unless marked real. Unity (x, y, z) = Blender (-x, z, -y): Unity's front (-Z) is Blender +Y.
+
+def box(bm, x0, x1, y0, y1, z0, z1):
+    return slab(bm, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+
+
+def bevel(ob, w, seg=2, angle=True):
+    if angle:
+        mod(ob, "BEVEL", width=w, segments=seg, limit_method="ANGLE")
+    else:
+        mod(ob, "BEVEL", width=w, segments=seg)
+
+
+# rounded box (cube)
+bm = bmesh.new(); box(bm, -0.5, 0.5, -0.5, 0.5, -0.5, 0.5)
+bevel(obj("Mesh_BevelBox", bm, smooth=False), 0.07, 3)
+
+# plaster wall (cube): skirting board at the foot and a thin cap along the top
+bm = bmesh.new()
+box(bm, -0.5, 0.5, -0.5, 0.5, -0.5, 0.47)
+box(bm, -0.5, 0.5, -0.62, 0.62, -0.5, -0.43)      # skirting
+box(bm, -0.5, 0.5, -0.56, 0.56, 0.47, 0.5)        # top cap
+bevel(obj("Mesh_Wall", bm, smooth=False), 0.025, 2)
+
+# door frame / trim (cube): a moulded frame with a sunken panel on each long side
+bm = bmesh.new()
+r = bmesh.ops.create_cube(bm, size=1.0)
+side = [f for f in bm.faces if abs(f.normal.z) < 0.5]
+res = bmesh.ops.inset_individual(bm, faces=side, thickness=0.16, depth=-0.12)
+ob = obj("Mesh_Trim", bm, smooth=False)
+bevel(ob, 0.03, 2)
+
+# raised door panel (cube)
+bm = bmesh.new()
+bmesh.ops.create_cube(bm, size=1.0)
+side = [f for f in bm.faces if abs(f.normal.y) > 0.5]
+bmesh.ops.inset_individual(bm, faces=side, thickness=0.14, depth=0.35)
+bevel(obj("Mesh_Inset", bm, smooth=False), 0.04, 2)
+
+# plank board (cube): four planks with small gaps, on a thinner backing (plywood sign, shelves)
+bm = bmesh.new()
+box(bm, -0.49, 0.49, -0.3, 0.3, -0.49, 0.49)                    # backing
+for k in range(4):
+    z0 = -0.5 + k * 0.25
+    box(bm, -0.5, 0.5, -0.5, 0.5, z0 + 0.012, z0 + 0.238)
+bevel(obj("Mesh_Plank", bm, smooth=False), 0.03, 2)
+
+# shelf board (cube): three boards along the length with a front lip
+bm = bmesh.new()
+for k in range(3):
+    y0 = -0.5 + k / 3
+    box(bm, -0.5, 0.5, y0 + 0.01, y0 + 1 / 3 - 0.01, -0.5, 0.5)
+box(bm, -0.5, 0.5, 0.42, 0.5, -0.5, 0.9)                         # front lip (Blender +Y = Unity front)
+for v in bm.verts: v.co.z = max(-0.5, min(0.5, v.co.z))
+bevel(obj("Mesh_Board", bm, smooth=False), 0.04, 2)
+
+# floor boards (cube): planks running along x
+bm = bmesh.new()
+n = 7
+for k in range(n):
+    y0 = -0.5 + k / n
+    box(bm, -0.5, 0.5, y0 + 0.004, y0 + 1 / n - 0.004, -0.5, 0.5)
+bevel(obj("Mesh_FloorBoards", bm, smooth=False), 0.012, 2)
+
+# picture frame (cube): raised rim, sunken middle (sign boards)
+bm = bmesh.new()
+box(bm, -0.5, 0.5, -0.5, 0.5, 0.38, 0.5); box(bm, -0.5, 0.5, -0.5, 0.5, -0.5, -0.38)
+box(bm, -0.5, -0.42, -0.5, 0.5, -0.38, 0.38); box(bm, 0.42, 0.5, -0.5, 0.5, -0.38, 0.38)
+box(bm, -0.42, 0.42, -0.25, 0.25, -0.38, 0.38)
+bevel(obj("Mesh_Frame", bm, smooth=False), 0.04, 2)
+
+# corrugated rolling-door slat (cube): two rounded ridges along the length, front and back
+bm = bmesh.new()
+nz = 24
+def wave(z):
+    return 0.5 - 0.5 * math.cos((z + 0.5) * 2 * math.tau)
+prof = []
+for i in range(nz + 1):
+    z = -0.5 + i / nz
+    prof.append((0.1 + 0.4 * wave(z) - 0.5, z))     # front surface y (Blender +Y side is front) mirrored below
+front = [(0.5 - 0.42 * (1 - wave(z)), z) for (_, z) in prof]
+back = [(y - 0.55, z) for (y, z) in front]
+loop = front + back[::-1]
+for (y, z) in loop:
+    pass
+verts = {}
+xs = (-0.5, 0.5)
+rings = []
+for x in xs:
+    rings.append([bm.verts.new((x, y, z)) for (y, z) in loop])
+m = len(loop)
+for k in range(m):
+    a, b = rings[0][k], rings[0][(k + 1) % m]
+    c, d = rings[1][(k + 1) % m], rings[1][k]
+    bm.faces.new((a, b, c, d))
+bm.faces.new(rings[0][::-1]); bm.faces.new(rings[1])
+obj("Mesh_Slat", bm)
+
+# C-channel rail (cube)
+bm = bmesh.new()
+box(bm, -0.5, 0.5, 0.25, 0.5, -0.5, 0.5)
+box(bm, -0.5, -0.3, -0.5, 0.25, -0.5, 0.5)
+box(bm, 0.3, 0.5, -0.5, 0.25, -0.5, 0.5)
+bevel(obj("Mesh_Rail", bm, smooth=False), 0.04, 2)
+
+# pull handle (cube): a bar standing off the door on two legs
+bm = bmesh.new()
+box(bm, -0.5, 0.5, 0.0, 0.5, -0.4, 0.4)
+for x in (-0.42, 0.42):
+    box(bm, x - 0.08, x + 0.08, -0.5, 0.1, -0.4, 0.4)
+bevel(obj("Mesh_Handle", bm, smooth=False), 0.06, 2)
+
+# knob / nail head (cube): round rose on the door with a ball in front
+bm = bmesh.new()
+revolve(bm, [(0.02, -0.5), (0.46, -0.5), (0.48, -0.42), (0.2, -0.35), (0.16, -0.05), (0.36, 0.05), (0.5, 0.25), (0.42, 0.43), (0.02, 0.5)], 24)
+ob = obj("Mesh_Knob", bm)
+for v in ob.data.vertices: v.co = Vector((v.co.x, v.co.z, -v.co.y))   # its axis points to the front (+Y)
+
+# glazed floor tile (cube): soft rounded edges and a slightly domed top
+bm = bmesh.new()
+g = bmesh.ops.create_grid(bm, x_segments=6, y_segments=6, size=0.5)
+top = g["verts"]
+for v in top:
+    v.co.z = 0.5 - 0.35 * (max(abs(v.co.x), abs(v.co.y)) * 2) ** 4
+edges = [e for e in bm.edges if e.is_boundary]
+ext = bmesh.ops.extrude_edge_only(bm, edges=edges)
+for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+    v.co.z = -0.5
+bmesh.ops.contextual_create(bm, geom=[e for e in bm.edges if e.is_boundary])
+obj("Mesh_Tile", bm)
+
+# rubber floor mat (cube): base with raised ridges
+bm = bmesh.new()
+box(bm, -0.5, 0.5, -0.5, 0.5, -0.5, -0.05)
+for k in range(9):
+    y = -0.44 + k * 0.11
+    box(bm, -0.46, 0.46, y - 0.03, y + 0.03, -0.05, 0.5)
+bevel(obj("Mesh_Mat", bm, smooth=False), 0.02, 1)
+
+# cooking puff (sph): a soft little cloud
+bm = bmesh.new()
+for (x, y, z, rr) in ((0, 0, 0, 0.3), (0.2, 0.05, 0.05, 0.22), (-0.2, -0.04, 0.04, 0.22), (0.05, 0.12, 0.2, 0.2), (-0.06, -0.12, 0.18, 0.18)):
+    s = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=10, radius=rr)
+    for v in s["verts"]: v.co += Vector((x, y, z))
+obj("Mesh_Puff", bm)
+
+# ---- street front (real size, origin at the centre of each original box)
+# sidewalk 40 x 0.95, 0.1 thick: terracotta pavers in a stretcher bond
+bm = bmesh.new()
+box(bm, -20, 20, -0.475, 0.475, -0.05, 0.03)
+rows = 3
+for rw in range(rows):
+    y0 = -0.475 + rw * 0.95 / rows
+    off = 0.225 if rw % 2 else 0.0
+    x = -20 - off
+    while x < 20:
+        x0, x1 = max(-20, x + 0.008), min(20, x + 0.45 - 0.008)
+        if x1 - x0 > 0.05:
+            box(bm, x0, x1, y0 + 0.008, y0 + 0.95 / rows - 0.008, 0.0, 0.05)
+        x += 0.45
+bevel(obj("Mesh_Sidewalk40", bm, smooth=False), 0.01, 1)
+
+# curb 40 long, 0.08 deep, 0.1 tall: 1 m blocks
+bm = bmesh.new()
+for k in range(40):
+    box(bm, -20 + k + 0.006, -19 + k - 0.006, -0.04, 0.04, -0.05, 0.05)
+bevel(obj("Mesh_Curb40", bm, smooth=False), 0.015, 2)
+
+# street 40 x 3.4: asphalt with patches, manholes and drain grates by the curb
+bm = bmesh.new()
+box(bm, -20, 20, -1.7, 1.7, -0.05, 0.05)
+rnd = random.Random(5)
+for k in range(7):                                    # repaired patches (slightly raised)
+    cx, cy = rnd.uniform(-17, 17), rnd.uniform(-1.2, 0.4)
+    w, d = rnd.uniform(0.6, 1.6), rnd.uniform(0.4, 0.9)
+    box(bm, cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0.05, 0.054)
+for cx in (-11.0, 6.5):                               # manhole covers
+    s = bmesh.ops.create_cone(bm, cap_ends=True, segments=28, radius1=0.36, radius2=0.34, depth=0.012)
+    for v in s["verts"]: v.co += Vector((cx, -0.3, 0.056))
+    s = bmesh.ops.create_cone(bm, cap_ends=True, segments=28, radius1=0.22, radius2=0.21, depth=0.008)
+    for v in s["verts"]: v.co += Vector((cx, -0.3, 0.064))
+for cx in (-15.0, -4.0, 9.0, 17.0):                   # drain grates near the curb (Unity z = -5.4)
+    box(bm, cx - 0.32, cx + 0.32, -0.75, -0.45, 0.05, 0.056)
+    for k in range(6):
+        x = cx - 0.25 + k * 0.1
+        box(bm, x - 0.02, x + 0.02, -0.72, -0.48, 0.056, 0.064)
+bevel(obj("Mesh_Street40", bm, smooth=False), 0.006, 1)
+
+# stall lot 15 x 9.8: concrete slabs with joints
+bm = bmesh.new()
+box(bm, -7.5, 7.5, -4.9, 4.9, -0.05, 0.03)
+nx, ny = 6, 4
+for i in range(nx):
+    for j in range(ny):
+        x0 = -7.5 + i * 15 / nx; y0 = -4.9 + j * 9.8 / ny
+        box(bm, x0 + 0.012, x0 + 15 / nx - 0.012, y0 + 0.012, y0 + 9.8 / ny - 0.012, 0.0, 0.05)
+bevel(obj("Mesh_Lot", bm, smooth=False), 0.012, 1)
+
+# ground 40 x 30: gently bumpy grass with tufts (none on the lot or the street)
+bm = bmesh.new()
+g = bmesh.ops.create_grid(bm, x_segments=80, y_segments=60, size=1.0)
+for v in g["verts"]:
+    v.co.x *= 20; v.co.y *= 15
+    v.co.z = 0.05 + 0.012 * noise.noise(Vector((v.co.x * 0.4, v.co.y * 0.4, 0.3)))
+rnd = random.Random(9)
+placed = 0
+while placed < 520:
+    x, y = rnd.uniform(-19.5, 19.5), rnd.uniform(-14.5, 14.5)
+    ux, uz = -x, -y                                    # Unity local (x, z); ground centre is at Unity z = -2
+    if abs(ux) < 7.8 and -2.6 < uz < 7.8: continue     # the stall lot
+    if -6.0 < uz < -2.0: continue                      # street and sidewalk
+    for t in range(3):
+        a = rnd.uniform(0, math.tau); h = rnd.uniform(0.07, 0.14)
+        c = bmesh.ops.create_cone(bm, cap_ends=False, segments=5, radius1=0.018, radius2=0.0, depth=h)
+        lean = Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0))
+        for v in c["verts"]:
+            k = (v.co.z + h / 2) / h
+            v.co += Vector((x + math.cos(a) * 0.025, y + math.sin(a) * 0.025, 0.05 + h / 2)) + lean * k * 1.5
+    placed += 1
+obj("Mesh_Ground", bm)
+
+
+# pot liquid (cyl: radius 0.5, z -1..1): a soft meniscus up the rim and a few gentle ripples on top
+bm = bmesh.new()
+prof = [(0.02, -1.0), (0.5, -1.0), (0.5, 1.0), (0.47, 0.94)]
+for k in range(1, 9):
+    r = 0.47 * (1 - k / 9)
+    prof.append((r, 0.9 + 0.012 * math.sin(k * 1.9)))
+prof.append((0.02, 0.9))
+revolve(bm, prof, 40)
+obj("Mesh_Liquid", bm)
+
+# pouring stream (cyl): narrows as it falls and wobbles a little, with a splash crown at the bottom
+bm = bmesh.new()
+prof = [(0.02, -1.0), (0.55, -0.98), (0.35, -0.9)]
+for k in range(12):
+    z = -0.86 + k * 0.16
+    prof.append((0.32 + 0.12 * (k / 11) + 0.03 * math.sin(k * 2.3), z))
+prof.append((0.02, 1.0))
+revolve(bm, prof, 20)
+obj("Mesh_Stream", bm)
+
+# parol (real, metres; origin at the centre of the star, facing the street = Blender +Y):
+# a five-pointed star with a bamboo-frame rim and a round centre, and two tasselled tails
+bm = bmesh.new()
+pts = []
+for i in range(10):
+    a = math.pi / 2 + i * math.pi / 5
+    r = 0.34 if i % 2 == 0 else 0.15
+    pts.append((math.cos(a) * r, math.sin(a) * r))
+front = [bm.verts.new((x, 0.04, z)) for (x, z) in pts]
+back = [bm.verts.new((x, -0.04, z)) for (x, z) in pts]
+c_f = bm.verts.new((0, 0.07, 0)); c_b = bm.verts.new((0, -0.07, 0))
+for i in range(10):
+    j = (i + 1) % 10
+    bm.faces.new((front[i], front[j], c_f))
+    bm.faces.new((back[j], back[i], c_b))
+    bm.faces.new((front[j], front[i], back[i], back[j]))
+s = bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=0.08, radius2=0.08, depth=0.03)
+for v in s["verts"]: v.co = Vector((v.co.x, v.co.z + 0.08, v.co.y))
+obj("Mesh_ParolStar", bm, smooth=False)
+bm = bmesh.new()
+for x in (-0.07, 0.07):
+    for k in range(6):
+        z = -0.22 - k * 0.09
+        w = 0.035 - k * 0.004
+        box(bm, x - w / 2 + 0.01 * math.sin(k), x + w / 2 + 0.01 * math.sin(k), -0.006, 0.006, z - 0.045, z + 0.045)
+    s = bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.025)
+    for v in s["verts"]: v.co += Vector((x, 0, -0.78))
+bevel(obj("Mesh_ParolTails", bm, smooth=False), 0.004, 1)
+
+
 # ---------------------------------------------------------------- export
 for o in scene.objects: o.select_set(o in built)
 tris = 0

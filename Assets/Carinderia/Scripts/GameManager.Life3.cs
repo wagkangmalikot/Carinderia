@@ -553,6 +553,26 @@ namespace Carinderia
             float fy = Builder.SinkSpot.y;
             root.transform.position = new Vector3(-1.6f, fy + 2.35f, -2.75f);
             var lit = new Color(1f, 0.25f, 0.3f);
+            Mesh starM = ModelLibrary.Mesh("PropMeshes", "Mesh_ParolStar"), tailM = ModelLibrary.Mesh("PropMeshes", "Mesh_ParolTails");
+            if (starM != null && tailM != null)
+            {   // the Blender parol: a real star with a rim and a round centre, and tasselled tails
+                var star = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(star.GetComponent<Collider>());
+                star.name = "Parol star";
+                star.transform.SetParent(root.transform, false);
+                star.GetComponent<MeshFilter>().sharedMesh = starM;
+                var sm = star.GetComponent<Renderer>().material;
+                sm.color = lit;
+                sm.EnableKeyword("_EMISSION");
+                sm.SetColor("_EmissionColor", lit * 0.8f);
+                var tails = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(tails.GetComponent<Collider>());
+                tails.name = "Parol tails";
+                tails.transform.SetParent(root.transform, false);
+                tails.GetComponent<MeshFilter>().sharedMesh = tailM;
+                tails.GetComponent<Renderer>().material.color = new Color(1f, 0.85f, 0.2f);
+                return root;
+            }
             for (int i = 0; i < 5; i++)
             {
                 var ray = GameObject.CreatePrimitive(PrimitiveType.Cube);

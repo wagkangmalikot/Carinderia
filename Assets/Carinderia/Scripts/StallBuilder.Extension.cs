@@ -208,6 +208,7 @@ namespace Carinderia
                 annexMats[c] = m;
             }
             r.sharedMaterial = m;
+            BlenderPieces.Apply(go);   // the detailed Blender mesh for this piece, if there is one
             return go;
         }
 

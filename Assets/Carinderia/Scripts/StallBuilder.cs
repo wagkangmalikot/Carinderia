@@ -1771,6 +1771,7 @@ namespace Carinderia
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().material.color = c;
+            BlenderPieces.Apply(go);   // the detailed Blender mesh for this piece, if there is one
             return go;
         }
 

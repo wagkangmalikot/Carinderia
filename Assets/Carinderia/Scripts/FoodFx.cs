@@ -91,6 +91,7 @@ namespace Carinderia
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "Puff";
+            ModelLibrary.Swap(go, "Mesh_Puff");   // a soft little cloud from Blender instead of a ball
             var col = go.GetComponent<Collider>();
             if (col != null) Destroy(col);
             go.transform.SetParent(holder, false);
