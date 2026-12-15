@@ -63,22 +63,27 @@ namespace Carinderia
         void DrawPhotoMode(float w)
         {
             float h = VirtualHeight;
-            // the caption that goes on the picture: store name and day
+            if (photoLast != null)
+                GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.12f, 0.08f, 0.05f, 0.85f), 2f, 2));
+            // the caption that goes on the picture: store name and day (already in the picture once it's taken)
             string cap = Data.StoreName + "  ·  " + Lang.T("Araw ", "Day ") + Data.day;
             var capR = new Rect(w / 2f - 300f, h - 64f - (photoCapturing ? -40f : 70f), 600f, 50f);
-            GUI.Box(capR, GUIContent.none, UiKit.Slice(new Color(0.36f, 0.22f, 0.14f, 0.85f), 14f, 14));
-            GUI.Label(capR, cap, UiKit.Label(24, new Color(0.98f, 0.93f, 0.8f), TextAnchor.MiddleCenter, true));
+            if (photoLast == null)
+            {
+                GUI.Box(capR, GUIContent.none, UiKit.Slice(new Color(0.36f, 0.22f, 0.14f, 0.85f), 14f, 14));
+                GUI.Label(capR, cap, UiKit.Label(24, new Color(0.98f, 0.93f, 0.8f), TextAnchor.MiddleCenter, true));
+            }
             if (photoCapturing) return;   // only the caption is in the picture
 
             if (photoLast != null)
             {   // the picture you just took
-                float pw = Mathf.Min(w - 80f, (h - 200f) * photoLast.width / Mathf.Max(1f, photoLast.height));
+                float pw = Mathf.Min(w - 80f, (h - 230f) * photoLast.width / Mathf.Max(1f, photoLast.height));
                 float ph = pw * photoLast.height / Mathf.Max(1f, photoLast.width);
                 var pr = new Rect(w / 2f - pw / 2f, 30f, pw, ph);
                 GUI.Box(new Rect(pr.x - 10f, pr.y - 10f, pr.width + 20f, pr.height + 20f), GUIContent.none, UiKit.Slice(Color.white, 10f, 10));
                 GUI.DrawTexture(pr, photoLast, ScaleMode.ScaleToFit);
                 if (!string.IsNullOrEmpty(photoMsg))
-                    GUI.Label(new Rect(40f, pr.yMax + 14f, w - 80f, 40f), photoMsg, UiKit.Label(20, Color.white, TextAnchor.MiddleCenter, true));
+                    GUI.Label(new Rect(40f, pr.yMax + 16f, w - 80f, 60f), photoMsg, new GUIStyle(UiKit.Label(17, Color.white, TextAnchor.MiddleCenter)) { wordWrap = true });
                 float by = h - 84f, bw = 240f;
 #if UNITY_WEBGL && !UNITY_EDITOR
                 if (GUI.Button(new Rect(w / 2f - bw * 1.5f - 16f, by, bw, 64f), Lang.T("I-share", "Share"), UiKit.Button(UiKit.Green, 22)))

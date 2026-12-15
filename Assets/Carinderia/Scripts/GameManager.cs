@@ -594,7 +594,6 @@ namespace Carinderia
                 UiKit.IconButton(LeftSlot(3), Lang.T("Hugasan", "Wash"), UiKit.Teal, "broom", sinkPlates.ToString(),
                                  CleanPlates == 0 ? UiKit.Red : UiKit.Orange, fontSize: 20))
                 WashPlates();
-            DrawJobs();   // "Gawain 1/3" (GameManager.Jobs.cs)
             DrawSukiRequestPanel();   // "What does Aling Nena always ask for?" (GameManager.Suki.cs)
         }
 
@@ -1371,7 +1370,9 @@ namespace Carinderia
             if (photoMode) { DrawPhotoMode(w); return; }      // photo mode: only its own buttons (GameManager.Photo.cs)
             TutorialInputGate();   // during the guide only the highlighted thing can be tapped
 
-            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode && !TaskDocked)   // a morning job: keep its close-up clear
+            // world labels (not behind the main menu or the look screen: their buttons stole taps meant for the panel)
+            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode && !TaskDocked   // a morning job: keep its close-up clear
+                && !InMainMenu && ActiveModal != Modal.StaffLook)
             {
                 foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
                 DrawOwnerEmote();   // your avatar's little reaction bubble (GameManager.Looks.cs)
@@ -1402,6 +1403,7 @@ namespace Carinderia
             {
                 DrawViewButtons(w);
                 DrawGoalPill(w);
+                DrawJobs();   // "Gawain 1/3" next to the goal (GameManager.Jobs.cs)
                 DrawCleanupBanner(w);   // lunch is over: clean up before the summary
             }
 

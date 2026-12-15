@@ -133,17 +133,29 @@ namespace Carinderia
 
         int JobsDone { get { int n = 0; foreach (var j in JobsToday) if (j.done) n++; return n; } }
 
-        Rect JobsButtonRect => LeftSlot(4);
-        Rect JobsCardRect => new Rect(JobsButtonRect.xMax + 10f, JobsButtonRect.y - 60f, 430f, 24f + JobsToday.Count * 62f + 16f);
+        Rect goalPillRect;
+        Rect JobsButtonRect => new Rect(goalPillRect.xMax + 10f, goalPillRect.y, 150f, Mathf.Max(36f, goalPillRect.height));
+        Rect JobsCardRect
+        {
+            get
+            {
+                var b = JobsButtonRect;
+                float cw = 440f, x = Mathf.Clamp(b.center.x - cw / 2f, M, VWNow - M - cw);
+                return new Rect(x, b.yMax + 8f, cw, 24f + JobsToday.Count * 62f + 16f);
+            }
+        }
 
         /// <summary>The "Gawain 1/3" button on the left and, when open, the list.</summary>
         void DrawJobs()
         {
             if (JobsToday.Count == 0 || TutorialActive) return;
             bool all = JobsDone == JobsToday.Count;
-            if (UiKit.IconButton(JobsButtonRect, Lang.T("Gawain", "Jobs"), all ? UiKit.Green : UiKit.Card, "check", JobsDone + "/" + JobsToday.Count,
-                                 all ? UiKit.DarkGreen : UiKit.Orange, fontSize: 18))
-            { jobsOpen = !jobsOpen; Sfx.Play("tap"); }
+            var jb = JobsButtonRect;
+            if (GUI.Button(jb, GUIContent.none, GUIStyle.none)) { jobsOpen = !jobsOpen; Sfx.Play("tap"); }
+            GUI.Box(jb, GUIContent.none, UiKit.Slice(all ? new Color(0.88f, 0.97f, 0.84f) : UiKit.Card, 18f, 20, jobsOpen ? UiKit.Orange : UiKit.CardEdge, 2f));
+            UiKit.DrawIcon(new Rect(jb.x + 10f, jb.y + 6f, 24f, 24f), all ? "check" : "heart", all ? UiKit.DarkGreen : UiKit.Pink);
+            GUI.Label(new Rect(jb.x + 38f, jb.y, jb.width - 42f, jb.height - 3f), Lang.T("Gawain ", "Jobs ") + JobsDone + "/" + JobsToday.Count,
+                      UiKit.Label(18, all ? UiKit.DarkGreen : UiKit.Brown, TextAnchor.MiddleLeft, true));
             if (!jobsOpen) return;
             var r = JobsCardRect;
             GUI.Box(r, GUIContent.none, UiKit.Slice(UiKit.Card, 18f, 20, UiKit.CardEdge, 3f));

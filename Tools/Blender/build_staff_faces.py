@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy  # noqa: E402
 import build_assets as B  # noqa: E402
-from build_assets import C, Part  # noqa: E402
+from build_assets import C, Part, _euler_axes  # noqa: E402
 from mathutils import Euler, Vector  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "Carinderia", "Resources", "CarinderiaModels")
@@ -118,6 +118,115 @@ def hat(p, style, hz):
         h.box((0.04, 0.05, 0.06), (HR * 1.04, 0.01, HZ + 0.08), C["cream_white"], rnd=0.012)
 
 
+def smooth_lock(h, root, direction, normal, length, width, thick, ci, curl=0.0):
+    """The avatar's hair locks: one long smooth teardrop and a tapered tip that follow the same line (the shared
+    _lock twists two blobs apart, which read as rope / coils up close in the look screen)."""
+    d = direction.normalized()
+    n = (normal - d * normal.dot(d)).normalized()
+    s = d.cross(n).normalized()
+    rot = _euler_axes(s, n, d)
+    # one long smooth piece (an egg shape: fuller at the root, narrowing to the tip)
+    h.sphere(1.0, tuple(root + d * (length * 0.42)), ci, scale=(width * 1.2, thick, length * 0.52), seg=32, rings=20, rot=rot)
+    h.sphere(1.0, tuple(root + d * (length * 0.2)), ci, scale=(width * 1.25, thick * 1.05, length * 0.28), seg=28, rings=16, rot=rot)
+
+
+def owner_hair(p, hair, hz, style, hat=False):
+    """The avatar's own hair: a smooth cap, a clean anime fringe of long pointed locks and big soft shapes for
+    each style (bob panels, long back, tails, bun). Spiky / hero / curly / buzz reuse the shared styles."""
+    if style in ("spiky", "shonen", "curly", "buzz"):
+        B.chibi_hair(p, hair, hz, style, "keep" if hat else False)
+        return
+    p.on("Head")
+    h = B._HeadSpace(p, hz)
+    HR, HZ = B.PROTO_HR, B.PROTO_HZ
+    hi = C["hair_hi"]
+    c = Vector((0, 0.025, HZ + 0.035))
+    R = HR * 1.1
+    h.sphere(R, tuple(c), hair, scale=(1.03, 1.0, 0.98), seg=48, rings=28, half=True, rot=(-0.42, 0, 0))     # cap
+    h.sphere(HR * 1.0, (0, 0.075, HZ - 0.05), hair, scale=(1.04, 0.86, 1.0), seg=40, rings=24)              # back of head
+
+    def shell(theta, phi, lift=0.0):
+        d = Vector((math.sin(phi) * math.sin(theta) * 1.03, -math.sin(phi) * math.cos(theta), math.cos(phi) * 0.98))
+        return c + d * (R + lift), d.normalized()
+
+    def lock(t0, p0, t1, p1, w, th=0.03, k=1.3, lift=0.0):
+        root, nrm = shell(t0, p0, -0.03)
+        tip, _ = shell(t1, p1, -0.022 + lift)   # hugs the forehead
+        dv = tip - root
+        smooth_lock(h, root, dv, nrm, dv.length * k, w, th, hair)
+
+    # ---- fringe
+    if style in ("bob", "hime"):          # blunt: straight locks side by side, all ending at one line
+        for k in range(7):
+            t = -0.84 + k * 0.28
+            lock(t * 0.95, 0.8, t, 1.42, 0.062, k=1.12)
+    elif style == "long":                 # parted in the middle, curtains to each side
+        for sx in (-1, 1):
+            for k, (t, w) in enumerate(((0.16, 0.08), (0.46, 0.085), (0.78, 0.08), (1.08, 0.07))):
+                lock(sx * (0.06 + t * 0.55), 0.8, sx * (t + 0.14), 1.42 - 0.04 * k, w * 0.8)
+    else:                                 # side-swept: long pointed locks all leaning one way
+        for k, (t0, t1, w) in enumerate(((0.9, 0.62, 0.065), (0.6, 0.28, 0.07), (0.3, -0.06, 0.072), (0.0, -0.4, 0.07),
+                                         (-0.32, -0.74, 0.066), (-0.66, -1.02, 0.06))):
+            lock(t0, 0.8, t1, 1.46 - 0.03 * k, w)
+    for sx in (-1, 1):                    # locks framing the cheeks
+        root, nrm = shell(sx * 1.25, 0.95, -0.018)
+        ln = 0.24 if style in ("bob", "hime", "long") else 0.15
+        smooth_lock(h, root, Vector((sx * 0.08, -0.18, -1)), nrm, ln, 0.065, 0.035, hair)
+
+    # ---- the style's big shape
+    if style == "bob":                    # chin-length sides and back, puffing out a little
+        for sx in (-1, 1):
+            h.sphere(HR * 0.62, (sx * HR * 0.78, 0.03, HZ - 0.07), hair, scale=(0.5, 1.15, 1.05), seg=32, rings=20)
+        h.sphere(HR * 1.02, (0, 0.1, HZ - 0.08), hair, scale=(1.08, 0.78, 0.95), seg=40, rings=24)
+    elif style in ("long", "hime"):       # long hair down the back and over the shoulders
+        for sx in (-1, 1):
+            h.sphere(HR * 0.55, (sx * HR * 0.82, 0.05, HZ - 0.14), hair, scale=(0.42, 1.05, 1.55), seg=32, rings=20)
+            if style == "hime":            # the hime cut: straight side panels cut at the jaw
+                h.box((0.055, 0.12, 0.2), (sx * HR * 0.92, -0.06, HZ - 0.1), hair, rnd=0.025)
+        h.sphere(HR * 1.05, (0, 0.13, HZ - 0.2), hair, scale=(1.02, 0.6, 1.6), seg=40, rings=24)
+        h.sphere(HR * 0.9, (0, 0.15, HZ - 0.42), hair, scale=(0.95, 0.5, 0.9), seg=36, rings=20)
+    elif style == "ponytail":             # a high ponytail with a scrunchie
+        h.sphere(0.05, (0, 0.25, HZ + 0.1), C["red"], scale=(1.3, 1.0, 1.3), seg=20, rings=12)
+        h.sphere(0.085, (0, 0.31, HZ + 0.05), hair, scale=(0.95, 1.0, 1.3), seg=32, rings=20, rot=(-0.45, 0, 0))
+        h.sphere(1.0, (0, 0.35, HZ - 0.1), hair, scale=(0.072, 0.07, 0.19), seg=32, rings=20, rot=(-0.15, 0, 0))
+    elif style in ("pigtails", "twintails"):   # two tails: low by the ears (pigtails) or high and long (twintails)
+        high = style == "twintails"
+        for sx in (-1, 1):
+            x0, z0 = sx * HR * (0.92 if high else 0.95), HZ + (0.09 if high else -0.04)
+            h.sphere(0.04, (x0, 0.08, z0), C["red"], scale=(1.0, 1.3, 1.3), seg=18, rings=10)
+            ln = 0.42 if high else 0.26   # one long smooth tail, wide at the tie and pointed at the end
+            d = Vector((sx * (0.32 if high else 0.18), 0.12, -1.0)).normalized()
+            top = Vector((x0 + sx * 0.03, 0.1, z0 - 0.02))
+            sdir = d.cross(Vector((0, -1, 0))).normalized()
+            rot = _euler_axes(sdir, sdir.cross(d), d)
+            h.sphere(1.0, tuple(top + d * ln * 0.38), hair, scale=(0.075, 0.07, ln * 0.45), seg=32, rings=20, rot=rot)
+            h.sphere(1.0, tuple(top + d * ln * 0.16), hair, scale=(0.08, 0.075, ln * 0.24), seg=28, rings=16, rot=rot)
+    elif style == "bun":
+        if hat:   # a low bun at the back under a hat
+            h.sphere(0.095, (0, 0.27, HZ - 0.06), hair, scale=(1.0, 0.85, 0.95), seg=32, rings=20)
+            h.sphere(0.05, (0, 0.2, HZ - 0.03), C["red"], scale=(1.5, 0.55, 1.5), seg=18, rings=10)
+        else:
+            h.sphere(0.105, (0, 0.11, HZ + 0.27), hair, scale=(1.0, 1.0, 0.92), seg=32, rings=20)
+            h.cyl(0.07, 0.03, (0, 0.1, HZ + 0.19), C["red"], seg=24)
+    # ---- shine: a soft lighter arc across the crown ("hair_hi", repainted lighter in the game)
+    if not hat:
+        for k in range(7):
+            t = -0.75 + 1.5 * k / 6
+            pos, nrm = shell(t, 0.48 + 0.04 * math.cos(t * 2.0), 0.004)
+            tang = Vector((math.cos(t), math.sin(t), 0))
+            h.sphere(0.03 * (1.0 - 0.4 * abs(t) / 0.75), tuple(pos), hi, scale=(2.0, 0.35, 0.8), seg=14, rings=8,
+                     rot=_euler_axes(tang, nrm, tang.cross(nrm)))
+
+
+class _SmoothHair:
+    """with _SmoothHair(): chibi_hair builds the avatar's hair with smooth_lock instead of the shared lock."""
+    def __enter__(self):
+        self.old = B._lock
+        B._lock = smooth_lock
+    def __exit__(self, *a):
+        B._lock = self.old
+
+
 def build_owner(mat, coll, name):
     import build_people_looks as L
     r = OWNERS[name]
@@ -142,10 +251,11 @@ def build_owner(mat, coll, name):
 
     for st in B.MOUTHS:
         parts.append(piece("Mouth_" + st, lambda q, st=st: B.mouth(B._HeadSpace(q.on("Head") or q, STAFF_HEAD_Z), st, STAFF_FACE)))
-    for st in B.HAIR_STYLES:
-        parts.append(piece("Hair_" + st, lambda q, st=st: B.chibi_hair(q, C[r["hair"]], STAFF_HEAD_Z, st)))
-        # the same style under a hat (no top-knot / spikes poking through); the game picks it while a hat is on
-        parts.append(piece("HatHair_" + st, lambda q, st=st: B.chibi_hair(q, C[r["hair"]], STAFF_HEAD_Z, st, "keep")))
+    with _SmoothHair():
+        for st in B.HAIR_STYLES:
+            parts.append(piece("Hair_" + st, lambda q, st=st: owner_hair(q, C[r["hair"]], STAFF_HEAD_Z, st)))
+            # the same style under a hat (no top-knot / spikes poking through); the game picks it while a hat is on
+            parts.append(piece("HatHair_" + st, lambda q, st=st: owner_hair(q, C[r["hair"]], STAFF_HEAD_Z, st, True)))
     for st in HATS[1:]:
         parts.append(piece("Hat_" + st, lambda q, st=st: hat(q, st, STAFF_HEAD_Z)))
     parts.append(piece("Acc_glasses", lambda q: L.glasses(q, STAFF_HEAD_Z)))

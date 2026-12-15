@@ -84,7 +84,7 @@ namespace Carinderia
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             string title = phoneApp == PhoneApp.Home ? "Cellphone" : phoneApp == PhoneApp.Reviews ? "Reviews" : phoneApp == PhoneApp.Prices ? Lang.T("Presyo", "Prices")
                          : phoneApp == PhoneApp.Lab ? "Recipe Lab" : phoneApp == PhoneApp.Catering ? "Catering" : phoneApp == PhoneApp.Restaurant ? "Restaurant"
-                         : phoneApp == PhoneApp.Scrapbook ? "Scrapbook" : "Backup";
+                         : phoneApp == PhoneApp.Scrapbook ? "Scrapbook" : phoneApp == PhoneApp.Stickers ? "Stickers" : "Backup";
             if (UiKit.PanelWithHeader(r, title, Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), new Color(0.2f, 0.2f, 0.26f), "point"))
             {
                 if (phoneApp == PhoneApp.Home) ActiveModal = Modal.None; else phoneApp = PhoneApp.Home;
