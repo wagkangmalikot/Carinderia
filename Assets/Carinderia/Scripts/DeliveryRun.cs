@@ -29,6 +29,8 @@ namespace Carinderia
         public bool Arrived { get; private set; }
 
         Transform bike, seatedRider, walker, walkerVisual, carried;
+        /// <summary>The rider while walking (to and from the bodega); null while on the scooter.</summary>
+        public Transform Walker => walker != null && walker.gameObject.activeInHierarchy ? walker : null;
         CharacterAnimator anim;
         Vector3 bikeStart, bikePark;
         List<Vector3> walkIn, walkOut;

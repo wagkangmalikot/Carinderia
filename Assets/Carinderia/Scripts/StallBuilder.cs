@@ -1814,7 +1814,7 @@ namespace Carinderia
         float reach, angle, openUntil;
         bool wasOpen;
         float nextScan;
-        readonly System.Collections.Generic.List<Transform> walkers = new System.Collections.Generic.List<Transform>();
+        readonly System.Collections.Generic.List<Object> walkers = new System.Collections.Generic.List<Object>();
 
         public bool IsOpen => Mathf.Abs(angle) > Mathf.Abs(openAngle) * 0.5f;
 
@@ -1840,10 +1840,11 @@ namespace Carinderia
                 var gm = GameManager.Instance;
                 if (gm != null && gm.Builder != null && gm.Builder.Owner != null) walkers.Add(gm.Builder.Owner.transform);
                 foreach (var w in FindObjectsByType<StaffWorker>()) walkers.Add(w.transform);
-                foreach (var r in FindObjectsByType<DeliveryRun>()) walkers.Add(r.transform);
+                foreach (var r in FindObjectsByType<DeliveryRun>()) walkers.Add(r);   // the rider who walks in (not the run's anchor)
             }
-            foreach (var t in walkers)
+            foreach (var w in walkers)
             {
+                var t = w is DeliveryRun run ? run.Walker : w as Transform;
                 if (t == null) continue;
                 Vector3 d = t.position - doorway;
                 d.y = 0f;

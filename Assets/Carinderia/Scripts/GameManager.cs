@@ -517,7 +517,10 @@ namespace Carinderia
             Vector3 point;
             if (Physics.Raycast(ray, out RaycastHit hit, 200f))
             {
-                var t = hit.collider.GetComponentInParent<Tappable>();
+                // The tap boxes are padded (easier to hit), so side-by-side things overlap: a tap on one pot could land
+                // in the next pot's box first (you got "what will you cook?" for a pot already cooking, and the rice
+                // pot couldn't be tapped at all). Of everything under the finger, take the one nearest the finger.
+                var t = NearestTappable(ray, pos) ?? hit.collider.GetComponentInParent<Tappable>();
                 if (t != null)
                 {
                     // Zoom in first: from the whole-stall view (or another area) a tap only moves the camera.
@@ -534,6 +537,28 @@ namespace Carinderia
             // Tapped an empty spot: from the whole-stall view, zoom into that area. Zoomed in: nothing
             // happens (use the Zoom out button).
             Rig.ZoomToward(point);
+        }
+
+        readonly RaycastHit[] tapHits = new RaycastHit[24];
+
+        /// <summary>Of all the tappable things the ray passes through, the one whose middle is closest to the finger
+        /// on screen (ties: the nearer one).</summary>
+        Tappable NearestTappable(Ray ray, Vector2 screenPos)
+        {
+            int n = Physics.RaycastNonAlloc(ray, tapHits, 200f);
+            Tappable best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var t = tapHits[i].collider.GetComponentInParent<Tappable>();
+                if (t == null || !t.isActiveAndEnabled) continue;
+                Bounds b = tapHits[i].collider.bounds;   // the padded box: its middle is the middle of the thing
+                Vector3 sp = Cam.WorldToScreenPoint(b.center);
+                if (sp.z <= 0f) continue;
+                float score = ((Vector2)sp - screenPos).sqrMagnitude + tapHits[i].distance * 0.01f;
+                if (score < bestScore) { bestScore = score; best = t; }
+            }
+            return best;
         }
 
         // ---- HUD layout ------------------------------------------------------------------------

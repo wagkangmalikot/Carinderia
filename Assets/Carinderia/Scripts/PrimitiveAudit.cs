@@ -15,10 +15,18 @@ namespace Carinderia
     {
         static readonly HashSet<string> Builtin = new HashSet<string> { "Cube", "Sphere", "Cylinder", "Capsule", "Quad", "Plane" };
 
+        /// <summary>While "Claude outputs/testsave.on" exists, Play uses a separate save file, so testing a new game
+        /// never touches your real save.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void TestSave()
+        {
+            if (FlagOn("testsave.on")) GameManager.SaveFileName = "claude_test_save.json";
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {   // off unless the file "Claude outputs/audit.on" exists in the project folder
-            if (!File.Exists(Path.Combine(Application.dataPath, "..", "Claude outputs", "audit.on"))) return;
+            if (!FlagOn("audit.on")) return;
             var go = new GameObject("PrimitiveAudit");
             go.hideFlags = HideFlags.HideInHierarchy;
             DontDestroyOnLoad(go);
@@ -33,6 +41,13 @@ namespace Carinderia
                 Dump();
                 yield return new WaitForSecondsRealtime(20f);
             }
+        }
+
+        /// <summary>A flag file in "Claude outputs" that exists and says "on".</summary>
+        static bool FlagOn(string name)
+        {
+            string p = Path.Combine(Application.dataPath, "..", "Claude outputs", name);
+            return File.Exists(p) && File.ReadAllText(p).Trim() == "on";
         }
 
         static string PathOf(Transform t)
