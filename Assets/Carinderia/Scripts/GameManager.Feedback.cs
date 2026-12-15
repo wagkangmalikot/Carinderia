@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Text;
 using UnityEngine;
-using UnityEngine.Networking;
+#if !(UNITY_ANDROID || UNITY_IOS)
+using UnityEngine.Networking;   // phones: no network code at all, so the app needs no Internet permission
+#endif
 
 namespace Carinderia
 {
@@ -49,7 +51,7 @@ namespace Carinderia
 
         public void OpenFeedback()
         {
-            if (feedbackOpen) return;
+            if (feedbackOpen || !OnlineFeatures) return;   // phones: no feedback (see OnlineFeatures)
             settingsOpen = false;
             menuSettings = false;
             feedbackOpen = true;
@@ -168,6 +170,7 @@ namespace Carinderia
                           J("game", details) + "," +
                           J("_template", "table") + "," +
                           J("_captcha", "false") + "}";
+#if !(UNITY_ANDROID || UNITY_IOS)
             using (var req = new UnityWebRequest("https://formsubmit.co/ajax/" + FeedbackAddress, "POST"))
             {
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
@@ -180,6 +183,10 @@ namespace Carinderia
                 feedbackState = ok ? FeedbackState.Sent : FeedbackState.Failed;
                 if (!ok) Debug.LogWarning("Feedback send failed: " + req.error + " " + req.downloadHandler.text);
             }
+#else
+            feedbackState = FeedbackState.Failed;
+            yield break;
+#endif
         }
 
         static string J(string k, string v)

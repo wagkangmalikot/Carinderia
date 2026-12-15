@@ -11,6 +11,15 @@ namespace Carinderia
     public partial class GameManager
     {
         public const string ShareUrl = "https://wagkangmalikot.github.io/Carinderia/";
+
+        /// <summary>Send feedback (formsubmit.co) and Share (a web link) exist only in the browser version. The phone
+        /// apps (Google Play, App Store) are listed for kids too, so nothing there sends data off the phone or links
+        /// out of the game.</summary>
+#if (UNITY_ANDROID || UNITY_IOS)
+        public const bool OnlineFeatures = false;
+#else
+        public const bool OnlineFeatures = true;
+#endif
         static string ShareText => Lang.T("Laro tayo ng Kain Na! - patakbuhin ang sarili mong karinderya:", "Play Kain Na! - run your own carinderia:");
 
         bool menuShare;
@@ -27,6 +36,7 @@ namespace Carinderia
 
         public void OpenShare()
         {
+            if (!OnlineFeatures) return;
             shareMsg = "";
             if (InMainMenu) menuShare = true;
             else if (ActiveModal == Modal.None || ActiveModal == Modal.Phone) ActiveModal = Modal.Share;

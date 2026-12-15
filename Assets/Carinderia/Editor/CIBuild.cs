@@ -77,6 +77,64 @@ namespace Carinderia.EditorTools
             Debug.Log("[Kain Na] " + result);
         }
 
+        /// The Google Play upload: Kain Na > Build Google Play (AAB). Signed with YOUR upload key, set once in
+        /// Edit > Project Settings > Player > Android > Publishing Settings (Custom Keystore). Unity forgets the two
+        /// passwords when it closes, so type them there again before each Play build. Every build gets the next
+        /// build number (Google Play refuses a number it has seen). Writes build/GooglePlay/KainNa-<version>-<n>.aab
+        /// and a one-line result to build/GooglePlay/build_result.txt.
+        [MenuItem("Kain Na/Build Google Play (AAB)")]
+        public static void BuildGooglePlayFromMenu()
+        {
+            const string dir = "build/GooglePlay";
+            Directory.CreateDirectory(dir);
+            string result;
+            try
+            {
+                MobileSetup.Apply();
+                var a = PlayerSettings.Android.useCustomKeystore;
+                if (!a || string.IsNullOrEmpty(PlayerSettings.Android.keystoreName) || !File.Exists(PlayerSettings.Android.keystoreName)
+                    || string.IsNullOrEmpty(PlayerSettings.Android.keyaliasName)
+                    || string.IsNullOrEmpty(PlayerSettings.Android.keystorePass) || string.IsNullOrEmpty(PlayerSettings.Android.keyaliasPass))
+                {
+                    result = "No upload key yet. Open Edit > Project Settings > Player > Android > Publishing Settings, tick " +
+                             "Custom Keystore, pick (or create) your keystore, choose the key, and type both passwords. Then build again.";
+                    EditorUtility.DisplayDialog("Kain Na! - Google Play build", result, "OK");
+                    SettingsService.OpenProjectSettings("Project/Player");
+                }
+                else
+                {
+                    PlayerSettings.Android.bundleVersionCode += 1;
+                    int code = PlayerSettings.Android.bundleVersionCode;
+                    string path = $"{dir}/KainNa-{PlayerSettings.bundleVersion}-{code}.aab";
+                    EditorUserBuildSettings.buildAppBundle = true;
+                    EditorUserBuildSettings.development = false;
+                    AssetDatabase.SaveAssets();
+                    var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                    {
+                        scenes = new[] { MobileSetup.ScenePath },
+                        locationPathName = path,
+                        target = BuildTarget.Android,
+                        targetGroup = BuildTargetGroup.Android,
+                        options = BuildOptions.None,
+                    });
+                    EditorUserBuildSettings.buildAppBundle = false;   // the test APK menu stays an APK
+                    var s = report.summary;
+                    result = $"{s.result} {path} version {PlayerSettings.bundleVersion} ({code}) {s.totalSize / (1024 * 1024)}MB errors={s.totalErrors} time={s.totalTime.TotalSeconds:0}s";
+                    if (s.result == BuildResult.Succeeded) EditorUtility.RevealInFinder(path);   // opens the folder
+                    else
+                    {
+                        PlayerSettings.Android.bundleVersionCode -= 1;   // nothing uploaded: reuse the number
+                        foreach (var step in report.steps)
+                            foreach (var m in step.messages)
+                                if (m.type == LogType.Error || m.type == LogType.Exception) result += "\n" + m.content;
+                    }
+                }
+            }
+            catch (Exception e) { result = "Crashed " + e; }
+            File.WriteAllText($"{dir}/build_result.txt", result);
+            Debug.Log("[Kain Na] Google Play " + result);
+        }
+
         /// Browser build for iPhone / any phone: Kain Na > Build Web (WebGL). Writes build/WebGL (index.html + Build/)
         /// and build/WebGL_result.txt. Gzip with the decompression fallback so it runs on plain static hosting such as
         /// GitHub Pages, which doesn't send the Content-Encoding headers Unity's compressed files need.

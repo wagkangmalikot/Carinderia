@@ -298,19 +298,23 @@ namespace Carinderia
             { menuSettings = true; Sfx.Play("tap"); }
             if (SmallButton(MenuRow(new Rect(x + 2f * (third + gap), y, third, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Green, 22)) OpenShare();
 #else
-            float q4 = (bw - 3f * gap) / 4f;
+            // Phones: Guide, Settings, Exit (no Share - see OnlineFeatures). Elsewhere Share sits before Exit.
+            int nb = OnlineFeatures ? 4 : 3;
+            float q4 = (bw - (nb - 1) * gap) / nb;
             if (SmallButton(MenuRow(new Rect(x, y, q4, bh - 10f), 2), Lang.T("Gabay", "Guide"), UiKit.Orange, 20)) OpenHandbook();
             if (SmallButton(MenuRow(new Rect(x + q4 + gap, y, q4, bh - 10f), 3), "Settings", UiKit.Blue, 20))
             { menuSettings = true; Sfx.Play("tap"); }
-            if (SmallButton(MenuRow(new Rect(x + 2f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Green, 20)) OpenShare();
-            if (SmallButton(MenuRow(new Rect(x + 3f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("Lumabas", "Exit"), UiKit.Gray, 20))
+            if (OnlineFeatures && SmallButton(MenuRow(new Rect(x + 2f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Green, 20)) OpenShare();
+            if (SmallButton(MenuRow(new Rect(x + (nb - 1) * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("Lumabas", "Exit"), UiKit.Gray, 20))
                 Application.Quit();
 #endif
             MenuInEnd();
 
             // Hidden tester tool: tap the version number 7 times -> max out the store (for trying the restaurant).
+            // Only in the editor, test builds and the browser test version - never in the store apps.
             var vr = new Rect(w / 2f - 80f, VirtualHeight - 44f, 160f, 38f);
-            if (GUI.Button(vr, "v" + Application.version, UiKit.Label(16, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter)))
+            if (GUI.Button(vr, "v" + Application.version, UiKit.Label(16, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter))
+                && (Application.isEditor || Debug.isDebugBuild || OnlineFeatures))
             {
                 versionTaps = Time.unscaledTime - versionTapAt > 2f ? 1 : versionTaps + 1;
                 versionTapAt = Time.unscaledTime;
@@ -329,12 +333,18 @@ namespace Carinderia
             y += bh + gap;
             if (GUI.Button(new Rect(left, y, cw, bh), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
                 Lang.English = !Lang.English;
-            if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
-                OpenFeedback();
-            y += bh + gap;
-            if (GUI.Button(new Rect(left, y, cw, bh), BatterySaverLabel, UiKit.Button(BatterySaver ? UiKit.DarkGreen : UiKit.Gray, 24)))
+            if (OnlineFeatures)
+            {
+                if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
+                    OpenFeedback();
+                y += bh + gap;
+            }
+            // phones (no feedback): battery saver moves up beside the language
+            float bx = OnlineFeatures ? left : right;
+            if (GUI.Button(new Rect(bx, y, cw, bh), BatterySaverLabel, UiKit.Button(BatterySaver ? UiKit.DarkGreen : UiKit.Gray, 24)))
             { BatterySaver = !BatterySaver; Sfx.Play("tap"); }
-            if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
+            if (!OnlineFeatures) y += bh + gap;
+            if (GUI.Button(new Rect(OnlineFeatures ? right : left, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
                 menuSettings = false;
         }
 

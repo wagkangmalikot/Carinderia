@@ -184,6 +184,16 @@ namespace Carinderia
             UpdatePower();   // frame rate and screen-awake by what's on screen (GameManager.Battery.cs)
             UpdateMemories();   // scrapbook milestones (GameManager.Scrapbook.cs)
             if (Builder != null && Rig != null) Builder.UpdateForView(Rig.View);   // signboard / sign lettering per view
+#if UNITY_EDITOR
+            // Store screenshots: F9 in Play mode saves the Game view to "Claude outputs/store" (editor only).
+            if (Input.GetKeyDown(KeyCode.F9))
+            {
+                System.IO.Directory.CreateDirectory("Claude outputs/store");
+                string shot = "Claude outputs/store/shot_" + System.DateTime.Now.ToString("HHmmss") + ".png";
+                ScreenCapture.CaptureScreenshot(shot);
+                Debug.Log("[Kain Na] Screenshot: " + shot);
+            }
+#endif
             if (InMainMenu) { UpdateMainMenu(); return; }
             if (TapInput.BackPressed())
             {
@@ -584,7 +594,7 @@ namespace Carinderia
         Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
         Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
         Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
-        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 610f);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, OnlineFeatures ? 610f : 528f);
         float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
         bool settingsOpen;
 
@@ -1561,9 +1571,9 @@ namespace Carinderia
                 settingsOpen = false;
                 StartTutorial();
             }
-            if (GUI.Button(new Rect(x, r.y + 432f, bw, 70f), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 22)))
+            if (OnlineFeatures && GUI.Button(new Rect(x, r.y + 432f, bw, 70f), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 22)))
                 OpenFeedback();
-            if (GUI.Button(new Rect(x, r.y + 514f, bw, 70f), Lang.T("Gabay (lahat ng detalye)", "Guide (everything)"), UiKit.Button(UiKit.Orange, 22)))
+            if (GUI.Button(new Rect(x, r.y + (OnlineFeatures ? 514f : 432f), bw, 70f), Lang.T("Gabay (lahat ng detalye)", "Guide (everything)"), UiKit.Button(UiKit.Orange, 22)))
                 OpenHandbook();
         }
 
