@@ -88,7 +88,7 @@ namespace Carinderia
             }
             else if (State == BurnerState.Done)
             {
-                timer -= Time.deltaTime;
+                if (!gm.TutorialActive) timer -= Time.deltaTime;   // during the guide a finished dish waits for you
                 if (timer <= 0f)
                 {
                     State = BurnerState.Burnt;

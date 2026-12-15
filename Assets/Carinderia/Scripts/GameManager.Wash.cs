@@ -78,6 +78,7 @@ namespace Carinderia
         {
             choreKind = kind;
             choreDone = done;
+            washFinishedAt = -1f;   // left over from the last dish wash it shut every later chore (wipe, sweep, rice) at once
             choreRinsing = false;
             choreRinse = 0f;
             choreSince = Time.unscaledTime;

@@ -49,7 +49,16 @@ namespace Carinderia
         // ---------- state ----------
         public SaveData Data { get; private set; }
         public Phase CurrentPhase { get; private set; }
-        public Modal ActiveModal { get; set; }
+        public Modal ActiveModal
+        {
+            get => activeModal;
+            set { if (activeModal != Modal.None && value == Modal.None) modalClosedAt = Time.unscaledTime; activeModal = value; }
+        }
+        Modal activeModal;
+        /// <summary>When the last panel closed. A press that lands right after (the cooking result closes by itself
+        /// after 1.8 s, right over the Loan button) is the player tapping the panel, not what was under it.</summary>
+        float modalClosedAt = -10f;
+        bool JustClosedModal => Time.unscaledTime - modalClosedAt < 0.35f;
         public string SelectedItem { get; private set; } // recipe id or GameDatabase.RiceId
 
         // ---------- world refs (filled by StallBuilder) ----------
@@ -408,9 +417,11 @@ namespace Carinderia
         }
 
         /// <summary>The banner while closing waits for the cleanup: what's left, and where.</summary>
+        bool CleanupBannerUp => closingWaitClean && CurrentPhase == Phase.Service && ActiveModal == Modal.None;
+
         void DrawCleanupBanner(float w)
         {
-            if (!closingWaitClean || CurrentPhase != Phase.Service || ActiveModal != Modal.None) return;
+            if (!CleanupBannerUp) return;
             int plates = 0, tables = 0;
             foreach (var t in Builder.Tables) { plates += t.DirtyPlates; if (t.stained) tables++; }
             int spills = Builder.LitterCount, sink = RealisticProgress ? sinkPlates : 0;
@@ -421,7 +432,9 @@ namespace Carinderia
             if (sink > 0) parts.Add(Lang.T("hugasan " + sink + " pinggan", "wash " + sink + (sink == 1 ? " dish" : " dishes")));
             string msg = Lang.T("Bago magsara: ", "Before closing: ") + string.Join(", ", parts);
             float bw = Mathf.Min(900f, w - 40f);
-            var r = new Rect(w / 2f - bw / 2f, 170f, bw, 58f);
+            // Up in the goal pill's row (the goal is hidden meanwhile): lower down it covered the dining tables'
+            // "Wipe table" buttons.
+            var r = new Rect(w / 2f - bw / 2f, M + TopH + 4f, bw, 46f);
             float pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 4f);
             GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.6f, pulse), 22f, 22, UiKit.Orange, 3f));
             GUI.Label(new Rect(r.x + 16f, r.y, r.width - 32f, r.height), msg, FitLabelPublic(UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true), msg, r.width - 32f, 14));
@@ -494,7 +507,7 @@ namespace Carinderia
             if (ActiveModal != Modal.None || openTaskManual) return;   // a hands-on morning job is up
             // A world tap happens when the finger lifts without having dragged (drags move the camera instead).
             if (!TapInput.Pointer(out Vector2 pos, out bool pDown, out _, out bool pUp)) return;
-            if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = true; }
+            if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = !JustClosedModal; }
             if (!pUp || !worldPressValid) return;
             worldPressValid = false;
             if (Rig.WasDrag || (pos - worldPressAt).magnitude > 20f * Mathf.Max(1f, Screen.height / 720f)) return;
@@ -1310,12 +1323,7 @@ namespace Carinderia
         {
             if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return false;
             p.y += dropPx;
-            if (Time.frameCount != worldButtonsFrame)
-            {
-                choreButtonsLast.Clear(); choreButtonsLast.AddRange(choreButtonsNow); choreButtonsNow.Clear();
-                worldButtonsLast.Clear(); worldButtonsLast.AddRange(worldButtons); worldButtons.Clear();
-                worldButtonsFrame = Time.frameCount;
-            }
+            RollWorldButtons();
             bool small = CompactLabels;
             var lab = UiKit.Label(small ? 17 : 20, Color.white, TextAnchor.MiddleLeft, true);
             float h = small ? 44f : 56f, iconS = small ? 24f : 30f;
@@ -1337,6 +1345,17 @@ namespace Carinderia
             UiKit.DrawIcon(new Rect(x, r.y + (h - iconS) / 2f - 3f, iconS, iconS), icon, Color.white);
             if (tw > 0f) GUI.Label(new Rect(x + iconS + 8f, r.y, tw + 4f, h - 6f), text, lab);
             return hit;
+        }
+
+        /// <summary>Starts a new frame's list of world buttons (keeping last frame's for taps). Also run at the top of every
+        /// OnGUI: a button that stopped being drawn (the pot's "stir!" once done) used to stay in the list forever,
+        /// and its empty spot swallowed taps on the pot under it.</summary>
+        void RollWorldButtons()
+        {
+            if (Time.frameCount == worldButtonsFrame) return;
+            choreButtonsLast.Clear(); choreButtonsLast.AddRange(choreButtonsNow); choreButtonsNow.Clear();
+            worldButtonsLast.Clear(); worldButtonsLast.AddRange(worldButtons); worldButtons.Clear();
+            worldButtonsFrame = Time.frameCount;
         }
 
         bool TapOnWorldButton(Vector2 gui)
@@ -1393,6 +1412,8 @@ namespace Carinderia
             GUI.enabled = true;   // never inherit a disabled state from the last pass (it made world buttons dead)
             // Paused: only the pause box takes clicks. Everything else is still drawn behind it (on Layout/Repaint),
             // but its buttons (world buttons, an open panel, the guide) never see the click.
+            RollWorldButtons();
+            if (JustClosedModal && Event.current.type == EventType.MouseDown) Event.current.Use();   // see modalClosedAt
             if (quitPrompt && Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout)
             {
                 DrawQuitPrompt(w);
@@ -1435,9 +1456,12 @@ namespace Carinderia
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None && !TaskDocked)
             {
                 DrawViewButtons(w);
-                DrawGoalPill(w);
-                DrawJobs();   // "Gawain 1/3" next to the goal (GameManager.Jobs.cs)
-                DrawCleanupBanner(w);   // lunch is over: clean up before the summary
+                if (CleanupBannerUp) DrawCleanupBanner(w);   // lunch is over: clean up before the summary (in the goal's spot)
+                else
+                {
+                    DrawGoalPill(w);
+                    DrawJobs();   // "Gawain 1/3" next to the goal (GameManager.Jobs.cs)
+                }
             }
 
             switch (CurrentPhase)

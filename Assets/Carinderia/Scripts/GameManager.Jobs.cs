@@ -174,7 +174,7 @@ namespace Carinderia
             }
         }
 
-        bool TapOnJobs(Vector2 gui) => JobsToday.Count > 0 && !TutorialActive && (JobsButtonRect.Contains(gui) || (jobsOpen && JobsCardRect.Contains(gui)));
+        bool TapOnJobs(Vector2 gui) => JobsToday.Count > 0 && !TutorialActive && !CleanupBannerUp && (JobsButtonRect.Contains(gui) || (jobsOpen && JobsCardRect.Contains(gui)));
 
         /// <summary>Phone app "Stickers": the album.</summary>
         void DrawStickerApp(Rect a)

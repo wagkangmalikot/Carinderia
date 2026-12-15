@@ -528,7 +528,9 @@ namespace Carinderia
                         Spotlight(w, p.Value, hs, hs);
                         tgt = new Rect(p.Value.x - hs / 2f - 40f, p.Value.y - hs / 2f - 60f, hs + 80f, hs + 140f);   // + its label and bubble
                         targetHigh = p.Value.y < M + TopH + 48f + 200f;
-                        bool side = p.Value.x > w * 0.78f || p.Value.y < 190f;   // no room above: point from the left
+                        // From the left wherever there's room: from above, the arrow sat right on the pot's own tag
+                        // ("Ready!" / "Burnt!"), so you couldn't see when to tap it.
+                        bool side = p.Value.x > w * 0.78f || p.Value.y < 190f || p.Value.x - hs / 2f > 130f;
                         Pointer(side ? new Vector2(p.Value.x - hs / 2f, p.Value.y) : new Vector2(p.Value.x, p.Value.y - hs / 2f + 20f), side);
                         // The thing to tap sits under the point (labels and bubbles float above it): allow a tall area
                         if (repaint) tutAllow.Add(new Rect(p.Value.x - 90f, p.Value.y - 90f, 180f, 270f));
