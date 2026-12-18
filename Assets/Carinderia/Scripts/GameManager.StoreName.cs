@@ -75,67 +75,61 @@ namespace Carinderia
         void DrawStoreNameModal(float w)
         {
             // keep the draft in step with the phone keyboard
-            if (storeNameKeyboard != null)
-            {
-                if (storeNameKeyboard.status == TouchScreenKeyboard.Status.Canceled || storeNameKeyboard.status == TouchScreenKeyboard.Status.LostFocus)
-                    storeNameKeyboard = null;
-                else
-                {
-                    storeNameDraft = storeNameKeyboard.text ?? "";
-                    if (storeNameKeyboard.status == TouchScreenKeyboard.Status.Done) storeNameKeyboard = null;
-                }
-            }
+            storeNameDraft = PollKeyboard(ref storeNameKeyboard, storeNameDraft);
 
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
-            float pw = Mathf.Min(900f, w - 40f), ph = 470f;
+            float pw = Mathf.Min(900f, w - 40f), ph = 600f;
+            var fit = BeginFit(w, ph);
             var r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             if (UiKit.PanelWithHeader(r, Lang.T("Pangalan ng tindahan", "Store name"),
                                       Lang.T("Nakasulat sa karatula sa harap", "Shown on the signboard out front"), UiKit.Orange, "store"))
-            { CloseStoreName(); return; }
+            { CloseStoreName(); EndFit(fit); return; }
 
-            float x = r.x + 32f, cw = pw - 64f, y = r.y + 104f;
+            float x = r.x + 32f, cw = pw - 64f, y = r.y + 96f;
             string shown = SanitizeStoreName(storeNameDraft);
 
-            // the signboard, as it will look
-            var board = new Rect(x + cw * 0.1f, y, cw * 0.8f, 84f);
-            GUI.Box(board, GUIContent.none, UiKit.Slice(new Color(0.36f, 0.22f, 0.14f), 14f, 14, new Color(0.46f, 0.29f, 0.18f), 4f));
-            GUI.Label(board, shown.Length > 0 ? shown : SaveData.DefaultStoreName,
-                      UiKit.Label(shown.Length > 15 ? 28 : 34, new Color(0.96f, 0.92f, 0.8f), TextAnchor.MiddleCenter, true));
-            y += 100f;
-
-            // the name itself
-            var field = new Rect(x, y, cw, 66f);
+            // the name itself (tap for the phone keyboard, or use the letters below) and the signboard as it will look
+            var field = new Rect(x, y, cw * 0.5f - 6f, 60f);
             if (UseSystemKeyboard)
             {
-                if (GUI.Button(field, storeNameDraft.Length > 0 ? storeNameDraft : Lang.T("Tap para mag-type", "Tap to type"), FieldStyle()))
+                if (GUI.Button(field, storeNameDraft.Length > 0 ? storeNameDraft : Lang.T("Pangalan", "Name"), FieldStyle()))
+                {
+                    CloseKeyboard(ref storeNameKeyboard);
                     storeNameKeyboard = TouchScreenKeyboard.Open(storeNameDraft, TouchScreenKeyboardType.Default, false, false, false, false,
                                                                  Lang.T("Pangalan ng tindahan", "Store name"), StoreNameMax);
+                }
             }
             else
             {
                 GUI.SetNextControlName("storeName");
                 storeNameDraft = GUI.TextField(field, storeNameDraft, StoreNameMax, FieldStyle());
             }
-            GUI.Label(new Rect(x, y + 68f, cw, 28f), Lang.T("Hanggang " + StoreNameMax + " letra", "Up to " + StoreNameMax + " letters"),
-                      UiKit.Label(17, UiKit.Muted, TextAnchor.MiddleRight));
-            y += 100f;
+            var board = new Rect(field.xMax + 12f, y, cw - field.width - 12f, 60f);
+            GUI.Box(board, GUIContent.none, UiKit.Slice(new Color(0.36f, 0.22f, 0.14f), 14f, 14, new Color(0.46f, 0.29f, 0.18f), 4f));
+            GUI.Label(board, shown.Length > 0 ? shown : SaveData.DefaultStoreName,
+                      UiKit.Label(shown.Length > 15 ? 20 : 24, new Color(0.96f, 0.92f, 0.8f), TextAnchor.MiddleCenter, true));
+            y += 70f;
+
+            string typed = Keypad(new Rect(x, y, cw, 240f), storeNameDraft, StoreNameMax);
+            if (typed != storeNameDraft) { CloseKeyboard(ref storeNameKeyboard); storeNameDraft = typed; }
+            y += 252f;
 
             // quick picks
             float gap = 10f, chipW = (cw - gap * (StoreNamePresets.Length - 1)) / StoreNamePresets.Length;
             for (int i = 0; i < StoreNamePresets.Length; i++)
             {
                 var cr = new Rect(x + i * (chipW + gap), y, chipW, 52f);
-                if (GUI.Button(cr, StoreNamePresets[i], UiKit.ButtonFor(cr, UiKit.Yellow, 17))) { storeNameDraft = StoreNamePresets[i]; Sfx.Play("tap"); }
+                if (GUI.Button(cr, StoreNamePresets[i], UiKit.ButtonFor(cr, UiKit.Yellow, 17))) { CloseKeyboard(ref storeNameKeyboard); storeNameDraft = StoreNamePresets[i]; Sfx.Play("tap"); }
             }
-            y += 70f;
 
             // actions
+            y = r.yMax - 84f;
             float bw = (cw - 2 * gap) / 3f;
             var resetR = new Rect(x, y, bw, 66f);
             var cancelR = new Rect(x + bw + gap, y, bw, 66f);
             var saveR = new Rect(x + 2 * (bw + gap), y, bw, 66f);
-            if (GUI.Button(resetR, Lang.T("Orihinal", "Default"), UiKit.ButtonFor(resetR, UiKit.Blue, 22))) storeNameDraft = SaveData.DefaultStoreName;
-            if (GUI.Button(cancelR, Lang.T("Kanselahin", "Cancel"), UiKit.ButtonFor(cancelR, UiKit.Gray, 22))) { CloseStoreName(); return; }
+            if (GUI.Button(resetR, Lang.T("Orihinal", "Default"), UiKit.ButtonFor(resetR, UiKit.Blue, 22))) { CloseKeyboard(ref storeNameKeyboard); storeNameDraft = SaveData.DefaultStoreName; }
+            if (GUI.Button(cancelR, Lang.T("Kanselahin", "Cancel"), UiKit.ButtonFor(cancelR, UiKit.Gray, 22))) { CloseStoreName(); EndFit(fit); return; }
             if (GUI.Button(saveR, Lang.T("I-save", "Save"), UiKit.ButtonFor(saveR, UiKit.Green, 22)))
             {
                 SetStoreName(shown);
@@ -143,6 +137,7 @@ namespace Carinderia
                 Toast(Lang.T("Bagong karatula: " + Data.StoreName, "New signboard: " + Data.StoreName));
                 CloseStoreName();
             }
+            EndFit(fit);
         }
 
         GUIStyle FieldStyle()

@@ -15,9 +15,16 @@ namespace Carinderia.EditorTools
     {
         public const string BundleId = "com.wagkangmalikot.kainna";
         public const string ScenePath = "Assets/Carinderia/Scenes/Main.unity";
+        /// The version players see in Google Play. Raise it for each public release (1.0.1, 1.1.0 ...); the build
+        /// number (versionCode) goes up by itself on every Google Play build.
+        public const string Version = "1.0.0";
+        /// Google Play: new apps and updates must target Android 16 (API 36) since 31 Aug 2026.
+        public const int TargetApi = 36;
 
         static MobileSetup()
         {
+            // compile marker: lets a remote check see that the editor scripts compiled (the folder is git-ignored locally)
+            try { if (Directory.Exists("Claude outputs")) File.WriteAllText("Claude outputs/editor_compiled.txt", System.DateTime.Now.ToString("s")); } catch { }
             EditorApplication.delayCall += () =>
             {
                 if (EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -33,7 +40,7 @@ namespace Carinderia.EditorTools
             // Names
             PlayerSettings.companyName = "wagkangmalikot";
             PlayerSettings.productName = "Kain Na!";
-            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             if (PlayerSettings.Android.bundleVersionCode < 1) PlayerSettings.Android.bundleVersionCode = 1;
@@ -52,6 +59,18 @@ namespace Carinderia.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.renderOutsideSafeArea = false;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;      // Android 8.0 and up
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)TargetApi;
+            PlayerSettings.Android.forceInternetPermission = false;
+            // No Unity hardware statistics: the privacy policy says nothing leaves the phone. (No public API for it in
+            // Unity 6, so set the project setting "submitAnalytics" directly.)
+            var psAsset = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (psAsset != null && psAsset.Length > 0)
+            {
+                var so = new SerializedObject(psAsset[0]);
+                var hw = so.FindProperty("submitAnalytics");
+                if (hw != null && hw.boolValue) { hw.boolValue = false; so.ApplyModifiedPropertiesWithoutUndo(); }
+            }   // the phone build has no network code (see OnlineFeatures)
 
             // iOS: let Xcode handle signing with the user's Apple ID / team
             PlayerSettings.iOS.appleEnableAutomaticSigning = true;
@@ -65,6 +84,11 @@ namespace Carinderia.EditorTools
 
         public const string SplashLogoPath = "Assets/Carinderia/Branding/splash_logo.png";
         public const string IconPath = "Assets/Carinderia/Branding/icon.png";
+        // Android launcher icons: adaptive (gingham background + badge foreground, the launcher picks circle,
+        // squircle ...) and the round one. Drawn by Tools/Logo/final.py.
+        public const string AdaptiveBgPath = "Assets/Carinderia/Branding/icon_adaptive_bg.png";
+        public const string AdaptiveFgPath = "Assets/Carinderia/Branding/icon_adaptive_fg.png";
+        public const string RoundIconPath = "Assets/Carinderia/Branding/icon_round.png";
         public static readonly Color SplashBackground = new Color(1f, 0.965f, 0.898f);   // warm cream, same as the UI
 
         /// Splash screen (our "Kain Na!" logo on cream, no Unity logo) and the app icon.
@@ -103,6 +127,48 @@ namespace Carinderia.EditorTools
 
             var iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
             if (iconTex != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
+            SetAndroidIcons(iconTex);
+        }
+
+        static Texture2D PrepIcon(string path)
+        {
+            AssetDatabase.ImportAsset(path);
+            if (AssetImporter.GetAtPath(path) is TextureImporter t &&
+                (t.textureCompression != TextureImporterCompression.Uncompressed || t.mipmapEnabled || !t.alphaIsTransparency))
+            {
+                t.textureType = TextureImporterType.Default;
+                t.mipmapEnabled = false;
+                t.alphaIsTransparency = true;
+                t.textureCompression = TextureImporterCompression.Uncompressed;
+                t.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// Every Android icon slot: adaptive = background + foreground layers, round = the round badge, legacy = the
+        /// square icon. Without these, Android 8+ launchers shrink the square icon onto a white circle.
+        static void SetAndroidIcons(Texture2D square)
+        {
+            var bg = PrepIcon(AdaptiveBgPath);
+            var fg = PrepIcon(AdaptiveFgPath);
+            var round = PrepIcon(RoundIconPath);
+            if (square == null || bg == null || fg == null || round == null) return;
+            try
+            {
+                var nt = NamedBuildTarget.Android;
+                foreach (var kind in PlayerSettings.GetSupportedIconKinds(nt))
+                {
+                    var icons = PlayerSettings.GetPlatformIcons(nt, kind);
+                    foreach (var ic in icons)
+                    {
+                        if (ic.maxLayerCount >= 2) ic.SetTextures(bg, fg);
+                        else if (kind.ToString().Contains("Round")) ic.SetTexture(round);
+                        else ic.SetTexture(square);
+                    }
+                    PlayerSettings.SetPlatformIcons(nt, kind, icons);
+                }
+            }
+            catch (System.Exception e) { Debug.LogWarning("[Kain Na] Android icons not set: " + e.Message); }
         }
 
         static void EnsureMainScene()

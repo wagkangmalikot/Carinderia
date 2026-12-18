@@ -79,22 +79,24 @@ namespace Carinderia
             // ---- kitchen extension: second stove (burners 4 and 5), LPG tank, a spice shelf ----
             var kitchen = AnnexGroup("Annex kitchen", annexKitchen);
             const float kx = 6.0f;
-            ModelLibrary.Spawn("WorkTable", kitchen, new Vector3(kx, floor, 2.2f), 180f, new Vector3(1.6f, 1f, tableScale.z));
-            ModelLibrary.Spawn("GasStove", kitchen, new Vector3(kx, tableTop, 2.2f), 180f, Vector3.one * K);
-            ModelLibrary.Spawn("LPGTank", kitchen, new Vector3(7.45f, floor, 2.9f), 180f, Vector3.one * 1.3f);
-            ABox("Spice shelf", new Vector3(kx, 1.75f, AnnexBackZ - 0.27f), new Vector3(2f, 0.04f, 0.24f), Wood, kitchen);
+            annexKitTable = ModelLibrary.Spawn("WorkTable", kitchen, new Vector3(kx, floor, 2.2f), 180f, new Vector3(1.6f, 1f, tableScale.z));
+            annexKitStove = ModelLibrary.Spawn("GasStove", kitchen, new Vector3(kx, tableTop, 2.2f), 180f, Vector3.one * K);
+            annexKitTank = ModelLibrary.Spawn("LPGTank", kitchen, new Vector3(7.45f, floor, 2.9f), 180f, Vector3.one * 1.3f);
+            annexKitShelf.Add(ABox("Spice shelf", new Vector3(kx, 1.75f, AnnexBackZ - 0.27f), new Vector3(2f, 0.04f, 0.24f), Wood, kitchen));
             Color[] jars = { AnnexRed, AnnexTarp, AnnexGreen, new Color(0.45f, 0.3f, 0.2f), AnnexCream };
             for (int i = 0; i < jars.Length; i++)
             {
                 var jar = Cylinder("Jar", kitchen, new Vector3(kx - 0.8f + i * 0.4f, 1.86f, AnnexBackZ - 0.27f), new Vector3(0.12f, 0.08f, 0.12f), jars[i]);
                 Destroy(jar.GetComponent<Collider>());
                 ModelLibrary.Swap(jar, "Mesh_Jar");
+                annexKitShelf.Add(jar);
             }
             foreach (var (burnerName, x) in new[] { ("Kalan 4", kx - 0.5f), ("Kalan 5", kx + 0.5f) })
             {
                 var b = MakeModelBurner(burnerName, new Vector3(x, potY, 2.24f), 0.65f);
                 gm.Burners.Add(b);
                 annexKitchen.Add(b.gameObject);
+                annexKitBurners.Add(b.gameObject);
             }
 
             // ---- dining extension: 2 tables x 3 chairs, a doormat at the open front ----
@@ -140,13 +142,14 @@ namespace Carinderia
             foreach (var go in annexDining) if (go != null) go.SetActive(d.diningExt);
             foreach (var go in annexLand) if (go != null) go.SetActive(!any);
             foreach (var s in annexSeats) s.locked = !d.diningExt;
-            if (annexSignText != null)
-                annexSignText.text = d.kitchenExt && d.diningExt ? "KUSINA AT KAINAN" : d.diningExt ? "KAINAN" : "KUSINA";
+            if (annexSignText != null)   // (a restaurant cooks everything in the main kitchen: the annex is all dining)
+                annexSignText.text = d.restaurant && d.diningExt ? "KAINAN" : d.kitchenExt && d.diningExt ? "KUSINA AT KAINAN" : d.diningExt ? "KAINAN" : "KUSINA";
 
             // Close-ups widen to take in the annex.
             // (Shifted right of centre so the annex clears the column of buttons on the right of the screen.)
-            KitchenFocus = d.kitchenExt ? new Vector3(2.6f, 1.3f, 2.2f) : new Vector3(0.25f, 1.3f, 2.2f);
-            KitchenHalfWidth = d.kitchenExt ? 6.25f : 4.6f;
+            bool annexCooks = d.kitchenExt && !RestoKitchenWanted(d);   // restaurant: the annex stove moved into the kitchen
+            KitchenFocus = annexCooks ? new Vector3(2.6f, 1.3f, 2.2f) : new Vector3(0.25f, 1.3f, 2.2f);
+            KitchenHalfWidth = annexCooks ? 6.25f : 4.6f;
             DiningFocus = d.diningExt ? new Vector3(3.3f, 0.6f, -0.35f) : new Vector3(0f, 0.6f, -0.35f);
             DiningHalfWidth = d.diningExt ? 6.25f : 3.1f;
             OverviewPos = any ? new Vector3(0.9f, 10f, -11.78f) : new Vector3(0f, 10f, -11.78f);
@@ -157,6 +160,8 @@ namespace Carinderia
         /// (the stall's right wall is in the way). Empty when no detour is needed.</summary>
         public List<Vector3> StaffRoute(Vector3 from, Vector3 to)
         {
+            var wing = WingRoute(from, to);   // the restaurant's dining hall / function room (StallBuilder.Wing.cs)
+            if (wing != null) return wing;
             // into / out of the bodega: through the kitchen door (models layout: the bodega is left of the stall wall)
             bool fromBodega = UsingModels && from.x < KitchenDoorX - 0.05f, toBodega = UsingModels && to.x < KitchenDoorX - 0.05f;
             if (fromBodega != toBodega)
@@ -208,6 +213,7 @@ namespace Carinderia
                 annexMats[c] = m;
             }
             r.sharedMaterial = m;
+            BlenderPieces.Apply(go);   // the detailed Blender mesh for this piece, if there is one
             return go;
         }
 

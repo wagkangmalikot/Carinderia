@@ -74,7 +74,7 @@ namespace Carinderia
             given.Clear();
             ChangeEdited();
             Sfx.Play("tap");
-            customer.Say(Lang.T("Salamat, iho/iha.", "Thank you, dear."));
+            customer.Say(Lang.T("Salamat, {iho}.", "Thank you, dear."));
             feedback = Lang.T("Senior discount: bagong total ", "Senior discount: new total ") + GameDatabase.Peso(total);
         }
 

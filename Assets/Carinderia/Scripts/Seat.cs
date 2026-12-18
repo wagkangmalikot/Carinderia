@@ -26,6 +26,7 @@ namespace Carinderia
         public DiningTable table;
         public float doorX;             // x of the entrance diners use (main dining door or the annex front)
         public bool annex;              // in the dining extension (outside the stall's right wall)
+        public bool upstairs;           // in the restaurant's 2nd-floor function room (StallBuilder.Wing.cs)
 
         // A seat can be offered when nobody is on it, its plate is gone and its table is wiped.
         public bool locked;             // part of an upgrade not bought yet (the extra table)

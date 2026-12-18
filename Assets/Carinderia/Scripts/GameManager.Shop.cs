@@ -93,14 +93,20 @@ namespace Carinderia
                          cLv == 0 ? 800 : 0, () => Data.counterSlots = 4);
 
             // Store: renovation → restaurant
-            int sLv = Data.restaurant ? 2 : Data.renovated ? 1 : 0;
+            int sLv = Data.secondFloor ? 4 : Data.bigBuilding ? 3 : Data.restaurant ? 2 : Data.renovated ? 1 : 0;
             if (sLv == 0)
-                y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 2, Lang.T("Renobasyon (+20% presyo, Cozy +2)", "Renovation (+20% prices, Cozy +2)"),
+                y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 4, Lang.T("Renobasyon (+20% presyo, Cozy +2)", "Renovation (+20% prices, Cozy +2)"),
                              RenovationCost, BuyRenovation, null, !CanRenovate, RenovationLockText);
             else if (sLv == 1)
-                y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 2, Lang.T("Restaurant: order sa mesa, may tip, weyter", "Restaurant: table service, tips, a waiter"),
+                y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 4, Lang.T("Restaurant: order sa mesa, may tip, weyter", "Restaurant: table service, tips, a waiter"),
                              RestaurantCost, BuyRestaurant, null, !CanBecomeRestaurant, RestaurantLockText);
-            else y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 2, Lang.T("Restaurant na!", "A restaurant!"), 0, null);
+            else if (sLv == 2)   // restaurant growth (GameManager.Building.cs)
+                y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 4, Lang.T("Mas malaking gusali: dining hall (+4 mesa)", "Bigger building: a dining hall (+4 tables)"),
+                             BigBuildingCost, BuyBigBuilding, null, !CanBuyBigBuilding, BigBuildingLockText);
+            else if (sLv == 3)
+                y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 4, Lang.T("2nd floor: function room (+4 mesa, mga party)", "2nd floor: function room (+4 tables, parties)"),
+                             SecondFloorCost, BuySecondFloor, null, !CanBuySecondFloor, SecondFloorLockText);
+            else y = TrackRow(x, y, lw, Lang.T("Tindahan", "Store"), sLv, 4, Lang.T("Restaurant na may 2nd floor!", "A two-storey restaurant!"), 0, null);
             if (Building)
                 y = DrawChecklist(x, y - 4f, lw, Lang.T("Ginagawa: " + (Data.building == "restaurant" ? "restaurant" : "renobasyon") + " — " + Data.buildDaysLeft + " araw pa",
                                                        "Under construction: " + Data.building + " — " + Data.buildDaysLeft + (Data.buildDaysLeft == 1 ? " day left" : " days left")),

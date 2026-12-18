@@ -63,7 +63,7 @@ namespace Carinderia
         }
 
         // ================================================================== the phone
-        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup, Restaurant, Scrapbook }
+        enum PhoneApp { Home, Reviews, Prices, Lab, Catering, Backup, Restaurant, Scrapbook, Stickers }
         PhoneApp phoneApp;
         Vector2 phoneScroll;
         string backupMsg = "";
@@ -84,7 +84,7 @@ namespace Carinderia
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             string title = phoneApp == PhoneApp.Home ? "Cellphone" : phoneApp == PhoneApp.Reviews ? "Reviews" : phoneApp == PhoneApp.Prices ? Lang.T("Presyo", "Prices")
                          : phoneApp == PhoneApp.Lab ? "Recipe Lab" : phoneApp == PhoneApp.Catering ? "Catering" : phoneApp == PhoneApp.Restaurant ? "Restaurant"
-                         : phoneApp == PhoneApp.Scrapbook ? "Scrapbook" : "Backup";
+                         : phoneApp == PhoneApp.Scrapbook ? "Scrapbook" : phoneApp == PhoneApp.Stickers ? "Stickers" : "Backup";
             if (UiKit.PanelWithHeader(r, title, Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money), new Color(0.2f, 0.2f, 0.26f), "point"))
             {
                 if (phoneApp == PhoneApp.Home) ActiveModal = Modal.None; else phoneApp = PhoneApp.Home;
@@ -100,6 +100,7 @@ namespace Carinderia
                 case PhoneApp.Catering: DrawCateringApp(area); break;
                 case PhoneApp.Restaurant: DrawRestaurantApp(area); break;
                 case PhoneApp.Scrapbook: DrawScrapbookApp(area); break;
+                case PhoneApp.Stickers: DrawStickerApp(area); break;
                 default: DrawBackupApp(area); break;
             }
         }
@@ -118,8 +119,10 @@ namespace Carinderia
                 ("Catering", UiKit.Pink, "table", () => phoneApp = PhoneApp.Catering, PendingCatering != null ? "!" : null),
                 ("Scrapbook", UiKit.Orange, "star", () => phoneApp = PhoneApp.Scrapbook, MemoryCount + "/" + MemoryTotal),
                 ("Backup", UiKit.Gray, "box", () => phoneApp = PhoneApp.Backup, null),
-                (Lang.T("I-share", "Share"), UiKit.Green, "star", () => { ActiveModal = Modal.None; OpenShare(); }, null),
+                (Lang.T("Litrato", "Photo"), UiKit.Purple, "heart", () => OpenPhotoMode(), null),
+                ("Stickers", UiKit.Yellow, "star", () => phoneApp = PhoneApp.Stickers, null),
             };
+            if (OnlineFeatures) apps.Insert(apps.FindIndex(a => a.label == "Backup") + 1, (Lang.T("I-share", "Share"), UiKit.Green, "star", () => { ActiveModal = Modal.None; OpenShare(); }, null));
             if (Data.restaurant) apps.Add(("Restaurant", new Color(0.55f, 0.15f, 0.18f), "table", () => phoneApp = PhoneApp.Restaurant, Reservations.Count(r => !r.done) > 0 ? Reservations.Count(r => !r.done).ToString() : null));
             if (takeout != null && takeout.accepted && !takeout.pickedUp)
                 apps.Insert(0, ("Takeout", UiKit.Blue, "box", () => { ActiveModal = Modal.None; OpenPacking(); }, takeout.packed + "/" + takeout.packs));
@@ -550,6 +553,26 @@ namespace Carinderia
             float fy = Builder.SinkSpot.y;
             root.transform.position = new Vector3(-1.6f, fy + 2.35f, -2.75f);
             var lit = new Color(1f, 0.25f, 0.3f);
+            Mesh starM = ModelLibrary.Mesh("PropMeshes", "Mesh_ParolStar"), tailM = ModelLibrary.Mesh("PropMeshes", "Mesh_ParolTails");
+            if (starM != null && tailM != null)
+            {   // the Blender parol: a real star with a rim and a round centre, and tasselled tails
+                var star = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(star.GetComponent<Collider>());
+                star.name = "Parol star";
+                star.transform.SetParent(root.transform, false);
+                star.GetComponent<MeshFilter>().sharedMesh = starM;
+                var sm = star.GetComponent<Renderer>().material;
+                sm.color = lit;
+                sm.EnableKeyword("_EMISSION");
+                sm.SetColor("_EmissionColor", lit * 0.8f);
+                var tails = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(tails.GetComponent<Collider>());
+                tails.name = "Parol tails";
+                tails.transform.SetParent(root.transform, false);
+                tails.GetComponent<MeshFilter>().sharedMesh = tailM;
+                tails.GetComponent<Renderer>().material.color = new Color(1f, 0.85f, 0.2f);
+                return root;
+            }
             for (int i = 0; i < 5; i++)
             {
                 var ray = GameObject.CreatePrimitive(PrimitiveType.Cube);

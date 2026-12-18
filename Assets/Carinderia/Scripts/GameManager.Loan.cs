@@ -46,8 +46,8 @@ namespace Carinderia
             Sfx.Play("coin");
             FloatText(at, "-" + GameDatabase.Peso(lenderPaidToday) + " hulog", lenderShortToday ? UiKit.Red : UiKit.Gold, "coin");
             Toast(lenderShortToday
-                ? Lang.T(CollectorName + ": \"Kulang ka ngayon, boss! May multa ha.\"", CollectorName + ": \"You're short today, boss! Late fee, ha.\"")
-                : Lang.T(CollectorName + ": \"Salamat, boss! Bukas ulit.\"", CollectorName + ": \"Thank you, boss! See you tomorrow.\""));
+                ? Lang.T(CollectorName + ": \"Kulang ka ngayon, {ka}! May multa ha.\"", CollectorName + ": \"You're short today, {ka}! Late fee, ha.\"")
+                : Lang.T(CollectorName + ": \"Salamat, {ka}! Bukas ulit.\"", CollectorName + ": \"Thank you, {ka}! See you tomorrow.\""));
         }
 
         public static readonly int[] LenderOptions = { 500, 1000, 2000, 3000 };

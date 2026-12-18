@@ -104,6 +104,8 @@ namespace Carinderia
             gm.Trays.Clear();
             gm.Burners.Clear();
             thirdBurnerObjects.Clear();
+            ResetRestoKitchen();
+            ResetWing();
             Seats.Clear(); extraTableObjects.Clear(); extraSeats.Clear();
             annexShell.Clear(); annexKitchen.Clear(); annexDining.Clear(); annexSeats.Clear(); annexLand.Clear();
             HasAnnexSite = false;
@@ -141,7 +143,12 @@ namespace Carinderia
             }
             UsingModels = models;
             Outline.ApplyTo(root);     // ink lines on the pieces built in code (models bring their own)
-            if (models) CollectAnnexLand(Surroundings.Build(root, floorY));   // the barangay around the stall
+            if (models)
+            {
+                var sur = Surroundings.Build(root, floorY);   // the barangay around the stall
+                CollectAnnexLand(sur);
+                CollectWingLand(sur);
+            }
         }
 
         void SetupCamera(GameManager gm, float orthoSize, Vector3 pos)
@@ -223,7 +230,7 @@ namespace Carinderia
             sign = signT != null ? signT.gameObject : null;
 
             // Counter + ulam trays
-            ModelLibrary.Spawn("DisplayCounter", root, new Vector3(0f, floor, -2.6f), 180f, new Vector3(1.75f, 1f, 1.6f));
+            displayCounterModel = ModelLibrary.Spawn("DisplayCounter", root, new Vector3(0f, floor, -2.6f), 180f, new Vector3(1.75f, 1f, 1.6f));
             BuildCashier(CashierSpot);
             int n = GameDatabase.Recipes.Count;
             for (int i = 0; i < n; i++)
@@ -271,12 +278,12 @@ namespace Carinderia
             //   your table: your stove (2 burners) and the rice pot; the LPG tank at the end
             Vector3 tableScale = new Vector3(2f, 1f, 1.6f);
             ModelLibrary.Spawn("WorkTable", root, new Vector3(-1.0f, floor, 2.2f), 180f, tableScale);   // prep + cook's stove
-            ModelLibrary.Spawn("WorkTable", root, new Vector3(1.6f, floor, 2.2f), 180f, tableScale);    // your stove + rice
+            kitRightTable = ModelLibrary.Spawn("WorkTable", root, new Vector3(1.6f, floor, 2.2f), 180f, tableScale);    // your stove + rice
             float tableTop = floor + 0.8f;
             float potY = tableTop + 0.16f * K;
-            ModelLibrary.Spawn("GasStove", root, new Vector3(1.15f, tableTop, 2.2f), 180f, kScale);      // yours
+            kitYourStove = ModelLibrary.Spawn("GasStove", root, new Vector3(1.15f, tableTop, 2.2f), 180f, kScale);      // yours
             var stoveB = ModelLibrary.Spawn("GasStove", root, new Vector3(-0.55f, tableTop, 2.2f), 180f, kScale);   // the cook's
-            ModelLibrary.Spawn("LPGTank", root, new Vector3(3.5f, floor, 2.4f), 180f, Vector3.one * 1.3f);
+            kitTank = ModelLibrary.Spawn("LPGTank", root, new Vector3(3.5f, floor, 2.4f), 180f, Vector3.one * 1.3f);
             LpgTankPos = root.TransformPoint(new Vector3(3.5f, floor, 2.4f));
 
             // Prep: the sangkalan at the left end of the prep table
@@ -296,10 +303,13 @@ namespace Carinderia
 
             gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(0.65f, potY, 2.24f), 0.65f));
             gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(1.65f, potY, 2.24f), 0.65f));
+            kitB1 = gm.Burners[0].gameObject; kitB2 = gm.Burners[1].gameObject;
             var b3 = MakeModelBurner("Kalan 3", new Vector3(-1.05f, potY, 2.24f), 0.65f);
             gm.Burners.Add(b3);
             thirdBurnerObjects.Add(b3.gameObject);
             if (stoveB != null) thirdBurnerObjects.Add(stoveB);
+            kitStoveB = stoveB;
+            kitFloor = floor; kitTableTop = tableTop; kitPotY = potY;
 
             var riceRoot = new GameObject("Rice pot");
             riceRoot.transform.SetParent(root, false);
@@ -311,6 +321,7 @@ namespace Carinderia
             gm.RicePot = riceRoot.AddComponent<RicePot>();
             gm.RicePot.labelHeight = 0.65f;   // zoomed out uses chips, so labels no longer need staggering
             gm.RicePot.Init(kanin != null ? kanin.GetComponent<Renderer>() : null, lid != null ? lid.gameObject : null);
+            kitRicePot = riceRoot.gameObject;
 
             // Dining area: 2 tables x 3 chairs, each chair is a Seat facing its table
             foreach (float tx in new[] { -1.9f, 1.9f })
@@ -348,6 +359,7 @@ namespace Carinderia
             BuildDecor(floor);
             BuildDiningDoor(floor);
             BuildAnnex(gm, floor, tableScale, tableTop, potY);
+            BuildWing(floor);   // restaurant: dining hall + function room (StallBuilder.Wing.cs)
             BuildRenovation(floor);
             BuildGate(floor);   // rolling door + SARADO/BUKAS sign (StallBuilder.Gate.cs)
         }
@@ -486,7 +498,7 @@ namespace Carinderia
             float bestD = float.MaxValue;
             foreach (var s in Seats)
             {
-                if (!s.Free) continue;
+                if (!s.Free || !SeatAllowed(s)) continue;
                 float d = (s.position - c.transform.position).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = s; }
             }
@@ -501,7 +513,7 @@ namespace Carinderia
             float bestD = float.MaxValue;
             foreach (var s in Seats)
             {
-                if (!s.Free) continue;
+                if (!s.Free || !SeatAllowed(s)) continue;
                 float d = (s.position - p).sqrMagnitude;
                 if (d < bestD) { bestD = d; best = s; }
             }
@@ -1189,12 +1201,13 @@ namespace Carinderia
             foreach (var s in extraSeats) s.locked = !d.extraTable;
             foreach (var go in thirdBurnerObjects) if (go != null) go.SetActive(d.burners >= 3);
             ApplyExtension(d);
+            ApplyWing(d);
             ApplyRenovation(d);
-            ApplyRestaurant(d);
             if (fan != null) fan.SetActive(d.hasFan);
+            ApplyRestaurant(d);   // after the fan: the restaurant kitchen moves it
             if (decorPlants != null) decorPlants.SetActive(d.decorPlants);
             if (decorTv != null) decorTv.SetActive(d.decorTv);
-            if (decorLights != null) decorLights.SetActive(d.decorLights);
+            if (decorLights != null) decorLights.SetActive(d.decorLights && !RestaurantShown);   // coloured bulbs: carinderia, not restaurant
             ArrangeTrays();
             SyncStaff(d);
         }
@@ -1771,6 +1784,7 @@ namespace Carinderia
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().material.color = c;
+            BlenderPieces.Apply(go);   // the detailed Blender mesh for this piece, if there is one
             return go;
         }
 
@@ -1813,7 +1827,7 @@ namespace Carinderia
         float reach, angle, openUntil;
         bool wasOpen;
         float nextScan;
-        readonly System.Collections.Generic.List<Transform> walkers = new System.Collections.Generic.List<Transform>();
+        readonly System.Collections.Generic.List<Object> walkers = new System.Collections.Generic.List<Object>();
 
         public bool IsOpen => Mathf.Abs(angle) > Mathf.Abs(openAngle) * 0.5f;
 
@@ -1839,10 +1853,11 @@ namespace Carinderia
                 var gm = GameManager.Instance;
                 if (gm != null && gm.Builder != null && gm.Builder.Owner != null) walkers.Add(gm.Builder.Owner.transform);
                 foreach (var w in FindObjectsByType<StaffWorker>()) walkers.Add(w.transform);
-                foreach (var r in FindObjectsByType<DeliveryRun>()) walkers.Add(r.transform);
+                foreach (var r in FindObjectsByType<DeliveryRun>()) walkers.Add(r);   // the rider who walks in (not the run's anchor)
             }
-            foreach (var t in walkers)
+            foreach (var w in walkers)
             {
+                var t = w is DeliveryRun run ? run.Walker : w as Transform;
                 if (t == null) continue;
                 Vector3 d = t.position - doorway;
                 d.y = 0f;

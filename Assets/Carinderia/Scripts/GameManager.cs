@@ -49,7 +49,16 @@ namespace Carinderia
         // ---------- state ----------
         public SaveData Data { get; private set; }
         public Phase CurrentPhase { get; private set; }
-        public Modal ActiveModal { get; set; }
+        public Modal ActiveModal
+        {
+            get => activeModal;
+            set { if (activeModal != Modal.None && value == Modal.None) modalClosedAt = Time.unscaledTime; activeModal = value; }
+        }
+        Modal activeModal;
+        /// <summary>When the last panel closed. A press that lands right after (the cooking result closes by itself
+        /// after 1.8 s, right over the Loan button) is the player tapping the panel, not what was under it.</summary>
+        float modalClosedAt = -10f;
+        bool JustClosedModal => Time.unscaledTime - modalClosedAt < 0.35f;
         public string SelectedItem { get; private set; } // recipe id or GameDatabase.RiceId
 
         // ---------- world refs (filled by StallBuilder) ----------
@@ -122,6 +131,7 @@ namespace Carinderia
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            Lang.Fill = FillNames;   // {ka} -> "Kuya Alfie" / "Ate Alfie" in dialogue (GameManager.Looks.cs)
 #if UNITY_WEBGL && !UNITY_EDITOR
             // Browsers: -1 lets the page's own animation frame drive the game. Any fixed number makes Unity fall back
             // to a timer, which stutters badly on iPhone / iPad Safari.
@@ -174,8 +184,22 @@ namespace Carinderia
             UpdatePower();   // frame rate and screen-awake by what's on screen (GameManager.Battery.cs)
             UpdateMemories();   // scrapbook milestones (GameManager.Scrapbook.cs)
             if (Builder != null && Rig != null) Builder.UpdateForView(Rig.View);   // signboard / sign lettering per view
+#if UNITY_EDITOR
+            // Store screenshots: F9 in Play mode saves the Game view to "Claude outputs/store" (editor only).
+            if (Input.GetKeyDown(KeyCode.F9))
+            {
+                System.IO.Directory.CreateDirectory("Claude outputs/store");
+                string shot = "Claude outputs/store/shot_" + System.DateTime.Now.ToString("HHmmss") + ".png";
+                ScreenCapture.CaptureScreenshot(shot);
+                Debug.Log("[Kain Na] Screenshot: " + shot);
+            }
+#endif
             if (InMainMenu) { UpdateMainMenu(); return; }
-            if (TapInput.BackPressed()) SetQuitPrompt(!quitPrompt);
+            if (TapInput.BackPressed())
+            {
+                if (photoMode) ClosePhotoMode();   // back leaves photo mode first
+                else SetQuitPrompt(!quitPrompt);
+            }
             if (quitPrompt) return;
 
             UpdateTutorial();
@@ -184,9 +208,10 @@ namespace Carinderia
             UpdateOpenTask();   // opening checklist: a task being acted out
             UpdateGate();       // rolling door + SARADO/BUKAS sign (GameManager.Gate.cs)
             UpdateOwner();      // your avatar walks to the area you're looking at (GameManager.Gate.cs)
+            UpdateOwnerSweat(); // ...and wipes its sweat in the rush (GameManager.Looks.cs)
             UpdateLife();       // weather, spoilage, inspection, takeout, street sounds (GameManager.Life.cs)
             CheckSoldOutOrders();
-            if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
+            SpinPreview();
             if (CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service)
             {
                 if (DecorMode) UpdateDecor();
@@ -195,8 +220,12 @@ namespace Carinderia
                     // free look in the close-ups: a drag that starts over the 3D world moves the camera
                     bool overWorld = ActiveModal == Modal.None && !openTaskManual && !TutorialBlocking && !feedbackOpen && !closeEarlyPrompt
                                      && TapInput.Pointer(out Vector2 pp, out _, out _, out _) && !TapIsOnHud(ScreenToGui(pp));
-                    Rig.UpdateFreeLook(overWorld);
-                    HandleWorldTap();
+                    if (photoMode) UpdatePhotoMode();   // GameManager.Photo.cs: look around, no taps on the stall
+                    else
+                    {
+                        Rig.UpdateFreeLook(overWorld);
+                        HandleWorldTap();
+                    }
                 }
                 UpdateDeliveries();
             }
@@ -302,6 +331,7 @@ namespace Carinderia
             else
                 Toast(Lang.T("Tap ang kusina para lumapit, tapos tap ang kalan para magluto.", "Tap the kitchen to zoom in, then tap a stove to cook."));
             AnnounceDayEvent();
+            if (!TutorialActive) AnnounceLookUnlocks();   // new outfits / hats (GameManager.Looks.cs)
             if (!brokeScene) ShowMorningNews(); else collectingNews = false;   // one morning report (GameManager.Life3.cs)
             if (brokeScene) StartLoanScene(true);
         }
@@ -397,9 +427,11 @@ namespace Carinderia
         }
 
         /// <summary>The banner while closing waits for the cleanup: what's left, and where.</summary>
+        bool CleanupBannerUp => closingWaitClean && CurrentPhase == Phase.Service && ActiveModal == Modal.None;
+
         void DrawCleanupBanner(float w)
         {
-            if (!closingWaitClean || CurrentPhase != Phase.Service || ActiveModal != Modal.None) return;
+            if (!CleanupBannerUp) return;
             int plates = 0, tables = 0;
             foreach (var t in Builder.Tables) { plates += t.DirtyPlates; if (t.stained) tables++; }
             int spills = Builder.LitterCount, sink = RealisticProgress ? sinkPlates : 0;
@@ -410,7 +442,9 @@ namespace Carinderia
             if (sink > 0) parts.Add(Lang.T("hugasan " + sink + " pinggan", "wash " + sink + (sink == 1 ? " dish" : " dishes")));
             string msg = Lang.T("Bago magsara: ", "Before closing: ") + string.Join(", ", parts);
             float bw = Mathf.Min(900f, w - 40f);
-            var r = new Rect(w / 2f - bw / 2f, 170f, bw, 58f);
+            // Up in the goal pill's row (the goal is hidden meanwhile): lower down it covered the dining tables'
+            // "Wipe table" buttons.
+            var r = new Rect(w / 2f - bw / 2f, M + TopH + 4f, bw, 46f);
             float pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 4f);
             GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(1f, 0.93f, 0.6f, pulse), 22f, 22, UiKit.Orange, 3f));
             GUI.Label(new Rect(r.x + 16f, r.y, r.width - 32f, r.height), msg, FitLabelPublic(UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true), msg, r.width - 32f, 14));
@@ -483,7 +517,7 @@ namespace Carinderia
             if (ActiveModal != Modal.None || openTaskManual) return;   // a hands-on morning job is up
             // A world tap happens when the finger lifts without having dragged (drags move the camera instead).
             if (!TapInput.Pointer(out Vector2 pos, out bool pDown, out _, out bool pUp)) return;
-            if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = true; }
+            if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = !JustClosedModal; }
             if (!pUp || !worldPressValid) return;
             worldPressValid = false;
             if (Rig.WasDrag || (pos - worldPressAt).magnitude > 20f * Mathf.Max(1f, Screen.height / 720f)) return;
@@ -506,7 +540,10 @@ namespace Carinderia
             Vector3 point;
             if (Physics.Raycast(ray, out RaycastHit hit, 200f))
             {
-                var t = hit.collider.GetComponentInParent<Tappable>();
+                // The tap boxes are padded (easier to hit), so side-by-side things overlap: a tap on one pot could land
+                // in the next pot's box first (you got "what will you cook?" for a pot already cooking, and the rice
+                // pot couldn't be tapped at all). Of everything under the finger, take the one nearest the finger.
+                var t = NearestTappable(ray, pos) ?? hit.collider.GetComponentInParent<Tappable>();
                 if (t != null)
                 {
                     // Zoom in first: from the whole-stall view (or another area) a tap only moves the camera.
@@ -525,6 +562,28 @@ namespace Carinderia
             Rig.ZoomToward(point);
         }
 
+        readonly RaycastHit[] tapHits = new RaycastHit[24];
+
+        /// <summary>Of all the tappable things the ray passes through, the one whose middle is closest to the finger
+        /// on screen (ties: the nearer one).</summary>
+        Tappable NearestTappable(Ray ray, Vector2 screenPos)
+        {
+            int n = Physics.RaycastNonAlloc(ray, tapHits, 200f);
+            Tappable best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var t = tapHits[i].collider.GetComponentInParent<Tappable>();
+                if (t == null || !t.isActiveAndEnabled) continue;
+                Bounds b = tapHits[i].collider.bounds;   // the padded box: its middle is the middle of the thing
+                Vector3 sp = Cam.WorldToScreenPoint(b.center);
+                if (sp.z <= 0f) continue;
+                float score = ((Vector2)sp - screenPos).sqrMagnitude + tapHits[i].distance * 0.01f;
+                if (score < bestScore) { bestScore = score; best = t; }
+            }
+            return best;
+        }
+
         // ---- HUD layout ------------------------------------------------------------------------
         // Laid out from the "Kain Na! - Final game UI" mockups (390 px tall phone) scaled by K.
         static float K => VirtualHeight / 390f;
@@ -535,7 +594,7 @@ namespace Carinderia
         Rect SettingsRect => new Rect(VWNow - M - TopH, M, TopH, TopH);
         Rect RightColumn => new Rect(VWNow - M - 74f * K, 66f * K, 74f * K, 4 * 56f * K + 3 * 8f * K);
         Rect LeftSlot(int i) => new Rect(M, 66f * K + i * 74f * K, 74f * K, 64f * K);
-        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, 610f);
+        Rect SettingsPanelRect => new Rect(VWNow - M - 330f, M + TopH + 12f, 330f, OnlineFeatures ? 610f : 528f);
         float BottomReserved => CurrentPhase == Phase.Prep ? (62f + 10f) * K + 10f : (44f + 10f) * K + 10f;
         bool settingsOpen;
 
@@ -545,7 +604,7 @@ namespace Carinderia
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
             if (closeEarlyPrompt) return true;
             if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || (CanCloseEarly && LeftSlot(2).Contains(gui)) || (ShowWashButton && LeftSlot(3).Contains(gui))) return true;
-            if (TapOnTutorialCard(gui) || TapOnWorldButton(gui)) return true;
+            if (TapOnTutorialCard(gui) || TapOnWorldButton(gui) || TapOnJobs(gui) || TapOnSukiPanel(gui)) return true;
             return settingsOpen && SettingsPanelRect.Contains(gui);
         }
 
@@ -561,8 +620,16 @@ namespace Carinderia
             int boxes = Builder.DeliveryBoxes.Count;
             ViewButton(new Rect(col.x, col.y, col.width, bh), Lang.T("Kusina", "Kitchen"), UiKit.Red, "pot", CameraView.Kitchen,
                        foodReady ? "!" : null, UiKit.Yellow);
-            ViewButton(new Rect(col.x, col.y + (bh + gap), col.width, bh), Lang.T("Kainan", "Dining"), UiKit.Teal, "table", CameraView.Dining,
-                       mess > 0 ? mess.ToString() : null, UiKit.Red);
+            {   // Dining: tapped again while in a dining room, it moves on to the next one (Dining -> Hall -> 2F)
+                bool inDining = IsDiningView(Rig.View);
+                bool more = Rig.HasHall || Rig.HasUpstairs;
+                string dLabel = Rig.View == CameraView.Hall ? Lang.T("Hall", "Hall") : Rig.View == CameraView.Upstairs ? "2F"
+                              : Lang.T("Kainan", "Dining");
+                if (inDining && more) dLabel += " >";
+                if (UiKit.IconButton(new Rect(col.x, col.y + (bh + gap), col.width, bh), dLabel, UiKit.Teal, "table",
+                                     inDining ? null : (mess > 0 ? mess.ToString() : null), UiKit.Red, inDining, 19))
+                    Rig.SetView(inDining ? NextDiningView(Rig.View) : CameraView.Dining);
+            }
             ViewButton(new Rect(col.x, col.y + 2 * (bh + gap), col.width, bh), Lang.T("Kahera", "Counter"), UiKit.Yellow, "basket", CameraView.Counter,
                        waiting > 0 ? waiting.ToString() : null, UiKit.Red);
             ViewButton(new Rect(col.x, col.y + 3 * (bh + gap), col.width, bh), Lang.T("Bodega", "Storage"), UiKit.Purple, "box", CameraView.Storage,
@@ -583,6 +650,7 @@ namespace Carinderia
                 UiKit.IconButton(LeftSlot(3), Lang.T("Hugasan", "Wash"), UiKit.Teal, "broom", sinkPlates.ToString(),
                                  CleanPlates == 0 ? UiKit.Red : UiKit.Orange, fontSize: 20))
                 WashPlates();
+            DrawSukiRequestPanel();   // "What does Aling Nena always ask for?" (GameManager.Suki.cs)
         }
 
         // ---- Close early: end lunch now (customers already here are still served, then the day summary) ----
@@ -775,6 +843,7 @@ namespace Carinderia
             mastery[r.id] = GetMastery(r.id) + 1;
             OnMasteryCooked(r, levelBefore);   // GameManager.Mastery.cs
             b.StartCooking(r, stars);
+            if (stars >= 3) { OwnerEmote(OwnerActor.EmoteKind.Cheer); JobProgress(JobKind.ThreeStar); }
             ActiveModal = Modal.None;
             EndCookShot();
             Sfx.Play(r.merienda ? "fry" : "sizzle");
@@ -840,6 +909,7 @@ namespace Carinderia
             int usual = RewardRegular(c);
             if (usual > 0) { tip += usual; message += Lang.T("  \"Natandaan mo ang dati ko!\"", "  \"You remembered my usual!\""); }
             tip += StoryVisitPaid(c, ref message);   // a suki's group: thank-you tip when the last one pays
+            tip += SukiRequestBonus(c, ref message);  // their usual request, done right (GameManager.Suki.cs)
             RushCustomerDone(c, true);
             Data.money += moneyIn + tip;
             MaybeReview(c, moneyIn);   // GameManager.Life3.cs
@@ -849,6 +919,10 @@ namespace Carinderia
             Data.totalServed++;
             paymentsTotal++;
             if (correctFirstTry) paymentsCorrect++;
+            JobProgress(JobKind.Serve);                                    // daily jobs (GameManager.Jobs.cs)
+            if (correctFirstTry && moneyIn > 0) JobProgress(JobKind.RightChange);
+            if (c.RegularId != null) JobProgress(JobKind.Suki);
+            if (moneyIn + tip > 0) JobProgress(JobKind.Earn, moneyIn + tip);
             Sfx.Play(moneyIn > 0 ? "register" : "coin");
             ChangeReputation(c.Happiness > 0.6f ? 0.05f : -0.05f);
             Vector3 head = c.transform.position + Vector3.up * 1.75f;
@@ -916,6 +990,7 @@ namespace Carinderia
             ChangeReputation(0.02f);
             Sfx.Play("clean");
             Toast(Lang.T("Malinis na ang mesa!", "Table is clean!"));
+            JobProgress(JobKind.WipeTable);
         }
 
         public void SweepLitter(GameObject item)
@@ -1266,12 +1341,7 @@ namespace Carinderia
         {
             if (!LabelInView(world) || !WorldToGui(world, out Vector2 p)) return false;
             p.y += dropPx;
-            if (Time.frameCount != worldButtonsFrame)
-            {
-                choreButtonsLast.Clear(); choreButtonsLast.AddRange(choreButtonsNow); choreButtonsNow.Clear();
-                worldButtonsLast.Clear(); worldButtonsLast.AddRange(worldButtons); worldButtons.Clear();
-                worldButtonsFrame = Time.frameCount;
-            }
+            RollWorldButtons();
             bool small = CompactLabels;
             var lab = UiKit.Label(small ? 17 : 20, Color.white, TextAnchor.MiddleLeft, true);
             float h = small ? 44f : 56f, iconS = small ? 24f : 30f;
@@ -1293,6 +1363,17 @@ namespace Carinderia
             UiKit.DrawIcon(new Rect(x, r.y + (h - iconS) / 2f - 3f, iconS, iconS), icon, Color.white);
             if (tw > 0f) GUI.Label(new Rect(x + iconS + 8f, r.y, tw + 4f, h - 6f), text, lab);
             return hit;
+        }
+
+        /// <summary>Starts a new frame's list of world buttons (keeping last frame's for taps). Also run at the top of every
+        /// OnGUI: a button that stopped being drawn (the pot's "stir!" once done) used to stay in the list forever,
+        /// and its empty spot swallowed taps on the pot under it.</summary>
+        void RollWorldButtons()
+        {
+            if (Time.frameCount == worldButtonsFrame) return;
+            choreButtonsLast.Clear(); choreButtonsLast.AddRange(choreButtonsNow); choreButtonsNow.Clear();
+            worldButtonsLast.Clear(); worldButtonsLast.AddRange(worldButtons); worldButtons.Clear();
+            worldButtonsFrame = Time.frameCount;
         }
 
         bool TapOnWorldButton(Vector2 gui)
@@ -1347,12 +1428,26 @@ namespace Carinderia
             guiBaseMatrix = GUI.matrix;
             float w = VW;
             GUI.enabled = true;   // never inherit a disabled state from the last pass (it made world buttons dead)
+            // Paused: only the pause box takes clicks. Everything else is still drawn behind it (on Layout/Repaint),
+            // but its buttons (world buttons, an open panel, the guide) never see the click.
+            RollWorldButtons();
+            if (JustClosedModal && Event.current.type == EventType.MouseDown) Event.current.Use();   // see modalClosedAt
+            if (quitPrompt && Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout)
+            {
+                DrawQuitPrompt(w);
+                if (Event.current.type != EventType.Used) Event.current.Use();
+                return;
+            }
             if (feedbackOpen) { DrawFeedback(w); return; }   // on top of everything, nothing else takes taps
+            if (photoMode) { DrawPhotoMode(w); return; }      // photo mode: only its own buttons (GameManager.Photo.cs)
             TutorialInputGate();   // during the guide only the highlighted thing can be tapped
 
-            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode && !TaskDocked)   // a morning job: keep its close-up clear
+            // world labels (not behind the main menu or the look screen: their buttons stole taps meant for the panel)
+            if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && !DecorMode && !TaskDocked   // a morning job: keep its close-up clear
+                && !InMainMenu && ActiveModal != Modal.StaffLook)
             {
                 foreach (var b in Burners) if (b.gameObject.activeInHierarchy) b.DrawLabel();
+                DrawOwnerEmote();   // your avatar's little reaction bubble (GameManager.Looks.cs)
                 RicePot.DrawLabel();
                 if (Builder.RiceCounter != null && Builder.RiceCounter.gameObject.activeInHierarchy) Builder.RiceCounter.DrawLabel();
                 if (Builder.Drinks != null && Builder.Drinks.gameObject.activeInHierarchy) Builder.Drinks.DrawLabel();
@@ -1379,8 +1474,12 @@ namespace Carinderia
             if ((CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service) && ActiveModal == Modal.None && !TaskDocked)
             {
                 DrawViewButtons(w);
-                DrawGoalPill(w);
-                DrawCleanupBanner(w);   // lunch is over: clean up before the summary
+                if (CleanupBannerUp) DrawCleanupBanner(w);   // lunch is over: clean up before the summary (in the goal's spot)
+                else
+                {
+                    DrawGoalPill(w);
+                    DrawJobs();   // "Gawain 1/3" next to the goal (GameManager.Jobs.cs)
+                }
             }
 
             switch (CurrentPhase)
@@ -1480,9 +1579,9 @@ namespace Carinderia
                 settingsOpen = false;
                 StartTutorial();
             }
-            if (GUI.Button(new Rect(x, r.y + 432f, bw, 70f), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 22)))
+            if (OnlineFeatures && GUI.Button(new Rect(x, r.y + 432f, bw, 70f), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 22)))
                 OpenFeedback();
-            if (GUI.Button(new Rect(x, r.y + 514f, bw, 70f), Lang.T("Gabay (lahat ng detalye)", "Guide (everything)"), UiKit.Button(UiKit.Orange, 22)))
+            if (GUI.Button(new Rect(x, r.y + (OnlineFeatures ? 514f : 432f), bw, 70f), Lang.T("Gabay (lahat ng detalye)", "Guide (everything)"), UiKit.Button(UiKit.Orange, 22)))
                 OpenHandbook();
         }
 
@@ -1881,6 +1980,8 @@ namespace Carinderia
                      Builder.StorageFocus,
                      Mathf.Max(Builder.StorageHalfWidth / aspect, 2.4f),
                      Builder.OverviewSize > 0f ? Builder.OverviewPos : (Vector3?)null, Builder.OverviewSize);
+            Rig.KitchenEdgeZ = Builder.KitchenEdgeZ;   // the restaurant kitchen reaches further forward (rice table)
+            ApplyHallCamera(aspect);                   // dining hall + function room (GameManager.Building.cs)
         }
 
         bool TryBuyUpgrade(int cost, System.Action apply)
@@ -1888,11 +1989,11 @@ namespace Carinderia
             if (Data.money < cost) { Sfx.Play("wrong"); return false; }
             Data.money -= cost;
             if (TutorialActive) tutBoughtUpgrade = true;
-            bool kitchenBefore = Data.kitchenExt, diningBefore = Data.diningExt, renovatedBefore = Data.renovated;
+            bool kitchenBefore = Data.kitchenExt, diningBefore = Data.diningExt, renovatedBefore = Data.renovated, restaurantBefore = Data.restaurant, bigBefore = Data.bigBuilding, upBefore = Data.secondFloor;
             apply();
             Sfx.Play("unlock");
             Builder.ApplyUpgrades(Data);
-            if (Data.kitchenExt != kitchenBefore || Data.diningExt != diningBefore || Data.renovated != renovatedBefore)
+            if (Data.kitchenExt != kitchenBefore || Data.diningExt != diningBefore || Data.renovated != renovatedBefore || Data.restaurant != restaurantBefore || Data.bigBuilding != bigBefore || Data.secondFloor != upBefore)
             {
                 var view = Rig.View;
                 InitCameraViews();          // the close-ups widen to take in the annex

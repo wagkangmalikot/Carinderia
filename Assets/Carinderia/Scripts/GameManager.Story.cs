@@ -145,7 +145,10 @@ namespace Carinderia
                 {
                     var c = storyChoices[i];
                     if (GUI.Button(new Rect(sx, cy + i * 66f, sideW, 60f), Lang.T(c.fil, c.en), UiKit.ButtonH(60f, c.color, 21)))
-                        StoryChoose(i);
+                    {
+                        StoryChoose(i);   // may end the scene and clear the choices: stop drawing them
+                        break;
+                    }
                 }
             }
             else if (ready)

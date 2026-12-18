@@ -65,6 +65,7 @@ namespace Carinderia
 
         void PickDailyGoal()
         {
+            PickDailyJobs();   // the three small jobs with stickers (GameManager.Jobs.cs)
             var rnd = new System.Random(Data.day * 7919 + 13);
             GoalRewarded = false;
             goalDishServed = 0;
@@ -139,6 +140,7 @@ namespace Carinderia
             var st = UiKit.Label(18, GoalDone ? UiKit.DarkGreen : UiKit.Brown, TextAnchor.MiddleLeft, true);
             float tw = st.CalcSize(new GUIContent(text)).x + 64f, h = 36f;
             var r = new Rect(w / 2f - tw / 2f, M + TopH + 6f, tw, h);
+            goalPillRect = r;   // the daily jobs pill sits next to it (GameManager.Jobs.cs)
             GUI.Box(r, GUIContent.none, UiKit.Slice(GoalDone ? new Color(0.88f, 0.97f, 0.84f) : UiKit.Card, 18f, 20));
             UiKit.DrawIcon(new Rect(r.x + 12f, r.y + 5f, 24f, 24f), GoalDone ? "check" : "star", GoalDone ? UiKit.DarkGreen : UiKit.Gold);
             GUI.Label(new Rect(r.x + 42f, r.y, r.width - 48f, h - 3f), text, st);

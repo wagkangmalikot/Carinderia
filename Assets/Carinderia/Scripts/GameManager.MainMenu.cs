@@ -103,48 +103,56 @@ namespace Carinderia
         /// <summary>New game, last step: your name. It goes on the sign out front ("KAINAN NI ALFIE"); "Start!" begins.</summary>
         void DrawNameStep(float w)
         {
-            if (nameKeyboard != null)
-            {
-                if (nameKeyboard.status == TouchScreenKeyboard.Status.Canceled || nameKeyboard.status == TouchScreenKeyboard.Status.LostFocus) nameKeyboard = null;
-                else { nameDraft = nameKeyboard.text ?? ""; if (nameKeyboard.status == TouchScreenKeyboard.Status.Done) nameKeyboard = null; }
-            }
-            float pw = Mathf.Min(820f, w - 40f), ph = 470f;
-            Rect r = new Rect(w / 2f - pw / 2f, Mathf.Max(20f, VirtualHeight / 2f - ph / 2f), pw, ph);
-            UiKit.PanelWithHeader(r, Lang.T("Ano ang pangalan mo?", "What's your name?"), Lang.T("Ilalagay sa karatula ng tindahan mo", "It goes on your store's sign"), UiKit.Orange, "store", false);
-            float x = r.x + 32f, cw = pw - 64f, y = r.y + 100f;
+            nameDraft = PollKeyboard(ref nameKeyboard, nameDraft);
             const int MaxName = 12;
             if (nameDraft.Length > MaxName) nameDraft = nameDraft.Substring(0, MaxName);
-            var field = new Rect(x, y, cw, 66f);
+            float pw = Mathf.Min(860f, w - 40f), ph = 600f;
+            var fit = BeginFit(w, ph);   // shrinks to fit with the bigger text sizes
+            Rect r = new Rect(w / 2f - pw / 2f, Mathf.Max(8f, VirtualHeight / 2f - ph / 2f), pw, ph);
+            UiKit.PanelWithHeader(r, Lang.T("Ano ang pangalan mo?", "What's your name?"), Lang.T("Ilalagay sa karatula ng tindahan mo", "It goes on your store's sign"), UiKit.Orange, "store", false);
+            float x = r.x + 32f, cw = pw - 64f, y = r.y + 96f;
+
+            // the name: tap the box for the phone keyboard, or use the letters below
+            var field = new Rect(x, y, cw * 0.5f - 6f, 60f);
             if (UseSystemKeyboard)
             {
-                if (GUI.Button(field, nameDraft.Length > 0 ? nameDraft : Lang.T("Tap para mag-type", "Tap to type"), FieldStyle()))
+                if (GUI.Button(field, nameDraft.Length > 0 ? nameDraft : Lang.T("Pangalan mo", "Your name"), FieldStyle()))
+                {
+                    CloseKeyboard(ref nameKeyboard);
                     nameKeyboard = TouchScreenKeyboard.Open(nameDraft, TouchScreenKeyboardType.Default, false, false, false, false, Lang.T("Pangalan mo", "Your name"), MaxName);
+                }
             }
             else
             {
                 GUI.SetNextControlName("playerName");
                 nameDraft = GUI.TextField(field, nameDraft, MaxName, FieldStyle());
             }
-            y += 86f;
             // the sign out front, as it will look
             string sign = StoreNameFor(nameDraft);
             if (sign.Length == 0) sign = SaveData.DefaultStoreName;
-            var board = new Rect(x + cw * 0.08f, y, cw * 0.84f, 86f);
+            var board = new Rect(field.xMax + 12f, y, cw - field.width - 12f, 60f);
             GUI.Box(board, GUIContent.none, UiKit.Slice(new Color(0.93f, 0.86f, 0.7f), 12f, 12, new Color(0.6f, 0.42f, 0.26f), 5f));
-            GUI.Label(board, sign, UiKit.Label(sign.Length > 15 ? 28 : 34, new Color(0.7f, 0.12f, 0.1f), TextAnchor.MiddleCenter, true));
+            GUI.Label(board, sign, UiKit.Label(sign.Length > 15 ? 20 : 24, new Color(0.7f, 0.12f, 0.1f), TextAnchor.MiddleCenter, true));
+            y += 70f;
+
+            string typed = Keypad(new Rect(x, y, cw, r.yMax - 96f - y), nameDraft, MaxName);
+            if (typed != nameDraft) { CloseKeyboard(ref nameKeyboard); nameDraft = typed; }   // the letters win over a half-open phone keyboard
+
             bool ok = SanitizeStoreName(nameDraft).Length > 0;
             if (GUI.Button(new Rect(x, r.yMax - 84f, 200f, 64f), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Gray, 22)))
-            { menuNewStep = 0; OpenOwnerLook(true); return; }
+            { CloseKeyboard(ref nameKeyboard); menuNewStep = 0; OpenOwnerLook(true); EndFit(fit); return; }
             GUI.enabled = ok;
             if (GUI.Button(new Rect(r.xMax - 32f - 260f, r.yMax - 84f, 260f, 64f), Lang.T("Simulan!", "Start!"), UiKit.Button(ok ? UiKit.Green : UiKit.Gray, 26)))
             {
                 GUI.enabled = true;
-                if (nameKeyboard != null) { nameKeyboard.active = false; nameKeyboard = null; }
+                CloseKeyboard(ref nameKeyboard);
                 PendingPlayerName = SanitizeStoreName(nameDraft);
+                EndFit(fit);
                 StartFreshGame(newGameEasy);
                 return;
             }
             GUI.enabled = true;
+            EndFit(fit);
         }
 
         static readonly string[] AgeFil = { "4 - 8 taon", "9 - 12 taon", "13 - 17 taon", "18 pataas" };
@@ -218,10 +226,20 @@ namespace Carinderia
 
         void UpdateMainMenu()
         {
-            if (ActiveModal == Modal.StaffLook && previewModel != null) previewModel.transform.Rotate(0f, 25f * Time.unscaledDeltaTime, 0f);
+            SpinPreview();
             if (TapInput.BackPressed())
             {
+                if (TouchScreenKeyboard.visible) return;   // Android: back just closes the phone keyboard
                 if (menuHandbook) { menuHandbook = false; return; }
+                if (ActiveModal == Modal.StaffLook && lookForNewGame)
+                {   // new game, "Itsura mo": back to picking the mode (back used to quit the game here)
+                    ShowPreview(false);
+                    ActiveModal = Modal.None;
+                    lookForNewGame = lookOwner = false;
+                    menuNewStep = 2;
+                    return;
+                }
+                if (menuNewStep == 3) { CloseKeyboard(ref nameKeyboard); menuNewStep = 0; OpenOwnerLook(true); return; }   // name -> back to your look
                 if (menuNewStep > 0) { menuNewStep--; return; }
                 if (menuSettings || menuConfirmNew) { menuSettings = menuConfirmNew = false; return; }
                 if (menuMidGame) { ContinueFromMenu(); return; }   // back = back to the game
@@ -280,19 +298,23 @@ namespace Carinderia
             { menuSettings = true; Sfx.Play("tap"); }
             if (SmallButton(MenuRow(new Rect(x + 2f * (third + gap), y, third, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Green, 22)) OpenShare();
 #else
-            float q4 = (bw - 3f * gap) / 4f;
+            // Phones: Guide, Settings, Exit (no Share - see OnlineFeatures). Elsewhere Share sits before Exit.
+            int nb = OnlineFeatures ? 4 : 3;
+            float q4 = (bw - (nb - 1) * gap) / nb;
             if (SmallButton(MenuRow(new Rect(x, y, q4, bh - 10f), 2), Lang.T("Gabay", "Guide"), UiKit.Orange, 20)) OpenHandbook();
             if (SmallButton(MenuRow(new Rect(x + q4 + gap, y, q4, bh - 10f), 3), "Settings", UiKit.Blue, 20))
             { menuSettings = true; Sfx.Play("tap"); }
-            if (SmallButton(MenuRow(new Rect(x + 2f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Green, 20)) OpenShare();
-            if (SmallButton(MenuRow(new Rect(x + 3f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("Lumabas", "Exit"), UiKit.Gray, 20))
+            if (OnlineFeatures && SmallButton(MenuRow(new Rect(x + 2f * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("I-share", "Share"), UiKit.Green, 20)) OpenShare();
+            if (SmallButton(MenuRow(new Rect(x + (nb - 1) * (q4 + gap), y, q4, bh - 10f), 4), Lang.T("Lumabas", "Exit"), UiKit.Gray, 20))
                 Application.Quit();
 #endif
             MenuInEnd();
 
             // Hidden tester tool: tap the version number 7 times -> max out the store (for trying the restaurant).
+            // Only in the editor, test builds and the browser test version - never in the store apps.
             var vr = new Rect(w / 2f - 80f, VirtualHeight - 44f, 160f, 38f);
-            if (GUI.Button(vr, "v" + Application.version, UiKit.Label(16, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter)))
+            if (GUI.Button(vr, "v" + Application.version, UiKit.Label(16, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter))
+                && (Application.isEditor || Debug.isDebugBuild || OnlineFeatures))
             {
                 versionTaps = Time.unscaledTime - versionTapAt > 2f ? 1 : versionTaps + 1;
                 versionTapAt = Time.unscaledTime;
@@ -311,12 +333,18 @@ namespace Carinderia
             y += bh + gap;
             if (GUI.Button(new Rect(left, y, cw, bh), Lang.English ? "English  |  fil" : "Filipino  |  en", UiKit.Button(UiKit.Blue, 24)))
                 Lang.English = !Lang.English;
-            if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
-                OpenFeedback();
-            y += bh + gap;
-            if (GUI.Button(new Rect(left, y, cw, bh), BatterySaverLabel, UiKit.Button(BatterySaver ? UiKit.DarkGreen : UiKit.Gray, 24)))
+            if (OnlineFeatures)
+            {
+                if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Magpadala ng puna", "Send feedback"), UiKit.Button(UiKit.Teal, 24)))
+                    OpenFeedback();
+                y += bh + gap;
+            }
+            // phones (no feedback): battery saver moves up beside the language
+            float bx = OnlineFeatures ? left : right;
+            if (GUI.Button(new Rect(bx, y, cw, bh), BatterySaverLabel, UiKit.Button(BatterySaver ? UiKit.DarkGreen : UiKit.Gray, 24)))
             { BatterySaver = !BatterySaver; Sfx.Play("tap"); }
-            if (GUI.Button(new Rect(right, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
+            if (!OnlineFeatures) y += bh + gap;
+            if (GUI.Button(new Rect(OnlineFeatures ? right : left, y, cw, bh), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Orange, 24)))
                 menuSettings = false;
         }
 

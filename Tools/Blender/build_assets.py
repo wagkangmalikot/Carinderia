@@ -1025,7 +1025,7 @@ def chibi_hair(p, hair, hz, style, hat=False):
         highlight(phi=0.68, span=0.6, n=6)
         return
 
-    if hat:
+    if hat and hat != "keep":   # "keep": under a hat but keep the style (the player's avatar), only the crown changes
         side_locks(0.17)
         return
 
@@ -1076,7 +1076,10 @@ def chibi_hair(p, hair, hz, style, hat=False):
     else:
         bangs_swoop()
     side_locks({"bob": 0.3, "long": 0.4, "pigtails": 0.22}.get(style, 0.17), 0.068 if style in ("bob", "long") else 0.06)
-    if style == "bun":              # a round top-knot that shows from the front, with a scrunchie
+    if style == "bun" and hat:      # under a hat: a low bun at the back of the head instead of the top-knot
+        h.sphere(0.095, (0, 0.27, HZ - 0.06), hair, scale=(1.0, 0.85, 0.95), seg=22, rings=14)
+        h.sphere(0.05, (0, 0.2, HZ - 0.03), C["red"], scale=(1.5, 0.55, 1.5), seg=14, rings=8)
+    elif style == "bun":            # a round top-knot that shows from the front, with a scrunchie
         h.sphere(0.1, (0, 0.11, HZ + 0.27), hair, scale=(1.0, 1.0, 0.92), seg=22, rings=14)
         h.sphere(0.05, (0, 0.09, HZ + 0.19), C["red"], scale=(1.5, 1.5, 0.55), seg=14, rings=8)
         for k in range(3):          # a few swirl lines in the bun

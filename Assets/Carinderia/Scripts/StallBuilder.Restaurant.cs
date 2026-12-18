@@ -10,6 +10,11 @@ namespace Carinderia
     ///    with a row of warm bulbs, in place of the wooden board
     ///  - warm pendant lamps over the tables, wooden-looking chairs, red-and-white checked tablecloths
     ///  - framed pictures and a chalkboard menu on the walls, potted plants at the corners
+    ///  - the counter is no longer a food display: a dark wood order counter with a marble top, and each dish
+    ///    (and the rice) is a standing menu card instead of a tray of food. The food is served from the kitchen.
+    ///  - one kitchen: every stove is in the main kitchen (the annex stove moves in next to yours), the rice pot
+    ///    gets its own side table, the gas tanks go behind the stoves. The annex back becomes a service corner.
+    ///  - a little menu folder on every table
     /// Built once when the store becomes a restaurant; turning it off brings the renovated look back.
     /// </summary>
     public partial class StallBuilder
@@ -25,28 +30,47 @@ namespace Carinderia
         // The monobloc table top is at y 0.7375 (its little toyo/suka tray sits on it).
         const float ClothTop = 0.7405f;
 
+        static readonly Color ClothLinen = new Color(0.98f, 0.97f, 0.94f);
+        static readonly Color ClothRunner = new Color(0.5f, 0.1f, 0.13f);
+
+        /// <summary>Restaurant table: a white linen cloth that falls almost to the floor (no plastic legs showing),
+        /// a burgundy runner, a small vase with a flower, and a menu folder.</summary>
         GameObject BuildTablecloth(DiningTable t)
         {
             var go = new GameObject("Tablecloth");
-            go.transform.SetParent(root, false);
-            go.transform.localPosition = new Vector3(t.center.x, 0f, t.center.z);
+            bool up = upInside != null && t.center.y > floorY + 1f;   // function room: hidden with the room
+            go.transform.SetParent(up ? upInside.transform : root, false);
+            go.transform.localPosition = new Vector3(t.center.x, t.center.y - floorY, t.center.z);
             var p = go.transform;
-            const float size = 0.88f, cells = 4;
-            ABox("Cloth (ink)", new Vector3(0f, ClothTop - 0.003f, 0f), new Vector3(size, 0.006f, size), ClothWhite, p);
-            float c = size / cells;
-            for (int ix = 0; ix < cells; ix++)
-                for (int iz = 0; iz < cells; iz++)
-                    if ((ix + iz) % 2 == 0)
-                        ABox("Check (ink)", new Vector3(-size / 2f + (ix + 0.5f) * c, ClothTop + 0.0005f, -size / 2f + (iz + 0.5f) * c),
-                             new Vector3(c, 0.001f, c), ClothRed, p);
-            // the drop over each edge
-            const float drop = 0.14f;
+            const float size = 0.9f, drop = 0.5f;
+            ABox("Cloth (ink)", new Vector3(0f, ClothTop - 0.003f, 0f), new Vector3(size, 0.006f, size), ClothLinen, p);
             foreach (var (pos, scl) in new[] {
-                         (new Vector3(0f, ClothTop - drop / 2f, size / 2f), new Vector3(size, drop, 0.006f)),
-                         (new Vector3(0f, ClothTop - drop / 2f, -size / 2f), new Vector3(size, drop, 0.006f)),
+                         (new Vector3(0f, ClothTop - drop / 2f, size / 2f), new Vector3(size + 0.012f, drop, 0.006f)),
+                         (new Vector3(0f, ClothTop - drop / 2f, -size / 2f), new Vector3(size + 0.012f, drop, 0.006f)),
                          (new Vector3(size / 2f, ClothTop - drop / 2f, 0f), new Vector3(0.006f, drop, size)),
                          (new Vector3(-size / 2f, ClothTop - drop / 2f, 0f), new Vector3(0.006f, drop, size)) })
-                ABox("Cloth edge (ink)", pos, scl, ClothRed, p);
+                ABox("Cloth drop (ink)", pos, scl, ClothLinen, p);
+            // runner across the middle, hanging over two edges
+            ABox("Runner (ink)", new Vector3(0f, ClothTop + 0.001f, 0f), new Vector3(0.26f, 0.002f, size + 0.02f), ClothRunner, p);
+            foreach (float z in new[] { size / 2f + 0.005f, -size / 2f - 0.005f })
+                ABox("Runner drop (ink)", new Vector3(0f, ClothTop - 0.1f, z), new Vector3(0.26f, 0.2f, 0.004f), ClothRunner, p);
+            // a little glass vase with one flower
+            var vase = Cylinder("Vase", p, new Vector3(-0.2f, ClothTop + 0.07f, 0.18f), new Vector3(0.07f, 0.07f, 0.07f), new Color(0.75f, 0.88f, 0.92f));
+            Destroy(vase.GetComponent<Collider>());
+            var stem = Cylinder("Stem", p, new Vector3(-0.2f, ClothTop + 0.2f, 0.18f), new Vector3(0.012f, 0.08f, 0.012f), new Color(0.25f, 0.5f, 0.25f));
+            Destroy(stem.GetComponent<Collider>());
+            var bloom = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(bloom.GetComponent<Collider>());
+            bloom.name = "Bloom";
+            bloom.transform.SetParent(p, false);
+            bloom.transform.localPosition = new Vector3(-0.2f, ClothTop + 0.29f, 0.18f);
+            bloom.transform.localScale = Vector3.one * 0.07f;
+            bloom.GetComponent<Renderer>().material.color = new Color(0.92f, 0.3f, 0.35f);
+            // a closed menu folder on the cloth, by the edge
+            var folder = ABox("Table menu", new Vector3(0.24f, ClothTop + 0.006f, -0.2f), new Vector3(0.16f, 0.01f, 0.22f), ClothRunner, p);
+            folder.transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            var strip = ABox("Table menu strip", Vector3.zero, new Vector3(0.7f, 0.2f, 0.12f), RestoGold, folder.transform);
+            strip.transform.localPosition = new Vector3(0f, 0.6f, 0.3f);
             go.SetActive(false);
             return go;
         }
@@ -62,6 +86,7 @@ namespace Carinderia
         static readonly Color RestoCream = new Color(0.98f, 0.92f, 0.78f);
         static readonly Color RestoBlack = new Color(0.1f, 0.08f, 0.07f);
         static readonly Color RestoBulb = new Color(1f, 0.86f, 0.55f);
+        static readonly Color RestoAwning = new Color(0.42f, 0.08f, 0.11f);
         static readonly Color RestoChairTint = new Color(0.62f, 0.4f, 0.25f);
         const float RestoFloorY = 0.1257f;   // just over the renovation tiles, under the spills (0.126+)
 
@@ -70,7 +95,9 @@ namespace Carinderia
             restoLook = new GameObject("Restaurant look");
             restoLook.transform.SetParent(root, false);
             var t = restoLook.transform;
-            RestoFloor(t, -3.85f, 3.85f, -3.95f, 3.82f);
+            RestoFloor(t, -3.85f, 3.85f, -3.95f, RestoKitchenLineZ);
+            KitchenTiles(t, -3.85f, 3.85f, RestoKitchenLineZ, 3.82f);
+            DressStallWalls(t);
             RestoWall(t, new Vector3(0f, 0f, 3.78f), new Vector3(7.6f, 0f, 0.04f));
             {   // left wall, with a gap for the door into the bodega
                 float g0 = KitchenDoorZ - KitchenDoorW / 2f, g1 = KitchenDoorZ + KitchenDoorW / 2f;
@@ -88,11 +115,16 @@ namespace Carinderia
             float aw = 7.4f, sw = aw / stripes;
             for (int i = 0; i < stripes; i++)
             {
-                var st = ABox("Awning stripe", new Vector3(-aw / 2f + (i + 0.5f) * sw, 2.06f, -4.32f), new Vector3(sw, 0.03f, 0.75f), i % 2 == 0 ? new Color(0.78f, 0.16f, 0.16f) : RestoCream, front);
+                var st = ABox("Awning stripe", new Vector3(-aw / 2f + (i + 0.5f) * sw, 2.06f, -4.32f), new Vector3(sw, 0.03f, 0.75f), RestoAwning, front);   // one solid colour: stripes read as a sari-sari / turo-turo
                 st.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
             }
             for (int i = 0; i < stripes; i++)   // the scalloped edge
-                ABox("Awning valance", new Vector3(-aw / 2f + (i + 0.5f) * sw, 1.86f, -4.66f), new Vector3(sw * 0.96f, 0.14f, 0.02f), i % 2 == 0 ? new Color(0.78f, 0.16f, 0.16f) : RestoCream, front);
+            {
+                ABox("Awning valance", new Vector3(-aw / 2f + (i + 0.5f) * sw, 1.86f, -4.66f), new Vector3(sw * 0.96f, 0.14f, 0.02f), RestoAwning, front);
+                ABox("Awning valance trim", new Vector3(-aw / 2f + (i + 0.5f) * sw, 1.8f, -4.675f), new Vector3(sw * 0.96f, 0.025f, 0.01f), RestoGold, front);
+            }
+
+            MenuEasel(front, new Vector3(-1.9f, 0f, -4.62f));   // a chalkboard menu on the sidewalk (StallBuilder.RestoDecor.cs)
 
             // the lit signboard
             restoBoard = new GameObject("Restaurant signboard");
@@ -125,6 +157,7 @@ namespace Carinderia
             // pendant lamps over the tables
             foreach (var tb in Tables)
             {
+                if (tb.center.x < WingMaxX + 0.1f) continue;   // the dining hall / function room hang their own
                 if (ModelLibrary.Spawn("Prop_PendantLamp", t, new Vector3(tb.center.x, 2.11f, tb.center.z), 0f, Vector3.one) == null)
                 {
                     ABox("Lamp cord", new Vector3(tb.center.x, 2.42f, tb.center.z), new Vector3(0.015f, 0.36f, 0.015f), RestoBlack, t);
@@ -144,15 +177,16 @@ namespace Carinderia
             }
 
             // pictures and a chalkboard menu on the side walls, plants in the front corners
-            Frame(t, new Vector3(-3.74f, 1.65f, 2.9f), true, new Color(0.35f, 0.6f, 0.75f));   // (moved off the bodega door)
+            Frame(t, new Vector3(-3.74f, 1.65f, -2.3f), true, new Color(0.35f, 0.6f, 0.75f));   // (dining side, not the kitchen)
             Frame(t, new Vector3(-3.74f, 1.65f, -0.6f), true, new Color(0.85f, 0.55f, 0.3f));
             Frame(t, new Vector3(3.74f, 1.65f, -0.4f), true, new Color(0.45f, 0.65f, 0.35f));
-            ABox("Chalkboard", new Vector3(3.74f, 1.7f, 1.4f), new Vector3(0.04f, 0.8f, 1.1f), new Color(0.12f, 0.2f, 0.16f), t);
-            ABox("Chalkboard frame", new Vector3(3.755f, 1.7f, 1.4f), new Vector3(0.03f, 0.88f, 1.18f), RestoPlank, t);
+            ABox("Chalkboard", new Vector3(3.74f, 1.7f, -2.0f), new Vector3(0.04f, 0.8f, 1.1f), new Color(0.12f, 0.2f, 0.16f), t);
+            ABox("Chalkboard frame", new Vector3(3.755f, 1.7f, -2.0f), new Vector3(0.03f, 0.88f, 1.18f), RestoGold, t);
             for (int i = 0; i < 5; i++)   // chalk lines (the menu)
-                ABox("Chalk line", new Vector3(3.715f, 1.95f - i * 0.12f, 1.4f - (i % 2) * 0.08f), new Vector3(0.005f, 0.025f, 0.7f - (i % 3) * 0.12f), new Color(0.92f, 0.92f, 0.86f), t);
+                ABox("Chalk line", new Vector3(3.715f, 1.95f - i * 0.12f, -2.0f - (i % 2) * 0.08f), new Vector3(0.005f, 0.025f, 0.7f - (i % 3) * 0.12f), new Color(0.92f, 0.92f, 0.86f), t);
             Plant(t, new Vector3(-3.5f, 0f, -3.65f));
             Plant(t, new Vector3(3.5f, 0f, -3.65f));
+            BuildRestoCounter(t);
             restoLook.SetActive(false);
 
             if (!HasAnnexSite) return;
@@ -164,6 +198,8 @@ namespace Carinderia
             RestoWall(a, new Vector3(cx, 0f, AnnexBackZ - 0.22f), new Vector3(AnnexMaxX - AnnexMinX - 0.25f, 0f, 0.04f));
             RestoWall(a, new Vector3(AnnexMaxX - 0.22f, 0f, cz), new Vector3(0.04f, 0f, AnnexBackZ - AnnexFrontZ - 0.3f));
             Plant(a, new Vector3(AnnexMaxX - 0.45f, 0f, AnnexFrontZ + 0.4f));
+            BuildServiceCorner(a);
+            DressAnnexWalls(a);
             restoAnnexLook.SetActive(false);
         }
 
@@ -235,6 +271,15 @@ namespace Carinderia
             if (restoAnnexLook != null) restoAnnexLook.SetActive(RestaurantShown && d.AnyExtension);
             if (RestaurantShown || restoChairs.Count > 0) TintChairs(RestaurantShown);
             if (restoSignText != null) SetRestoSign(d.StoreName);
+            if (displayCounterModel != null) displayCounterModel.SetActive(!RestaurantShown);   // the wood order counter replaces it
+            ApplyMenuCards(RestaurantShown);
+            RestyleAnnexSign(RestaurantShown);
+            // the carinderia's red gingham cloths (StallBuilder.Colors.cs) make way for the white linen ones
+            foreach (var tr in root.GetComponentsInChildren<Transform>(true))
+                if (tr.name.StartsWith("MonoblocTable"))
+                    foreach (Transform c in tr)
+                        if (c.name.StartsWith("Tablecloth")) c.gameObject.SetActive(!RestaurantShown);
+            ApplyRestoKitchen(d);
             viewShown = null;   // re-pick which signboard shows (UpdateForView)
             foreach (var t in Tables)
             {

@@ -968,6 +968,11 @@ namespace Carinderia.Tests
             MakeRestaurant();
             gm.HireStaff(StaffRole.Waiter);
             gm.Data.money = 80000;
+            gm.Test_BuyThirdBurner(); gm.Test_BuyKitchenExt(); gm.Test_BuyFan();   // the annex stove moves into the kitchen
+            gm.EndTutorial();   // no guide card over the screenshots
+            gm.Data.money = 200000;
+            Assert.IsTrue(gm.Test_BuyBigBuilding(), "dining hall can be bought");
+            Assert.IsTrue(gm.Test_BuySecondFloor(), "2nd floor can be bought");
             foreach (var r in GameDatabase.Recipes) gm.Test_UnlockRecipe(r.id);   // the whole menu, to see the full counter
             gm.ActiveModal = Modal.None;
             gm.Test_OpenStall();
@@ -979,11 +984,14 @@ namespace Carinderia.Tests
             gm.Trays["menudo"].Add(6, 3);
             for (int i = 0; i < 4; i++) gm.Spawner.Test_SpawnAtTable(Order(("adobo", 1)));
             gm.Spawner.Test_SpawnAtTable(Order(("sinigang", 1)));
+            gm.Builder.PreferUpstairs = true;   // a few in the function room
+            for (int i = 0; i < 3; i++) gm.Spawner.Test_SpawnAtTable(Order(("menudo", 1)));
+            gm.Builder.PreferUpstairs = false;
             Time.timeScale = 4f;
             yield return new WaitForSecondsRealtime(4f);
             Time.timeScale = 1f;
             Directory.CreateDirectory("TestResults");
-            foreach (var v in new[] { CameraView.Overview, CameraView.Dining, CameraView.Counter })
+            foreach (var v in new[] { CameraView.Overview, CameraView.Dining, CameraView.Counter, CameraView.Kitchen, CameraView.Hall, CameraView.Upstairs })
             {
                 gm.Rig.SetView(v, true);
                 yield return new WaitForSecondsRealtime(1.2f);
@@ -1018,6 +1026,44 @@ namespace Carinderia.Tests
             gm.Rig.SetView(CameraView.Counter, true);
             gm.Toast("TEST SAVE - full counter. Tap a tray, then a customer. Stop Play to end.");
             yield return new WaitForSecondsRealtime(600f);
+        }
+
+        /// <summary>Not part of the normal run (menu "Kain Na/Play Test: Full Restaurant"): a hands-on session on the
+        /// TEST save with every store upgrade - restaurant, kitchen and dining extensions, the dining hall and the
+        /// 2nd-floor function room - the whole staff (waiter, cleaner, cashier, server, head cook), every dish stocked. Starts zoomed out with diners
+        /// coming. Play for up to 20 minutes; stop Play mode to end. Your real save is untouched.</summary>
+        [UnityTest, Explicit]
+        public IEnumerator Z_Play_FullRestaurant()
+        {
+            GameManager.PayImmediately = false;
+            GameManager.SoldOutSwaps = true;
+            gm.Test_GoToStall();
+            MakeRestaurant();
+            gm.Data.money = 300000;
+            gm.Test_BuyThirdBurner(); gm.Test_BuyKitchenExt(); gm.Test_BuyFan();
+            Assert.IsTrue(gm.Test_BuyBigBuilding(), "dining hall");
+            Assert.IsTrue(gm.Test_BuySecondFloor(), "2nd floor");
+            foreach (var p in new[] { "barangay", "business", "dti", "sanitary", "fire" })   // what the counter staff need first
+                if (!gm.Data.permits.Contains(p)) gm.Data.permits.Add(p);
+            gm.Data.totalServed = Mathf.Max(gm.Data.totalServed, 200);
+            foreach (var role in new[] { StaffRole.Waiter, StaffRole.Cleaner, StaffRole.Cashier, StaffRole.Server, StaffRole.HeadCook, StaffRole.Cook, StaffRole.Stocker })
+                Assert.IsTrue(gm.HireStaff(role), "hire " + role);   // the whole staff: you only manage
+            foreach (var r in GameDatabase.Recipes) gm.Test_UnlockRecipe(r.id);
+            gm.EndTutorial();
+            gm.ActiveModal = Modal.None;
+            gm.Data.money = 50000;
+            gm.ReceiveIngredient(GameDatabase.SoftdrinksId, 3);
+            gm.ReceiveIngredient(GameDatabase.GulamanId, 3);
+            gm.AddPantry(GameDatabase.RiceIngredientId, 4);
+            gm.RicePot.GetComponent<Tappable>().Tap();
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.RicePot.Cups > 0, 20f, "rice to cook");
+            Time.timeScale = 1f;
+            foreach (var t in gm.Trays.Values) if (!t.Recipe.merienda) t.Add(12, 3);
+            gm.Test_OpenStall();
+            gm.Rig.SetView(CameraView.Overview, true);
+            gm.Toast("TEST SAVE - full restaurant. Tap Dining again for the Hall, then 2F. Stop Play to end.");
+            yield return new WaitForSecondsRealtime(1200f);
         }
 
         [UnityTest, Explicit]

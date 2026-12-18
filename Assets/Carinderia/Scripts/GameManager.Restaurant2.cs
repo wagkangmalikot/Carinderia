@@ -137,7 +137,11 @@ namespace Carinderia
             public int party, arrived, paid;
             public float at;   // fraction of service
             public bool spawned, done;
+            public bool function;   // a party in the 2nd-floor function room (bigger bonus)
         }
+
+        static readonly string[] PartyNames = { "Birthday ni Lola Ising", "despedida ng barkada", "binyag ng pamilya Reyes",
+                                                "reunion ng Batch 2005", "team lunch ng opisina" };
 
         static readonly string[] ResNames = { "pamilya Cruz", "pamilya Santos", "Atty. Ramos", "Dr. Lim", "barkada ni Jessa", "pamilya Villanueva" };
         public readonly List<Reservation> Reservations = new List<Reservation>();
@@ -152,9 +156,16 @@ namespace Carinderia
             criticToday = false; criticDone = false;
             if (!BillOutOn) return;
             int n = Random.value < 0.6f ? (Random.value < 0.4f ? 2 : 1) : 0;
+            if (Data.secondFloor && Random.value < 0.7f)   // the function room gets parties booked
+            {
+                var party = new Reservation { name = PartyNames[Random.Range(0, PartyNames.Length)], party = Random.Range(4, 8), at = Random.Range(0.15f, 0.6f), function = true };
+                Reservations.Add(party);
+                Morning(Lang.T("Function room (2F): " + party.name + ", " + party.party + " tao, " + ClockAt(party.at * ServiceSeconds) + ".",
+                               "Function room (2F): " + party.name + ", party of " + party.party + ", " + ClockAt(party.at * ServiceSeconds) + "."));
+            }
             for (int i = 0; i < n; i++)
             {
-                var res = new Reservation { name = ResNames[Random.Range(0, ResNames.Length)], party = Random.Range(2, 5), at = Random.Range(0.15f, 0.7f) };
+                var res = new Reservation { name = ResNames[Random.Range(0, ResNames.Length)], party = Random.Range(2, 5), at = Random.Range(0.15f, 0.7f), function = Data.secondFloor };
                 Reservations.Add(res);
                 Morning(Lang.T("Reserbasyon: " + res.name + ", " + res.party + " tao, " + ClockAt(res.at * ServiceSeconds) + ".",
                                "Reservation: " + res.name + ", party of " + res.party + ", " + ClockAt(res.at * ServiceSeconds) + "."));
@@ -178,7 +189,9 @@ namespace Carinderia
                     continue;
                 }
                 if (!res.spawned) { res.spawned = true; Toast(Lang.T("Dumating ang reserbasyon: " + res.name + " (" + res.party + ").", "The reservation's here: " + res.name + " (" + res.party + ").")); Sfx.Play("bell", 0.6f); }
+                Builder.PreferUpstairs = res.function;   // parties and reservations sit in the function room
                 var c = Spawner.SpawnTableGuest();
+                Builder.PreferUpstairs = false;
                 nextResSpawn = Time.time + 1.2f;
                 res.arrived++;
                 if (c != null && c.TableService) { resGuests[c] = res; if (res.arrived == 1) c.Say(Lang.T("May reservation po kami.", "We have a reservation.")); }
@@ -200,7 +213,7 @@ namespace Carinderia
             res.paid++;
             if (res.done || res.paid < res.party && resGuests.ContainsValue(res)) return;
             res.done = true;
-            int bonus = 50 * res.paid;
+            int bonus = (res.function ? 100 : 50) * res.paid;   // the function room's parties tip more
             Data.money += bonus;
             dayTips += bonus;
             ChangeReputation(0.1f);

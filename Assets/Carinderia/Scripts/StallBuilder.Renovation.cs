@@ -169,6 +169,7 @@ namespace Carinderia
         /// camera looks out under it), and sign lettering only shows in the whole-store view.</summary>
         public void UpdateForView(CameraView v)
         {
+            UpdateFloors(v);   // the function room shows only in its own close-up (StallBuilder.Wing.cs)
             if (viewShown == v) return;
             viewShown = v;
             foreach (var g in signTexts) if (g != null) g.SetActive(v == CameraView.Overview);

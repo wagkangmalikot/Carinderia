@@ -202,7 +202,7 @@ namespace Carinderia
             switch (v)
             {
                 case CameraView.Kitchen: return 0;
-                case CameraView.Dining: return 1;
+                case CameraView.Dining: case CameraView.Hall: case CameraView.Upstairs: return 1;
                 case CameraView.Counter: case CameraView.Cashier: return 2;
                 case CameraView.Storage: return 3;
                 default: return -1;
@@ -215,6 +215,8 @@ namespace Carinderia
             {
                 case CameraView.Kitchen: return Lang.T("KUSINA", "KITCHEN");
                 case CameraView.Dining: return Lang.T("KAINAN", "DINING");
+                case CameraView.Hall: return Lang.T("DINING HALL", "DINING HALL");
+                case CameraView.Upstairs: return Lang.T("FUNCTION ROOM (2F)", "FUNCTION ROOM (2F)");
                 case CameraView.Counter: case CameraView.Cashier: return Lang.T("KAHERA", "COUNTER");
                 case CameraView.Storage: return Lang.T("BODEGA", "STORAGE");
                 default: return "";
@@ -528,7 +530,9 @@ namespace Carinderia
                         Spotlight(w, p.Value, hs, hs);
                         tgt = new Rect(p.Value.x - hs / 2f - 40f, p.Value.y - hs / 2f - 60f, hs + 80f, hs + 140f);   // + its label and bubble
                         targetHigh = p.Value.y < M + TopH + 48f + 200f;
-                        bool side = p.Value.x > w * 0.78f || p.Value.y < 190f;   // no room above: point from the left
+                        // From the left wherever there's room: from above, the arrow sat right on the pot's own tag
+                        // ("Ready!" / "Burnt!"), so you couldn't see when to tap it.
+                        bool side = p.Value.x > w * 0.78f || p.Value.y < 190f || p.Value.x - hs / 2f > 130f;
                         Pointer(side ? new Vector2(p.Value.x - hs / 2f, p.Value.y) : new Vector2(p.Value.x, p.Value.y - hs / 2f + 20f), side);
                         // The thing to tap sits under the point (labels and bubbles float above it): allow a tall area
                         if (repaint) tutAllow.Add(new Rect(p.Value.x - 90f, p.Value.y - 90f, 180f, 270f));
@@ -711,16 +715,30 @@ namespace Carinderia
             if (inModal) cw = orderScreen ? Mathf.Min(720f, w - 300f) : Mathf.Min(840f, w - 40f);
             float dockL = M + 130f * K, dockR = w - M - 290f * K;
             if (dockLow && CurrentPhase == Phase.Prep) { dockL = M; dockR = w - M - 74f * K - M; }   // the bottom bar is dimmed anyway
-            if (dockBottom) cw = Mathf.Min(840f, dockR - dockL);
+            bool abovePills = false;
+            if (dockBottom)
+            {
+                cw = Mathf.Min(840f, dockR - dockL);
+                // Tablets (squarer screens) and big text: the gap between the Holding and Earned pills is too narrow,
+                // and the card became a tall thin column with one word per line. Use the normal width instead,
+                // sitting just above the pills.
+                if (cw < 620f)
+                {
+                    cw = Mathf.Min(840f, w - 2f * (74f * K + 3f * M));
+                    dockL = w / 2f - cw / 2f; dockR = dockL + cw;
+                    abovePills = true;
+                }
+            }
             var body = UiKit.Label(inModal ? 22 : 25, UiKit.Brown, TextAnchor.MiddleLeft, true);
             body.wordWrap = true;
             float btnW = 160f;
+            if (cw < 640f) btnW = 130f;   // narrow screens: a little more room for the words
             float textW = cw - 92f - btnW - 20f;
             const float nextH = 68f, skipH = 34f;
             float introH = s.intro ? 150f : 0f;
             float textH = body.CalcHeight(new GUIContent(text), textW);
             float ch = Mathf.Max(s.done == null || s.intro ? 12f + nextH + 4f + skipH + 10f : inModal ? 76f : 104f, textH + 44f) + introH;
-            float y = inModal ? 4f : dockBottom ? VirtualHeight - M - ch : M + TopH + 48f;
+            float y = inModal ? 4f : dockBottom ? VirtualHeight - M - ch - (abovePills ? 62f * K + 16f : 0f) : M + TopH + 48f;
             if (s.intro) y = Mathf.Max(M + TopH + 12f, VirtualHeight / 2f - ch / 2f - 20f);
             float x = dockBottom ? dockL + (dockR - dockL - cw) / 2f : w / 2f - cw / 2f;
             tutorialCardRect = new Rect(x, y, cw, ch);

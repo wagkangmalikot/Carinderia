@@ -47,7 +47,7 @@ namespace Carinderia
                 for (int iz = 0; iz < nz; iz++)
                     if ((ix + iz) % 2 == 0)
                         ABox("Floor tile (ink)", new Vector3(minX + (ix + 0.5f) * tw, RenoTileY, minZ + (iz + 0.5f) * td),
-                             new Vector3(tw - 0.02f, 0.001f, td - 0.02f), tileC, parent);
+                             new Vector3(tw - 0.02f, 0.005f, td - 0.02f), tileC, parent);   // a little thickness for the Blender tile's rounded edge
         }
 
         /// <summary>Tablecloths and chair colours. Safe to call again (skips what's done).</summary>
@@ -89,6 +89,7 @@ namespace Carinderia
                     side.transform.localPosition = pos;
                     side.transform.localScale = sc;
                     side.GetComponent<Renderer>().sharedMaterial = clothMat;
+                    BlenderPieces.Apply(side);
                 }
             }
 

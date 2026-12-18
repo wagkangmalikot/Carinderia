@@ -79,8 +79,26 @@ namespace Carinderia
 
         public bool IsCold => GameManager.RealisticProgress && Servings > 0 && Heat <= 0f;
 
+        // ---- Restaurant: the food stays in the kitchen; the counter shows a menu card for this dish instead.
+        GameObject menuCard;
+        public bool MenuMode { get; private set; }
+
+        public void SetMenuMode(bool on, GameObject card = null)
+        {
+            if (card != null) menuCard = card;
+            MenuMode = on && menuCard != null;
+            UpdateVisual();
+        }
+
         void UpdateVisual()
         {
+            if (menuCard != null) menuCard.SetActive(MenuMode);
+            if (MenuMode)
+            {
+                if (emptyVisual != null) emptyVisual.SetActive(false);
+                if (food != null) food.gameObject.SetActive(false);
+                return;
+            }
             if (emptyVisual != null) emptyVisual.SetActive(Servings <= 0);
             if (food == null) return;
             food.gameObject.SetActive(Servings > 0);

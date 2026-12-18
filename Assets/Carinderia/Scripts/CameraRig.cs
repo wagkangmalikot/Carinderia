@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum CameraView { Overview, Kitchen, Dining, Counter, Storage, Cashier }
+    public enum CameraView { Overview, Kitchen, Dining, Counter, Storage, Cashier, Hall, Upstairs }
 
     /// <summary>
     /// Smoothly moves the orthographic camera between the whole-stall view and three close-ups:
@@ -20,8 +20,15 @@ namespace Carinderia
         // Bodega outside the left wall (x/z box).
         public float StorageMinX = -99f, StorageMaxX = -98f, StorageMinZ, StorageMaxZ;
 
+        // Restaurant dining hall (left wing) and its 2nd-floor function room (StallBuilder.Wing.cs).
+        public float HallMinX = -99f, HallMaxX = -98f, HallMinZ, HallMaxZ;
+        public float UpstairsY = 99f;   // above this height (over the hall) = the function room
+
         public CameraView AreaOf(Vector3 p)
         {
+            bool overHall = p.x >= HallMinX - 0.4f && p.x <= HallMaxX + 0.1f && p.z >= HallMinZ - 0.4f && p.z <= HallMaxZ + 0.3f;
+            if (overHall && p.y > UpstairsY) return CameraView.Upstairs;
+            if (overHall) return CameraView.Hall;
             if (p.x <= StorageMaxX + 0.1f && p.x >= StorageMinX - 0.3f && p.z >= StorageMinZ - 0.4f && p.z <= StorageMaxZ + 0.3f)
                 return CameraView.Storage;
             return p.z >= KitchenEdgeZ ? CameraView.Kitchen : p.z <= CounterEdgeZ ? CameraView.Counter : CameraView.Dining;
@@ -38,7 +45,8 @@ namespace Carinderia
         float perspBlend;   // 0 = orthographic, 1 = perspective
 
         Camera cam;
-        Shot overview, kitchen, dining, counter, storage, cashier, target;
+        Shot overview, kitchen, dining, counter, storage, cashier, hall, upstairs, target;
+        bool hasHall, hasUpstairs;
         bool hasCashier;
         bool hasOverviewAngle;
         Quaternion overviewRot;
@@ -81,6 +89,17 @@ namespace Carinderia
             target = overview;
         }
 
+        /// <summary>The restaurant's dining hall and function room close-ups (call after Init; off = not built).</summary>
+        public void SetHallViews(bool hallOn, Vector3 hallFocus, float hallSize, bool upOn, Vector3 upFocus, float upSize)
+        {
+            hasHall = hallOn; hasUpstairs = upOn;
+            if (hallOn) hall = AimPersp(hallFocus, 42f, hallSize, 22f);
+            if (upOn) upstairs = AimPersp(upFocus, 46f, upSize, 22f);
+        }
+
+        public bool HasHall => hasHall;
+        public bool HasUpstairs => hasUpstairs;
+
         /// <summary>Perspective close-up framed like an orthographic one of this size (same height at the focus).
         /// clipBehindFocus &gt; 0: the near plane sits that far in front of the focus (hides what's behind the counter).</summary>
         static Shot AimPersp(Vector3 focus, float pitch, float size, float yaw = 0f, float clipBehindFocus = 0f)
@@ -110,7 +129,8 @@ namespace Carinderia
             View = v;
             panOffset = Vector3.zero; yawOffset = 0f; zoomMul = 1f;
             target = v == CameraView.Kitchen ? kitchen : v == CameraView.Dining ? dining : v == CameraView.Counter ? counter
-                   : v == CameraView.Storage ? storage : v == CameraView.Cashier ? (hasCashier ? cashier : counter) : overview;
+                   : v == CameraView.Storage ? storage : v == CameraView.Cashier ? (hasCashier ? cashier : counter)
+                   : v == CameraView.Hall ? (hasHall ? hall : dining) : v == CameraView.Upstairs ? (hasUpstairs ? upstairs : dining) : overview;
             baseShot = target;
             if (instant) Apply(1f);
         }

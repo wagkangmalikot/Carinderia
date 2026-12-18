@@ -321,7 +321,8 @@ namespace Carinderia
             from.y = 0f;
             if (from.sqrMagnitude < 0.0001f) from = Vector3.back;
             Vector3 p = jobPos + from.normalized * distance;
-            p.y = home.y;
+            var b = GameManager.Instance != null ? GameManager.Instance.Builder : null;
+            p.y = b != null && b.IsUpstairs(jobPos) ? b.UpFloorY : home.y;   // a job in the function room is up there
             return p;
         }
 

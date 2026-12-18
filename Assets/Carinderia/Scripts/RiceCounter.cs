@@ -41,10 +41,26 @@ namespace Carinderia
 
         void Update() => UpdateVisual();
 
+        // ---- Restaurant: no rice basin on the counter, just a menu card (the rice is served from the kitchen).
+        GameObject menuCard;
+        public bool MenuMode { get; private set; }
+
+        public void SetMenuMode(bool on, GameObject card = null)
+        {
+            if (card != null) menuCard = card;
+            MenuMode = on && menuCard != null;
+            foreach (Transform c in transform)
+            {
+                if (c.gameObject == menuCard) c.gameObject.SetActive(MenuMode);
+                else if (c.gameObject != riceMound) c.gameObject.SetActive(!MenuMode);   // the basin
+            }
+            UpdateVisual();
+        }
+
         void UpdateVisual()
         {
             var gm = GameManager.Instance;
-            bool has = gm != null && gm.RicePot != null && gm.RicePot.Cups > 0;
+            bool has = !MenuMode && gm != null && gm.RicePot != null && gm.RicePot.Cups > 0;
             if (riceMound != null && riceMound.activeSelf != has) riceMound.SetActive(has);
         }
 

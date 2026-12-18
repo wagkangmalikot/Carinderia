@@ -77,6 +77,8 @@ namespace Carinderia
         public string RegularName { get; private set; }
         /// <summary>A returning regular just says "the usual" — you have to remember what that is.</summary>
         public bool HidesOrder { get; private set; }
+        /// <summary>Suki request (GameManager.Suki.cs): said out loud this visit / answered / answered right.</summary>
+        public bool RequestTold, RequestAnswered, RequestRight;
 
         public void MakeRegular(string id, string displayName, bool knownBefore)
         {
@@ -694,6 +696,9 @@ namespace Carinderia
             // Orders are only readable up close: zoomed into the counter, and only once the
             // customer has reached the counter (not while still walking in).
             if (!OrderVisible) return;
+            if (RegularId != null)   // "Hiling?" - their usual request (GameManager.Suki.cs)
+                gm.DrawSukiRequest(this, new Vector3(transform.position.x, HeadTopY() + 0.12f, transform.position.z));
+            if (Saying != null) return;
 
             var sb = new StringBuilder();
             if (RegularName != null) sb.Append(RegularName).Append('\n');

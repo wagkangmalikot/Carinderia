@@ -88,11 +88,12 @@ namespace Carinderia
             }
             else if (State == BurnerState.Done)
             {
-                timer -= Time.deltaTime;
+                if (!gm.TutorialActive) timer -= Time.deltaTime;   // during the guide a finished dish waits for you
                 if (timer <= 0f)
                 {
                     State = BurnerState.Burnt;
                     Sfx.Play("burn");
+                    if (gm.Builder != null && gm.Builder.Owner != null) gm.Builder.Owner.Emote(OwnerActor.EmoteKind.Droop);
                     gm.Toast(Lang.T("Nasunog ang " + Recipe.name + "!", "The " + Recipe.name + " burned!"));
                 }
             }

@@ -350,6 +350,7 @@ namespace Carinderia
             {
                 var g = Prim(PrimitiveType.Cylinder, transform, liquidColor);
                 g.name = "Liquid";
+                ModelLibrary.Swap(g, "Mesh_Liquid");   // Blender: a little meniscus and ripples instead of a flat disc
                 liquid = g.transform;
                 liquidR = g.GetComponent<Renderer>();
                 if (liquidR.material.HasProperty("_Glossiness")) liquidR.material.SetFloat("_Glossiness", 0.85f);
@@ -366,6 +367,7 @@ namespace Carinderia
             {
                 var g = Prim(PrimitiveType.Cylinder, transform, l.c);
                 g.name = "Pouring";
+                ModelLibrary.Swap(g, "Mesh_Stream");   // Blender: a wobbly stream with a splash at the bottom
                 stream = g.transform;
                 streamR = g.GetComponent<Renderer>();
             }

@@ -227,6 +227,24 @@ namespace Carinderia
         public string role;
         public int shirt, cap, apron, skin, hair, iris;
         public string eyes;
+        // your own avatar only ("Itsura mo"): 0 = boy, 1 = girl; hair style, mouth, hat ("none" / "toque"...), glasses.
+        // Empty = the default for that body (older saves).
+        public int gender;
+        public string hairStyle, mouth, hat;
+        public bool glasses;
+        public string outfit;          // "" / "barong" / "filipiniana" / "chef" (unlocked as you grow)
+        public string accs = "";       // extras, comma separated: mask, flower, towel, hairnet, mole, freckles, beard
+        public bool noApron;
+        public bool HasAcc(string a) => !string.IsNullOrEmpty(accs) && ("," + accs + ",").Contains("," + a + ",");
+        public void SetAcc(string a, bool on)
+        {
+            var list = new List<string>(string.IsNullOrEmpty(accs) ? new string[0] : accs.Split(','));
+            list.Remove(a);
+            if (on) list.Add(a);
+            accs = string.Join(",", list);
+        }
+
+        public StaffLookData Copy() => (StaffLookData)MemberwiseClone();
     }
 
     /// <summary>Who you hired for a job (from the interview): their name, how hardworking and fast they are, their pay,
@@ -303,6 +321,8 @@ namespace Carinderia
         public bool staffWaiter;                                      // restaurant: takes orders and serves tables
         public bool staffServer, staffCashier, staffHeadCook;         // counter server, cashier, head cook (GameManager.Staff2.cs)
         public bool restaurant;                                       // stage 3: table service
+        public bool bigBuilding;                                      // restaurant: the dining hall wing on the left (4 tables)
+        public bool secondFloor;                                      // restaurant: function room upstairs over the hall (4 tables, parties)
         public bool tutorialDone;                                     // first-day guide finished or skipped
         public bool extraTable;                                       // 3rd dining table (3 more seats)
         public bool kitchenExt;                                       // store extension: kitchen annex (burners 4 and 5)
@@ -310,6 +330,8 @@ namespace Carinderia
         public bool renovated;                                        // stage 2: renovation (+20% prices, Cozy +2)
         public string storeName = "";                                 // on the sign out front ("" = default)
         public string playerName = "";                                // asked when starting a new game (the sign says KAINAN NI <NAME>)
+        public string looksSeen = "";
+        public List<int> stickers = new List<int>();                  // sticker album: how many of each (GameManager.Jobs.cs)                                 // unlocked avatar items already announced (GameManager.Looks.cs)
         public const string DefaultStoreName = "KAIN NA! KAINAN";
         public string StoreName => string.IsNullOrEmpty(storeName) ? DefaultStoreName : storeName;
         public bool AnyExtension => kitchenExt || diningExt;
