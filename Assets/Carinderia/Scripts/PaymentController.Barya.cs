@@ -74,24 +74,22 @@ namespace Carinderia
             saidAt = Time.unscaledTime;
         }
 
-        void DrawSpeech(Rect under)
+        /// <summary>The customer's latest words, in a bubble above them on the left. It stays until they say something else.</summary>
+        void DrawSpeech(Rect area)
         {
-            float age = Time.unscaledTime - saidAt;
-            if (string.IsNullOrEmpty(saidText) || age > 5f) return;
-            float a = Mathf.Clamp01(age * 6f) * Mathf.Clamp01((5f - age) * 2f);
+            if (customer.Saying != null && customer.Saying != saidText) { saidText = customer.Saying; saidAt = Time.unscaledTime; }
+            if (string.IsNullOrEmpty(saidText)) return;
             var old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, a);
-            var st = UiKit.Label(28, UiKit.Brown, TextAnchor.MiddleCenter, true);
-            float w = Mathf.Min(under.width - 80f, st.CalcSize(new GUIContent(saidText)).x + 160f);
-            var r = new Rect(under.center.x - w / 2f, under.yMax + 18f, w, 76f);
-            GUI.Box(r, GUIContent.none, UiKit.Slice(Color.white, 26f, 26, UiKit.Orange, 3f));
-            // little tail pointing up toward the customer
-            GUI.Box(new Rect(r.x + 40f, r.y - 12f, 26f, 18f), GUIContent.none, UiKit.Slice(Color.white, 6f, 6, UiKit.Orange, 3f));
-            var face = new Rect(r.x + 14f, r.y + 10f, 56f, 56f);
-            GUI.Box(face, GUIContent.none, UiKit.Slice(UiKit.Orange, 28f, 28));
-            GUI.Label(face, Lang.T("Sabi", "Says"), UiKit.Label(14, Color.white, TextAnchor.MiddleCenter, true));
-            GUI.Label(new Rect(face.xMax + 8f, r.y, r.width - 100f, r.height), "\"" + saidText + "\"",
-                      GameManager.FitLabelPublic(st, "\"" + saidText + "\"", r.width - 100f, 16));
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01((Time.unscaledTime - saidAt) * 6f));
+            var st = UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleCenter, true);
+            st.wordWrap = true;
+            string text = "\"" + saidText + "\"";
+            float h = Mathf.Min(area.height, st.CalcHeight(new GUIContent(text), area.width - 28f) + 20f);
+            var r = new Rect(area.x, area.y, area.width, h);
+            // little tail pointing down at the customer
+            GUI.Box(new Rect(r.center.x - 13f, r.yMax - 6f, 26f, 18f), GUIContent.none, UiKit.Slice(Color.white, 6f, 6, UiKit.Orange, 3f));
+            GUI.Box(r, GUIContent.none, UiKit.Slice(Color.white, 22f, 22, UiKit.Orange, 3f));
+            GUI.Label(new Rect(r.x + 14f, r.y + 4f, r.width - 28f, r.height - 8f), text, st);
             GUI.color = old;
         }
 
@@ -278,11 +276,11 @@ namespace Carinderia
             if (stuck && !brokeBill && left > 4) buttons.Add((Lang.T("Magpabarya sa tindahan", "Break a bill next door"), UiKit.Orange, BreakBill));
             if (LimitedCash)
             {
-                var chip = new Rect(row.xMax - 250f, row.y, 250f, row.height);
+                var chip = new Rect(row.xMax - 190f, row.y, 190f, row.height);
                 GUI.Box(chip, GUIContent.none, UiKit.Slice(UiKit.Teal, Mathf.Min(18f, chip.height / 2f), 18));
                 GUI.Label(chip, Lang.T("Laman ng kaha: ", "In the drawer: ") + GameDatabase.Peso(GameManager.Instance.CashTotal), UiKit.Label(17, Color.white, TextAnchor.MiddleCenter, true));
             }
-            float bx = row.x, bw = Mathf.Min(300f, (row.width - 260f - 10f * Mathf.Max(0, buttons.Count - 1)) / Mathf.Max(1, buttons.Count));
+            float bx = row.x, bw = Mathf.Min(300f, (row.width - 200f - 10f * Mathf.Max(0, buttons.Count - 1)) / Mathf.Max(1, buttons.Count));
             foreach (var (label, color, act) in buttons)
             {
                 // drawn as a simple rounded pill + a plain tap area (the big button style tore at this 44px height)

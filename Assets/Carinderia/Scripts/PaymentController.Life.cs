@@ -113,8 +113,8 @@ namespace Carinderia
 
         void DrawTawadAsk(float w)
         {
-            float pw = Mathf.Min(820f, w - 40f), ph = 300f;
-            Rect r = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight / 2f - ph / 2f, pw, ph);
+            float pw = MoneyColumnWidth(w), ph = 300f;
+            Rect r = new Rect(w - pw - 12f, GameManager.VirtualHeight / 2f - ph / 2f, pw, ph);
             topPanel = r; bottomPanel = r; moneyRow = r;
             UiKit.PanelWithHeader(r, Lang.T("Tawad?", "A discount?"), "Total " + GameDatabase.Peso(total), UiKit.Purple, "coin", false);
             float x = r.x + 30f, lw = pw - 60f;
@@ -167,8 +167,8 @@ namespace Carinderia
 
         void DrawGcash(float w)
         {
-            float pw = Mathf.Min(760f, w - 40f), ph = 560f;
-            Rect r = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight / 2f - ph / 2f, pw, ph);
+            float pw = MoneyColumnWidth(w), ph = Mathf.Min(560f, GameManager.VirtualHeight - 16f);
+            Rect r = new Rect(w - pw - 12f, GameManager.VirtualHeight / 2f - ph / 2f, pw, ph);
             topPanel = r; bottomPanel = r; moneyRow = r;
             UiKit.PanelWithHeader(r, "GCash", "Total " + GameDatabase.Peso(total), UiKit.Blue, "coin", false);
             // the customer's phone

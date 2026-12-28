@@ -662,6 +662,7 @@ namespace Carinderia
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
+            if (State == CustomerState.Paying && gm.ActiveModal == Modal.Payment) return;   // the cashier screen shows their words itself
             if (Saying != null) { DrawSpeech(gm); return; }   // talking: the bubble shows what they say
             if (CurrentEmote != null) { DrawEmote(gm); return; }   // a heart / face over the head for a moment
             DrawUtangTag(gm);

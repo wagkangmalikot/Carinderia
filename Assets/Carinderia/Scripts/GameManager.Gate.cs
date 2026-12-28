@@ -50,6 +50,20 @@ namespace Carinderia
             Rig.SetTaskShot(view, focus, pitch, yaw, size, ndc);
         }
 
+        /// <summary>Screen width in GUI units.</summary>
+        public float ScreenWidth => VW;
+
+        /// <summary>Paying: the whole customer, centred in the part of the screen left of the money column.</summary>
+        public void ApplyPayShot(Customer c, float moneyWidth)
+        {
+            if (Rig == null || c == null) return;
+            float middle = (VW - moneyWidth - 12f) / 2f;   // GUI x of the free area's centre
+            float screenX = SafeRect.x + middle / Mathf.Max(1f, VW) * SafeRect.width;
+            var ndc = new Vector2(screenX / Mathf.Max(1f, Screen.width) * 2f - 1f, -0.15f);
+            Rig.SetTaskShot(CameraView.Cashier, c.transform.position + Vector3.up * 1f, 22f, 180f, 1.25f, ndc, 1.7f);
+            Sfx.Play("tap", 0.5f);
+        }
+
         /// <summary>Cooking: your avatar steps up to the stove and the camera zooms in on you and the pot, in the middle of
         /// the screen (the instructions are a slim strip on top, the ingredients a row at the bottom: CookingMiniGame).</summary>
         public void ApplyCookShot(Burner b)

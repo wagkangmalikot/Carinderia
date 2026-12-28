@@ -36,11 +36,13 @@ namespace Carinderia
             if (payingGcash || askingTawad) feedback = "";
             gm.ActiveModal = Modal.Payment;
             Drawer?.ShowChange(given);
-            if (Drawer != null && gm.Rig != null && gm.Rig.HasCashierShot) gm.Rig.SetView(CameraView.Cashier);
+            if (Drawer != null && gm.Rig != null && gm.Rig.HasCashierShot) gm.ApplyPayShot(customer, MoneyColumnWidth(gm.ScreenWidth));
         }
 
         CashDrawer Drawer => GameManager.Instance != null && GameManager.Instance.Builder != null ? GameManager.Instance.Builder.Drawer : null;
         Rect topPanel, bottomPanel, moneyRow;
+        /// <summary>The cashier screen is split: the customer stands on the left, the money is on the right.</summary>
+        static float MoneyColumnWidth(float w) => Mathf.Clamp(w * 0.6f, 560f, 760f);
         static readonly System.Collections.Generic.Dictionary<int, Texture2D> moneyPics = new System.Collections.Generic.Dictionary<int, Texture2D>();
         static Texture2D MoneyPic(int v)
         {
@@ -121,8 +123,8 @@ namespace Carinderia
         void DrawUtangAsk(float w)
         {
             var gm = GameManager.Instance;
-            float pw = Mathf.Min(820f, w - 40f), ph = 330f;
-            Rect r = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight / 2f - ph / 2f, pw, ph);
+            float pw = MoneyColumnWidth(w), ph = 330f;
+            Rect r = new Rect(w - pw - 12f, GameManager.VirtualHeight / 2f - ph / 2f, pw, ph);
             topPanel = r; bottomPanel = r; moneyRow = r;
             UiKit.PanelWithHeader(r, Lang.T("Pa-lista?", "Pay later?"), customer.RegularName, UiKit.Orange, "coin", false);
             float x = r.x + 30f, lw = pw - 60f, y = r.y + 92f;
@@ -217,22 +219,22 @@ namespace Carinderia
             if (GUI.Button(new Rect(r.xMax - 328, by, 300, 64), Lang.T("Ibigay", "Give change"), gm.StyleBigButton)) Give();
         }
 
-        /// <summary>Cash-drawer layout: a slim info strip at the top and the buttons at the bottom; the middle of the
-        /// screen is the 3D drawer, where you tap coins and bills.</summary>
+        /// <summary>Cash-drawer layout: the customer (and what they say) on the left, in full view; the sum, the money
+        /// and the buttons in a column on the right. The 3D drawer still takes taps.</summary>
         void DrawDrawerModal(float w)
         {
             var gm = GameManager.Instance;
             SyncReceived();   // their money is in the drawer now (PaymentController.Barya.cs)
             int due = paid - total, left = due - GivenSum;
             bool hide = gm.HideChange;
-            float pw = Mathf.Min(1000f, w - 40f);
+            float pw = MoneyColumnWidth(w), px = w - pw - 12f;
             float t = Time.unscaledTime;
 
             // ---- Top: the sum, spelled out.  BAYAD (what they gave)  -  TOTAL (their order)  =  SUKLI (what you give back)
-            topPanel = new Rect(w / 2f - pw / 2f, 70f, pw, 178f);
+            topPanel = new Rect(px, 70f, pw, 160f);
             GUI.Box(topPanel, GUIContent.none, UiKit.Panel);
-            const float opW = 54f;
-            float cw = (pw - 40f - 2f * opW) / 3f, cy = topPanel.y + 10f;
+            const float opW = 30f;
+            float cw = (pw - 40f - 2f * opW) / 3f, cy = topPanel.y + 8f;
             void Cell(float cx, string label, string sub, string value, Color c, bool highlight)
             {
                 var r = new Rect(cx, cy, cw, 92f);
@@ -256,7 +258,7 @@ namespace Carinderia
                  hide ? "?" : GameDatabase.Peso(due), hide ? UiKit.Muted : UiKit.Orange, !hide && due > 0);
 
             // ---- Status: how far along the change is (bar), and exactly what to do next
-            var bar = new Rect(topPanel.x + 20f, topPanel.y + 112f, pw - 40f, 52f);
+            var bar = new Rect(topPanel.x + 20f, topPanel.y + 106f, pw - 40f, 44f);
             string status; Color sc; float fill;
             if (hide)
             {
@@ -292,15 +294,18 @@ namespace Carinderia
             }
             GUI.Label(new Rect(bar.x + 14f, bar.y, bar.width - 28f, bar.height), status,
                       GameManager.FitLabelPublic(UiKit.Label(22, sc, TextAnchor.MiddleCenter, true), status, bar.width - 28f, 15));
-            DrawSpeech(topPanel);   // what the customer just said, big (Barya.cs)
+            DrawSpeech(new Rect(12f, 74f, px - 24f, 130f));   // what the customer says, above them on the left (Barya.cs)
 
-            bottomPanel = new Rect(w / 2f - pw / 2f, GameManager.VirtualHeight - 100f, pw, 88f);
+            bottomPanel = new Rect(px, GameManager.VirtualHeight - 120f, pw, 120f);
             // Steps (or what the customer said) just above the money
             string hint = !string.IsNullOrEmpty(feedback) ? feedback
                         : hide ? Lang.T("1. Kwentahin ang sukli   2. Tap ang pera   3. IBIGAY", "1. Work out the change   2. Tap the money   3. GIVE")
                         : Lang.T("1. Tingnan ang SUKLI   2. Tap ang pera hanggang \"Sakto na!\"   3. Tap IBIGAY",
                                  "1. Look at the CHANGE   2. Tap money until \"The change is right!\"   3. Tap GIVE");
-            GUI.Box(new Rect(bottomPanel.x + 60f, bottomPanel.y - 48f, pw - 120f, 40f), hint, UiKit.Message);
+            var hintR = new Rect(px, GameManager.VirtualHeight - 116f, pw, 36f);
+            GUI.Box(hintR, GUIContent.none, UiKit.Slice(UiKit.Paper, 16f, 16, UiKit.CardEdge, 2f));
+            GUI.Label(new Rect(hintR.x + 10f, hintR.y, hintR.width - 20f, hintR.height), hint,
+                      GameManager.FitLabelPublic(UiKit.Label(18, UiKit.Brown, TextAnchor.MiddleCenter, true), hint, hintR.width - 20f, 11));
 
             // Which coin or bill to tap next (shown while learning, after a mistake, or when stuck for a bit)
             int suggest = 0;
@@ -309,11 +314,11 @@ namespace Carinderia
 
             // Big, finger-sized money buttons in two rows: coins on top, bills below (the 3D drawer still works too).
             // Pictures look like real Philippine money (New Generation colours and coin shapes), simplified.
-            const float mh = 78f, mg = 10f, rowGap = 8f;
+            const float mh = 70f, mg = 10f, rowGap = 8f;
             int coins = 0; foreach (int v in SukliMoney) if (v < 50) coins++;
             int perRow = Mathf.Max(coins, SukliMoney.Length - coins);
             float mw = (pw - mg * (perRow - 1)) / perRow;
-            moneyRow = new Rect(bottomPanel.x, bottomPanel.y - 56f - 2f * mh - rowGap, pw, 2f * mh + rowGap);
+            moneyRow = new Rect(px, hintR.y - 6f - 2f * mh - rowGap, pw, 2f * mh + rowGap);
             int ci = 0, bi = 0;
             for (int i = 0; i < SukliMoney.Length; i++)
             {
@@ -332,8 +337,8 @@ namespace Carinderia
                 if (GUI.Button(b, GUIContent.none, UiKit.Button(UiKit.Card, 20))) TakeFromDrawer(v);
                 GUI.enabled = true;
                 var tex = MoneyPic(v);
-                const float labelW = 92f;
-                Rect pic = new Rect(b.x + 10f, b.y + 6f, b.width - labelW - 16f, b.height - 12f);
+                const float labelW = 72f;
+                Rect pic = new Rect(b.x + 8f, b.y + 8f, b.width - labelW - 12f, b.height - 16f);
                 if (tex != null)
                 {
                     float aspect = (float)tex.width / tex.height;
@@ -342,25 +347,26 @@ namespace Carinderia
                     if (pwid > pic.width) { pwid = pic.width; ph = pwid / aspect; }
                     GUI.DrawTexture(new Rect(pic.center.x - pwid / 2f, pic.center.y - ph / 2f, pwid, ph), tex, ScaleMode.ScaleToFit);
                 }
-                GUI.Label(new Rect(b.xMax - labelW - 6f, b.y, labelW, b.height), GameDatabase.Peso(v), UiKit.Label(24, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                GUI.Label(new Rect(b.xMax - labelW - 4f, b.y + 12f, labelW, b.height - 14f), GameDatabase.Peso(v), UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, true));
                 DrawCountBadge(b, v);   // drawn last so the bill picture never covers it
                 if (v == suggest)
                 {
-                    var ito = new Rect(b.center.x - 46f, b.y - 22f, 92f, 28f);
+                    var ito = new Rect(b.center.x - 34f, b.y - 10f, 68f, 22f);
                     GUI.Box(ito, GUIContent.none, UiKit.Slice(UiKit.Orange, 14f, 14, Color.white, 2f));
                     GUI.Label(ito, Lang.T("ITO", "THIS"), UiKit.Label(16, Color.white, TextAnchor.MiddleCenter, true));
                 }
             }
+            float ay = GameManager.VirtualHeight - 74f;
             GUI.enabled = given.Count > 0;
-            if (GUI.Button(new Rect(bottomPanel.x, bottomPanel.y + 8f, 200f, 72f), Lang.T("Bawas", "Undo"), UiKit.Button(UiKit.Gray, 26)))
+            if (GUI.Button(new Rect(px, ay, 140f, 68f), Lang.T("Bawas", "Undo"), UiKit.Button(UiKit.Gray, 24)))
             { given.RemoveAt(given.Count - 1); ChangeEdited(); }
-            if (GUI.Button(new Rect(bottomPanel.x + 214f, bottomPanel.y + 8f, 200f, 72f), Lang.T("Ulitin", "Clear"), UiKit.Button(UiKit.Gray, 26)))
+            if (GUI.Button(new Rect(px + 150f, ay, 140f, 68f), Lang.T("Ulitin", "Clear"), UiKit.Button(UiKit.Gray, 24)))
             { given.Clear(); ChangeEdited(); }
             GUI.enabled = true;
             DrawBaryaControls(new Rect(moneyRow.x, moneyRow.y - 52f, pw, 44f));
             if (customer == null) return;   // handed over candy
             bool ready = hide || left == 0 || due == 0;
-            var giveR = new Rect(bottomPanel.xMax - 320f, bottomPanel.y + 8f, 320f, 72f);
+            var giveR = new Rect(px + 304f, ay, pw - 304f, 68f);
             if (ready && !hide)
             {
                 float pulse = 3f + 3f * Mathf.Abs(Mathf.Sin(t * 5f));
