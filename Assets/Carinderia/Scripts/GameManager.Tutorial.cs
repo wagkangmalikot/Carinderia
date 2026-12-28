@@ -326,7 +326,7 @@ namespace Carinderia
                                    en = "Tap a STOVE and pick a dish.",
                                    skip = () => AnyBurnerBusy || AnyTrayFood || !inPrep(),
                                    done = () => miniGameSeen || AnyBurnerBusy, views = kitchen,
-                                   target = () => { var b = Burners.FirstOrDefault(x => x.gameObject.activeInHierarchy && x.State == BurnerState.Empty);
+                                   target = () => { var b = Burners.FirstOrDefault(x => x.gameObject.activeInHierarchy && x.State == BurnerState.Empty && !IsStaffStove(x));
                                                     return b != null ? WorldPoint(b.transform.position + Vector3.up * 0.4f) : null; } },
                 new TutorialStep { icon = "star",
                                    fil = "Tap ang TAP! kapag nasa BERDE ang karayom.",

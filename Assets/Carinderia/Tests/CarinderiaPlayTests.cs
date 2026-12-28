@@ -2506,9 +2506,10 @@ namespace Carinderia.Tests
             gm.Data.burners = 3;
             gm.Builder.ApplyUpgrades(gm.Data);
             yield return null;
-            // two stoves are yours; the 3rd is the head cook's
+            // one stove is yours; the rest are the head cook's, who can be hired from the start
+            Assert.IsNull(gm.HireBlocker(StaffRole.HeadCook));
             Assert.IsFalse(gm.IsStaffStove(gm.Burners[0]));
-            Assert.IsFalse(gm.IsStaffStove(gm.Burners[1]));
+            Assert.IsTrue(gm.IsStaffStove(gm.Burners[1]));
             Assert.IsTrue(gm.IsStaffStove(gm.Burners[2]));
             gm.OpenRecipePicker(gm.Burners[2]);
             Assert.AreEqual(Modal.None, gm.ActiveModal, "you can't cook on the cook's stove");

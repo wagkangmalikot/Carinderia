@@ -32,10 +32,6 @@ namespace Carinderia
                     if (!Data.permits.Contains("business")) return Lang.T("Business permit", "Business permit");
                     if (Data.totalServed < 150) return Lang.T("150 na customer", "Serve 150 first");
                     return null;
-                case StaffRole.HeadCook:
-                    if (!Data.renovated) return Lang.T("Renobasyon muna", "Renovate first");
-                    if (!Data.permits.Contains("sanitary")) return Lang.T("Sanitary permit", "Sanitary permit");
-                    return null;
                 default: return null;
             }
         }

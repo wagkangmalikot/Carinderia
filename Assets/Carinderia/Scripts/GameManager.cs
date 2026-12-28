@@ -797,8 +797,8 @@ namespace Carinderia
         // =====================================================================
         // Cooking
         // =====================================================================
-        /// <summary>Realistic: you have two stoves; the ones added after that are the head cook's.</summary>
-        public bool IsStaffStove(Burner b) => RealisticProgress && b != null && Burners.IndexOf(b) >= 2;
+        /// <summary>Realistic: you cook on one stove; every other stove is the head cook's.</summary>
+        public bool IsStaffStove(Burner b) => RealisticProgress && b != null && Burners.IndexOf(b) >= 1;
 
         public void OpenRecipePicker(Burner b)
         {

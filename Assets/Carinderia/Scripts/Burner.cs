@@ -208,13 +208,14 @@ namespace Carinderia
                 }
                 return;
             }
+            bool cooksStove = State == BurnerState.Empty && gm.IsStaffStove(this);   // not yours to cook on: say so
             if (gm.CompactLabels)
             {
                 // Same height for every stove (the big labels are staggered so they don't overlap; chips don't need that).
                 Vector3 at = transform.position + Vector3.up * Mathf.Min(labelHeight, 0.65f);
                 switch (State)
                 {
-                    case BurnerState.Empty:   gm.WorldChip(at, "pot", null, UiKit.Card); break;                     // free stove
+                    case BurnerState.Empty:   gm.WorldChip(at, cooksStove ? "staff" : "pot", null, cooksStove ? UiKit.Gray : UiKit.Card); break;   // free stove
                     case BurnerState.Cooking: gm.WorldChip(at, "clock", Mathf.CeilToInt(timer) + "s", UiKit.Orange); break;
                     case BurnerState.Done:    gm.WorldChip(at, "check", Mathf.CeilToInt(timer) + "s", UiKit.Green, true); break;
                     default:                  gm.WorldChip(at, "close", null, UiKit.Red, true); break;               // burnt
@@ -223,7 +224,7 @@ namespace Carinderia
             }
             string text = State switch
             {
-                BurnerState.Empty => Lang.T("Tap para\nmagluto", "Tap to\ncook"),
+                BurnerState.Empty => cooksStove ? Lang.T("Kalan ng\nkusinero", "Cook's\nstove") : Lang.T("Tap para\nmagluto", "Tap to\ncook"),
                 BurnerState.Cooking => Recipe.name + "\n" + Mathf.CeilToInt(timer) + "s",
                 BurnerState.Done => Recipe.name + Lang.T(" LUTO NA!\nTap! ", " DONE!\nTap! ") + Mathf.CeilToInt(timer) + "s",
                 _ => Lang.T("SUNOG!\n(tap para itapon)", "BURNT!\n(tap to clear)"),
