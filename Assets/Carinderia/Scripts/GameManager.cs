@@ -316,9 +316,10 @@ namespace Carinderia
             AgeFridgeLeftovers();     // day-old: closer to spoiling
             coldToastShown = false;
             loanSceneOn = false; rajArrived = false; sukiCheckAfterLender = false; storyLines = null;
-            // Not enough money to cook? Mang Kanor (5-6) rides in and offers a loan (the suki vendor still steps in
-            // if the player says no). The guide day and an unpaid 5-6 loan skip the scene.
-            bool brokeScene = LoanScenes && Data.money < CheapestBatchCost() && Data.lenderOwed == 0 && Data.day > 1 && !TutorialActive;
+            // Not enough money to cook the first time? Mang Kanor (5-6) rides in, introduces himself and offers a loan
+            // (the suki vendor still steps in if the player says no). Once only: afterwards the player taps Loan.
+            // The guide day and an unpaid 5-6 loan skip the scene.
+            bool brokeScene = LoanScenes && !Data.lenderIntroSeen && Data.money < CheapestBatchCost() && Data.lenderOwed == 0 && Data.day > 1 && !TutorialActive;
             if (!brokeScene) CheckSukiLoan();
             if (!Data.tutorialDone && !TutorialActive && Data.day == 1) StartTutorial();   // new players only (Settings > Replay guide for others)
             else if (!Data.tutorialDone && !TutorialActive && Data.day == 2) StartTutorialAtLoan();   // came back after day 1: finish the guide

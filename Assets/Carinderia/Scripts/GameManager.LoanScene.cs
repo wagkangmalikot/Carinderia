@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Carinderia
 {
     /// <summary>
-    /// Mang Kanor's loan scene. When a morning starts with not enough money for ingredients (or the first time the
-    /// player taps Loan), the 5-6 lender rides up on his motorbike, walks to the counter and explains how his loan
+    /// Mang Kanor's loan scene. It plays once: the first morning that starts with not enough money for ingredients,
+    /// or the first time the player taps Loan, whichever comes first, the 5-6 lender rides up on his motorbike, walks to the counter and explains how his loan
     /// works in plain words: borrow ₱1,000, pay back ₱1,200, a little at every closing, late fee if short. Then the
     /// player chooses: borrow, see other amounts, or say no (the suki vendor still makes sure they can cook).
     /// His first collection at closing gets a short explanation too.
@@ -53,6 +53,7 @@ namespace Carinderia
             loanSceneOn = true;
             rajArrived = false;
             Data.lenderIntroSeen = true;
+            SaveGame();   // once only, even if the game is closed in the middle of the scene
             if (ActiveModal != Modal.None) ActiveModal = Modal.None;
             Rig.SetView(CameraView.Counter);   // he walks up to the cashier, above the talk box
 

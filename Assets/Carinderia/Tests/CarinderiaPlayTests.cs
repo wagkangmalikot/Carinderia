@@ -1927,6 +1927,12 @@ namespace Carinderia.Tests
             gm.Data.lenderOwed = 0; gm.Data.lenderDaily = 0;
             gm.Data.money = 0;
             gm.Test_ClearPantry();
+            gm.Test_StartDayAt(5);
+            Assert.IsFalse(gm.LoanSceneActive, "he introduces himself only once");
+
+            gm.Data.lenderIntroSeen = false;   // as a player who hasn't met him yet
+            gm.Data.money = 0;
+            gm.Test_ClearPantry();
             int sukiBefore = gm.Data.loan;
             gm.Test_StartDayAt(5);
             Assert.IsTrue(gm.LoanSceneActive);
