@@ -330,10 +330,13 @@ namespace Carinderia
             if (!known) GUI.Label(new Rect(r.x + 5 * (r.height + 4f) + 6f, r.y, 60f, r.height), "?", UiKit.Label(24, UiKit.Muted, TextAnchor.MiddleLeft, true));
         }
 
+        // header 108 + applicants 110 + card 264 + questions 86 + hire button 72 + margin 20
+        const float InterviewHeight = 660f;
+
         void DrawInterviewModal(float w)
         {
             GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
-            float pw = Mathf.Min(960f, w - 40f), ph = Mathf.Min(860f, VirtualHeight - 30f);
+            float pw = Mathf.Min(960f, w - 40f), ph = InterviewHeight;
             Rect r = new Rect(w / 2f - pw / 2f, VirtualHeight / 2f - ph / 2f, pw, ph);
             string sub = Lang.T("Pag-hire: ", "Hiring: ") + GameDatabase.Peso(HireCost(interviewRole)) + "   ·   " + Lang.T("Pera: ", "Money: ") + GameDatabase.Peso(Data.money);
             if (UiKit.PanelWithHeader(r, "Interview: " + RoleName(interviewRole), sub, UiKit.Teal, "staff")) { ActiveModal = Modal.Staff; return; }
@@ -403,7 +406,7 @@ namespace Carinderia
             // Hire: green when you can pay; otherwise it says how much more you need (and still isn't a mystery grey bar)
             int cost = HireCost(interviewRole);
             bool canPay = Data.money >= cost;
-            var hireR = new Rect(x, Mathf.Min(y, r.yMax - 92f), lw, 72f);
+            var hireR = new Rect(x, y, lw, 72f);
             string first = ap.name.Split(' ')[0];
             if (canPay)
             {

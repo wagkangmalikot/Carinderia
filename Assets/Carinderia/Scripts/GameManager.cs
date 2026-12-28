@@ -1506,7 +1506,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.StoreName) DrawStoreNameModal(w);
             else if (ActiveModal == Modal.Story) DrawStory(w);
             else if (ActiveModal == Modal.Staff) DrawStaffModal(w);
-            else if (ActiveModal == Modal.Interview) DrawInterviewModal(w);
+            else if (ActiveModal == Modal.Interview) { var m = BeginFit(w, InterviewHeight); DrawInterviewModal(w); EndFit(m); }
             else if (ActiveModal == Modal.Takeout) DrawTakeoutModal(w);
             else if (ActiveModal == Modal.Kuwaderno) DrawKuwaderno(w);
             else if (ActiveModal == Modal.News) DrawNews(w);
