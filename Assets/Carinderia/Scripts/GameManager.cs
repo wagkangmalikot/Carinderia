@@ -928,7 +928,8 @@ namespace Carinderia
             Vector3 head = c.transform.position + Vector3.up * 1.75f;
             if (moneyIn > 0) FloatText(head, "+" + GameDatabase.Peso(moneyIn), UiKit.DarkGreen, "coin");
             if (tip > 0) FloatText(head + Vector3.up * 0.35f, "+" + GameDatabase.Peso(tip) + " tip", UiKit.Gold, "star");
-            ActiveModal = Modal.None;
+            // Only close the payment screen: the hired cashier also ends up here while you're cooking or in another screen.
+            if (ActiveModal == Modal.Payment) ActiveModal = Modal.None;
 
             if (c.WantsDineIn && Builder.Seats.Count > 0 && !HasCleanPlateForDiner())
             {

@@ -2936,6 +2936,26 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T86_CashierPayment_DoesNotCancelCooking()
+        {
+            gm.Test_GoToStall();
+            yield return CookToTray("adobo");
+            gm.Test_OpenStall();
+            gm.Data.staffCashier = true;
+            Customer c = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => c = x);
+            Assert.IsTrue(gm.StaffServe(c, "adobo"));
+            Time.timeScale = 5f;
+            yield return WaitFor(() => c.AtCashier, 10f, "customer to reach the cashier");
+            Time.timeScale = 1f;
+
+            var burner = gm.Burners.First(x => x.gameObject.activeInHierarchy && x.State == BurnerState.Empty);
+            gm.MiniGame.Begin(GameDatabase.GetRecipe("adobo"), burner, 0);
+            Assert.IsTrue(gm.StaffTakePayment(c), "the cashier takes the payment while you cook");
+            Assert.AreEqual(Modal.MiniGame, gm.ActiveModal, "cooking carries on");
+        }
+
+        [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
         {
             gm.Test_GoToStall();
