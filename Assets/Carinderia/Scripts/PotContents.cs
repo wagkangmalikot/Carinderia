@@ -406,9 +406,7 @@ namespace Carinderia
 
         /// <summary>A toss of the pan: everything jumps.</summary>
         public void Toss()
-        {
-            stirAngle += Random.Range(-40f, 40f);
-            stirringUntil = Time.unscaledTime + 0.2f;
+        {   // the pan jumps, the sandok stays put: a toss must not look like stirring
             foreach (var p in pieces)
                 if (Random.value < 0.8f) { p.vy = Random.Range(0.5f, 1.0f); p.angle += Random.Range(-25f, 25f); }
         }

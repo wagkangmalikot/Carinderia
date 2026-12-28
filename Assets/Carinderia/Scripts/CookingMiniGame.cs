@@ -53,6 +53,8 @@ namespace Carinderia
         float lastMoveAt;        // Brown: when you last tossed/stirred
         float pourLevel; bool pouring;   // Pour
         float stirTurn;          // noStir: how much you've been stirring when you shouldn't
+        float tossTurn;          // Fry: net turning of this drag around the pot (back-and-forth cancels out)
+        Vector2 dragMin, dragMax;   // Fry: the box this drag has covered (flat = toss, round = circles)
         // Chop: each ingredient lies on the board and every cut takes a slice off it; done ones go in the bowl
         List<string> chopItems = new List<string>();
         int chopCuts; float lastCutAt, knifeX;
@@ -284,6 +286,8 @@ namespace Carinderia
             {
                 dragging = true;
                 lastPos = dragFrom = m;
+                dragMin = dragMax = m;
+                tossTurn = 0f;
                 lastAngle = Mathf.Atan2(m.y - pot.y, m.x - pot.x);
                 switch (a)
                 {
@@ -382,7 +386,8 @@ namespace Carinderia
                         lastDir = dir;
                         dragFrom = m;
                     }
-                    WatchStirring(m, pot);
+                    if (a == Action.Fry) WatchCircling(m, pot);
+                    else WatchStirring(m, pot);
                     break;
                 }
                 case Action.Brown:  // any tossing / stirring keeps it cooking evenly
@@ -419,8 +424,24 @@ namespace Carinderia
             if (Cur == null || !Cur.noStir || Vector2.Distance(m, pot) > 160f) return;
             stirTurn += Mathf.Min(delta, 40f);
             if (stirTurn > 300f && !stepMissed)
-                Warn(CurrentAction == Action.Fry ? Lang.T("Huwag haluin - madudurog ang gulay!", "Don't stir - the vegetables get mushy!")
-                                                 : Lang.T("Huwag haluin habang kumukulo ang suka!", "Don't stir while the vinegar cooks off!"), true);
+                Warn(Lang.T("Huwag haluin habang kumukulo ang suka!", "Don't stir while the vinegar cooks off!"), true);
+        }
+
+        /// <summary>While tossing, only a real circle counts as stirring. A left-right toss across the pot, even a
+        /// slightly curved one, stays a toss.</summary>
+        void WatchCircling(Vector2 m, Vector2 pot)
+        {
+            float ang = Mathf.Atan2(m.y - pot.y, m.x - pot.x);
+            float delta = Mathf.DeltaAngle(lastAngle * Mathf.Rad2Deg, ang * Mathf.Rad2Deg);
+            lastAngle = ang;
+            dragMin = Vector2.Min(dragMin, m);
+            dragMax = Vector2.Max(dragMax, m);
+            if (Vector2.Distance(m, pot) < 200f) tossTurn += Mathf.Clamp(delta, -40f, 40f);
+            Vector2 box = dragMax - dragMin;
+            if (box.y < Mathf.Max(70f, box.x * 0.5f) || Mathf.Abs(tossTurn) < 300f) return;
+            if (food != null) food.Stir(Mathf.Min(Mathf.Abs(delta), 40f) * 0.6f);
+            if (Cur != null && Cur.noStir && !stepMissed)
+                Warn(Lang.T("Huwag haluin - madudurog ang gulay!", "Don't stir - the vegetables get mushy!"), true);
         }
 
         Rect KnobRect(Rect stage) => new Rect(stage.x + 40f, stage.yMax - 56f, stage.width - 80f, 36f);
