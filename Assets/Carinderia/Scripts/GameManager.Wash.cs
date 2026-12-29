@@ -29,6 +29,10 @@ namespace Carinderia
         readonly List<Vector3> wipeTrail = new List<Vector3>();   // x, y, time
         Rect choreDustpan;
         const float RinseSeconds = 0.9f;
+        // bigas is washed three times: swish, pour off the cloudy water, again
+        public const int RiceWashes = 3;
+        int riceWash;
+        public int RiceWash => riceWash;
 
         static readonly Dictionary<string, Texture2D> washPics = new Dictionary<string, Texture2D>();
         static Texture2D WashPic(string n)
@@ -81,6 +85,7 @@ namespace Carinderia
             washFinishedAt = -1f;   // left over from the last dish wash it shut every later chore (wipe, sweep, rice) at once
             choreRinsing = false;
             choreRinse = 0f;
+            riceWash = 0;
             choreSince = Time.unscaledTime;
             choreDragging = false;
             NewChoreSpots();
@@ -191,7 +196,7 @@ namespace Carinderia
                     foreach (var spot in choreSpots) cloudy += spot.z;
                     cloudy /= choreSpots.Count;
                 }
-                Layer(pot, WashPic("rice_cloudy"), cloudy);
+                Layer(pot, WashPic("rice_cloudy"), cloudy * (1f - 0.22f * riceWash));   // each water is a little clearer
                 if (choreRinsing) Layer(pot, WashPic("rice_water"), Mathf.Clamp01(choreRinse / RinseSeconds));
             }
             else if (choreKind == ChoreKind.Table)
@@ -315,7 +320,8 @@ namespace Carinderia
                     if (ChoreDirtGone)
                     {
                         choreDragging = false;
-                        if (twoStep) { choreRinsing = true; choreRinse = 0f; Sfx.Play("serve", 0.5f); }
+                        if (rice && ++riceWash < RiceWashes) { NewChoreSpots(); Sfx.Play("pour"); }   // fresh water, wash again
+                        else if (twoStep) { choreRinsing = true; choreRinse = 0f; Sfx.Play("serve", 0.5f); }
                         else { Sfx.Play("clean"); FinishOtherChore(); return; }
                     }
                 }
@@ -408,11 +414,11 @@ namespace Carinderia
             float pct = choreSpots.Count > 0 ? 1f - left / choreSpots.Count : 1f;
             var pb = new Rect(x, y, lw, 30f);
             GUI.Box(pb, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 15f, 15));
-            float fill = twoStep && choreRinsing ? 1f : pct;
+            float fill = twoStep && choreRinsing ? 1f : rice ? (riceWash + pct) / RiceWashes : pct;
             GUI.Box(new Rect(pb.x, pb.y, Mathf.Max(30f, pb.width * fill), pb.height), GUIContent.none, UiKit.Slice(UiKit.Teal, 15f, 15));
             string step = washFinishedAt > 0f ? Lang.T("Malinis lahat!", "All clean!")
                         : plate ? (choreRinsing ? Lang.T("2. Banlawan sa gripo", "2. Rinse under the faucet") : Lang.T("1. Kuskusin ang dumi gamit ang espongha", "1. Scrub the dirt off with the sponge"))
-                        : rice ? (choreRinsing ? Lang.T("2. Lagyan ng tubig hanggang sa guhit", "2. Add water up to the line") : Lang.T("1. Hugasan ang bigas (kuskusin ang malabong tubig)", "1. Wash the rice (swish the cloudy water)"))
+                        : rice ? (choreRinsing ? Lang.T("2. Lagyan ng tubig hanggang sa guhit", "2. Add water up to the line") : Lang.T("1. Hugasan ang bigas, hugas ", "1. Wash the rice, wash ") + Mathf.Min(riceWash + 1, RiceWashes) + Lang.T(" ng ", " of ") + RiceWashes)
                         : choreKind == ChoreKind.Table ? Lang.T("Punasan ang mantsa at kanin gamit ang basahan", "Wipe the stains and rice off with the rag")
                         : Lang.T("Walisin ang kalat papunta sa pandakot", "Sweep the mess into the dustpan");
             GUI.Label(pb, step, UiKit.Label(19, Color.white, TextAnchor.MiddleCenter, true));
