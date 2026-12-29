@@ -604,6 +604,7 @@ namespace Carinderia
             if (feedbackOpen) return true;
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
             if (closeEarlyPrompt) return true;
+            if (ActiveModal == Modal.None && TakeoutChipRect(VWNow).Contains(gui)) return true;
             if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || (CanCloseEarly && LeftSlot(2).Contains(gui)) || (ShowWashButton && LeftSlot(3).Contains(gui))) return true;
             if (TapOnTutorialCard(gui) || TapOnWorldButton(gui) || TapOnJobs(gui) || TapOnSukiPanel(gui)) return true;
             return settingsOpen && SettingsPanelRect.Contains(gui);

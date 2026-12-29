@@ -241,14 +241,16 @@ namespace Carinderia
         void DrawTakeoutChip(float w)
         {
             if (takeout == null || !takeout.accepted || takeout.pickedUp || ActiveModal != Modal.None) return;
-            var r = new Rect(w / 2f - 230f, M + TopH + 14f, 460f, 58f);
+            var r = TakeoutChipRect(w);
             string t = Lang.T("Takeout ", "Takeout ") + takeout.packed + "/" + takeout.packs + "  ·  " + ClockAt(takeout.dueElapsed);
             GUI.Box(new Rect(r.x, r.y, r.width - 150f, r.height), t, UiKit.Button(UiKit.Blue, 19));
             if (takeout.packed < takeout.packs && GUI.Button(new Rect(r.xMax - 140f, r.y, 140f, r.height), Lang.T("I-pack", "Pack"), UiKit.Button(UiKit.Green, 22)))
                 OpenPacking();
         }
 
-        Rect TakeoutChipRect(float w) => takeout != null && takeout.accepted && !takeout.pickedUp ? new Rect(w / 2f - 230f, M + TopH + 14f, 460f, 58f) : Rect.zero;
+        /// <summary>Under the goal and jobs pills (they sit in the row just below the top bar).</summary>
+        Rect TakeoutChipRect(float w) => takeout != null && takeout.accepted && !takeout.pickedUp ? new Rect(w / 2f - 230f, M + TopH + 50f, 460f, 58f) : Rect.zero;
+        float BelowTakeoutChip => TakeoutChipRect(0f) == Rect.zero ? 0f : 36f;   // the warnings move down to clear it
 
         // ================================================================== kuwaderno + ipon
         public static readonly (string fil, string en, int cost)[] IponGoals =
@@ -428,12 +430,12 @@ namespace Carinderia
                 GUI.DrawTexture(new Rect(0f, 0f, w, VirtualHeight), Solid(new Color(0.05f, 0.04f, 0.08f, 0.22f)));
                 string b = Data.powerCut ? Lang.T("PUTOL ANG KURYENTE - bayaran ang bill", "POWER CUT - pay the bill")
                                          : Lang.T("BROWNOUT! Walang electric fan - mainit, mainipin ang customer", "BROWNOUT! No fans - customers get impatient");
-                GUI.Box(new Rect(w / 2f - 330f, M + TopH + 80f, 660f, 44f), b, UiKit.Button(new Color(0.25f, 0.22f, 0.3f), 18));
+                GUI.Box(new Rect(w / 2f - 330f, M + TopH + 80f + BelowTakeoutChip, 660f, 44f), b, UiKit.Button(new Color(0.25f, 0.22f, 0.3f), 18));
             }
             if (InspectionComing && ActiveModal == Modal.None)
             {
                 int s = Mathf.CeilToInt(Mathf.Max(0f, inspectionDue - Time.time));
-                GUI.Box(new Rect(w / 2f - 330f, M + TopH + 130f, 660f, 50f),
+                GUI.Box(new Rect(w / 2f - 330f, M + TopH + 130f + BelowTakeoutChip, 660f, 50f),
                         Lang.T("Inspektor ng barangay sa " + s + "s - linisin ang mesa, sahig at lababo!", "Barangay inspector in " + s + "s - clean tables, floor and sink!"),
                         UiKit.Button(UiKit.Red, 20));
             }
