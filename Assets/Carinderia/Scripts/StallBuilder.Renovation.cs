@@ -44,7 +44,10 @@ namespace Carinderia
                 RenoPanel(t, new Vector3(-3.8f, 0f, (-3.8f + g0) / 2f), new Vector3(0.03f, 0f, g0 + 3.8f));
                 RenoPanel(t, new Vector3(-3.8f, 0f, (g1 + 3.8f) / 2f), new Vector3(0.03f, 0f, 3.8f - g1));
             }
-            RenoPanel(t, new Vector3(3.8f, 0f, 0f), new Vector3(0.03f, 0f, 7.6f));      // right wall
+            // right wall, with a gap for the doorway into the extension (filled until it's built)
+            RenoPanel(t, new Vector3(3.8f, 0f, (-3.8f + PassZ0) / 2f), new Vector3(0.03f, 0f, PassZ0 + 3.8f));
+            RenoPanel(t, new Vector3(3.8f, 0f, (PassZ1 + 3.8f) / 2f), new Vector3(0.03f, 0f, 3.8f - PassZ1));
+            RenoPanel(PassFillGroup(t).transform, new Vector3(3.8f, 0f, (PassZ0 + PassZ1) / 2f), new Vector3(0.03f, 0f, PassZ1 - PassZ0));
 
             // Window on the back wall, between the menu board and the clock (above the stoves).
             ABox("Window frame", new Vector3(0.15f, 1.95f, 3.83f), new Vector3(1.34f, 0.84f, 0.04f), RenoRail, t);

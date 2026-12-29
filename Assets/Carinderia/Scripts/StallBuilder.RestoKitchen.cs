@@ -19,7 +19,7 @@ namespace Carinderia
     public partial class StallBuilder
     {
         // set in BuildWithModels / BuildAnnex
-        GameObject displayCounterModel, kitRightTable, kitYourStove, kitTank, kitStoveB, kitRicePot, kitB1, kitB2;
+        GameObject displayCounterModel, kitRightTable, kitYourStove, kitTank, kitRicePot, kitB1, kitB2;
         GameObject annexKitTable, annexKitStove, annexKitTank;
         readonly List<GameObject> annexKitShelf = new List<GameObject>();
         readonly List<GameObject> annexKitBurners = new List<GameObject>();
@@ -36,7 +36,7 @@ namespace Carinderia
 
         void ResetRestoKitchen()
         {
-            displayCounterModel = kitRightTable = kitYourStove = kitTank = kitStoveB = kitRicePot = kitB1 = kitB2 = null;
+            displayCounterModel = kitRightTable = kitYourStove = kitTank = kitRicePot = kitB1 = kitB2 = null;
             annexKitTable = annexKitStove = annexKitTank = null;
             annexKitShelf.Clear(); annexKitBurners.Clear();
             kitOriginal.Clear();
@@ -75,8 +75,7 @@ namespace Carinderia
                 // your table slides right to the wall to make room for the third stove
                 Move(kitRightTable, new Vector3(2.2f, floor, 2.2f));   // spans x 0.6 .. 3.8
                 Move(kitYourStove, new Vector3(1.45f, top, 2.2f));                // rings at x 0.95 and 1.95
-                Move(kitB1, new Vector3(0.95f, potY, 2.24f));
-                Move(kitB2, new Vector3(1.95f, potY, 2.24f));
+                Move(kitB1, new Vector3(1.95f, potY, 2.24f));                      // yours; kitB2 stays on the cook's stove
                 // the gas tank goes behind the stoves (back right corner)
                 Move(kitTank, new Vector3(3.5f, floor, 3.3f));
                 // the rice pot on its own little table by the right wall
@@ -90,14 +89,13 @@ namespace Carinderia
                 bool annexStove = d.kitchenExt && annexKitBurners.Count >= 2;
                 if (annexStove)
                 {
-                    // Kalan 4 on the free ring of the cook's stove, Kalan 5 on the annex stove at the end of the line
-                    Move(annexKitBurners[0], new Vector3(-0.05f, potY, 2.24f));
+                    // Kalan 4 on the free ring of your stove, Kalan 5 on the annex stove at the end of the line
+                    Move(annexKitBurners[0], new Vector3(0.95f, potY, 2.24f));
                     Move(annexKitBurners[1], new Vector3(2.95f, potY, 2.24f));
                     Move(annexKitStove, new Vector3(3.25f, top, 2.2f), new Vector3(1.2f, K, K));   // a narrower stove: rings at x 2.95 and 3.55
                     Move(annexKitTank, new Vector3(3.05f, floor, 3.3f));
                     if (annexKitTable != null) annexKitTable.SetActive(false);                  // the annex is all dining now
                     foreach (var go in annexKitShelf) if (go != null) go.SetActive(false);
-                    if (kitStoveB != null) kitStoveB.SetActive(true);                           // Kalan 4 sits on it
                 }
                 else RestoreAnnexKitchen(d);
                 KitchenEdgeZ = 0.75f;   // the rice table reaches to z ~0.7: tapping it zooms to the kitchen
@@ -120,7 +118,6 @@ namespace Carinderia
             Restore(annexKitTank);
             if (annexKitTable != null) annexKitTable.SetActive(true);
             foreach (var go in annexKitShelf) if (go != null) go.SetActive(true);
-            if (kitStoveB != null) kitStoveB.SetActive(d.burners >= 3);
         }
 
         // ------------------------------------------------------------------ counter

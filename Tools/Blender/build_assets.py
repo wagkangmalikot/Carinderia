@@ -678,13 +678,25 @@ def build_display_counter(mat, coll):
     return ob
 
 
+# The doorway from the dining area to the extension (right wall). Keep in step with StallBuilder.Extension.cs.
+PASS_Y0, PASS_Y1, PASS_TOP = -1.9, -0.9, 2.12
+
+
 def build_stall(mat, coll):
     p = Part()
     p.box((8, 8, 0.12), (0, 0, 0.06), C["concrete"])
     p.box((8, 0.15, 3), (0, 3.925, 1.5), C["wall_cream"])
     for sx in (-1, 1):
-        p.box((0.15, 8, 3), (sx * 3.925, 0, 1.5), C["wall_cream"])
-        p.box((0.21, 7.96, 0.9), (sx * 3.925, 0, 0.45 + 0.12), C["paint_green"])
+        if sx < 0:
+            p.box((0.15, 8, 3), (sx * 3.925, 0, 1.5), C["wall_cream"])
+            p.box((0.21, 7.96, 0.9), (sx * 3.925, 0, 0.45 + 0.12), C["paint_green"])
+        else:   # the dining side has a doorway to the extension, filled by "PassWall" until it's built
+            for y0, y1 in ((-4.0, PASS_Y0), (PASS_Y1, 4.0)):
+                p.box((0.15, y1 - y0, 3), (sx * 3.925, (y0 + y1) / 2, 1.5), C["wall_cream"], rnd=0)
+                a, b = max(y0, -3.98), min(y1, 3.98)
+                p.box((0.21, b - a, 0.9), (sx * 3.925, (a + b) / 2, 0.45 + 0.12), C["paint_green"], rnd=0)
+            p.box((0.15, PASS_Y1 - PASS_Y0, 3 - PASS_TOP), (sx * 3.925, (PASS_Y0 + PASS_Y1) / 2, (3 + PASS_TOP) / 2),
+                  C["wall_cream"], rnd=0)
         p.box((0.18, 0.18, 3), (sx * 3.9, -3.9, 1.5), C["paint_green"])
     p.box((7.62, 0.21, 0.9), (0, 3.925, 0.45 + 0.12), C["paint_green"])
     p.grid(7.7, 16, 0.122, C["floor_cream"], C["floor_tan"])                      # checkered tiles
@@ -719,6 +731,11 @@ def build_stall(mat, coll):
     p.cyl(0.17, 0.5, (-3.45, -3.35, 0.37), C["leaf_dark"], seg=16, r_top=0.19)
     p.cyl(0.2, 0.04, (-3.45, -3.35, 0.64), C["leaf_dark"], seg=16)
     ob = p.to_object("CarinderiaStall", mat, coll=coll)
+
+    fill = Part()
+    fill.box((0.15, PASS_Y1 - PASS_Y0, PASS_TOP), (3.925, (PASS_Y0 + PASS_Y1) / 2, PASS_TOP / 2), C["wall_cream"], rnd=0)
+    fill.box((0.21, PASS_Y1 - PASS_Y0, 0.9), (3.925, (PASS_Y0 + PASS_Y1) / 2, 0.45 + 0.12), C["paint_green"], rnd=0)
+    fill.to_object("PassWall", mat, ob, coll)
 
     roof = Part()
     tilt = (0.08, 0, 0)

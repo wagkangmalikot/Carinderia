@@ -104,7 +104,9 @@ namespace Carinderia
                 RestoWall(t, new Vector3(-3.78f, 0f, (-3.78f + g0) / 2f), new Vector3(0.04f, 0f, g0 + 3.78f));
                 RestoWall(t, new Vector3(-3.78f, 0f, (g1 + 3.78f) / 2f), new Vector3(0.04f, 0f, 3.78f - g1));
             }
-            RestoWall(t, new Vector3(3.78f, 0f, 0f), new Vector3(0.04f, 0f, 7.56f));
+            RestoWall(t, new Vector3(3.78f, 0f, (-3.78f + PassZ0) / 2f), new Vector3(0.04f, 0f, PassZ0 + 3.78f));
+            RestoWall(t, new Vector3(3.78f, 0f, (PassZ1 + 3.78f) / 2f), new Vector3(0.04f, 0f, 3.78f - PassZ1));
+            RestoWall(PassFillGroup(t).transform, new Vector3(3.78f, 0f, (PassZ0 + PassZ1) / 2f), new Vector3(0.04f, 0f, PassZ1 - PassZ0));
 
             // the street front (awning + sign): only in the whole-store view, it would block the close-ups
             restoFront = new GameObject("Restaurant front");
@@ -180,8 +182,8 @@ namespace Carinderia
             Frame(t, new Vector3(-3.74f, 1.65f, -2.3f), true, new Color(0.35f, 0.6f, 0.75f));   // (dining side, not the kitchen)
             Frame(t, new Vector3(-3.74f, 1.65f, -0.6f), true, new Color(0.85f, 0.55f, 0.3f));
             Frame(t, new Vector3(3.74f, 1.65f, -0.4f), true, new Color(0.45f, 0.65f, 0.35f));
-            ABox("Chalkboard", new Vector3(3.74f, 1.7f, -2.0f), new Vector3(0.04f, 0.8f, 1.1f), new Color(0.12f, 0.2f, 0.16f), t);
-            ABox("Chalkboard frame", new Vector3(3.755f, 1.7f, -2.0f), new Vector3(0.03f, 0.88f, 1.18f), RestoGold, t);
+            ABox("Chalkboard", new Vector3(3.74f, 1.7f, -2.8f), new Vector3(0.04f, 0.8f, 1.1f), new Color(0.12f, 0.2f, 0.16f), t);
+            ABox("Chalkboard frame", new Vector3(3.755f, 1.7f, -2.8f), new Vector3(0.03f, 0.88f, 1.18f), RestoGold, t);
             for (int i = 0; i < 5; i++)   // chalk lines (the menu)
                 ABox("Chalk line", new Vector3(3.715f, 1.95f - i * 0.12f, -2.0f - (i % 2) * 0.08f), new Vector3(0.005f, 0.025f, 0.7f - (i % 3) * 0.12f), new Color(0.92f, 0.92f, 0.86f), t);
             Plant(t, new Vector3(-3.5f, 0f, -3.65f));

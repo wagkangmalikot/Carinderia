@@ -272,10 +272,11 @@ namespace Carinderia
             }
             BuildDrinkStation(new Vector3(0f, floor + 0.94f, -2.57f), 1f);
 
+            passFill.Clear();
             // The back of the stall, left to right:
             //   HUGASAN (dishwashing corner): the lababo, walled off from the kitchen by a low partition
-            //   prep table: the sangkalan, and the head cook's stove (the 3rd burner upgrade)
-            //   your table: your stove (2 burners) and the rice pot; the LPG tank at the end
+            //   prep table: the sangkalan, and the head cook's stove (his 2nd pot is the 3rd burner upgrade)
+            //   your table: your stove (your one pot) and the rice pot; the LPG tank at the end
             Vector3 tableScale = new Vector3(2f, 1f, 1.6f);
             ModelLibrary.Spawn("WorkTable", root, new Vector3(-1.0f, floor, 2.2f), 180f, tableScale);   // prep + cook's stove
             kitRightTable = ModelLibrary.Spawn("WorkTable", root, new Vector3(1.6f, floor, 2.2f), 180f, tableScale);    // your stove + rice
@@ -301,14 +302,12 @@ namespace Carinderia
             HasPrepStations = board != null && sink != null;
             Owner = OwnerActor.Create(root);
 
-            gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(0.65f, potY, 2.24f), 0.65f));
-            gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(1.65f, potY, 2.24f), 0.65f));
+            gm.Burners.Add(MakeModelBurner("Kalan 1", new Vector3(1.65f, potY, 2.24f), 0.65f));   // yours
+            gm.Burners.Add(MakeModelBurner("Kalan 2", new Vector3(-0.05f, potY, 2.24f), 0.65f));   // the cook's
             kitB1 = gm.Burners[0].gameObject; kitB2 = gm.Burners[1].gameObject;
             var b3 = MakeModelBurner("Kalan 3", new Vector3(-1.05f, potY, 2.24f), 0.65f);
             gm.Burners.Add(b3);
             thirdBurnerObjects.Add(b3.gameObject);
-            if (stoveB != null) thirdBurnerObjects.Add(stoveB);
-            kitStoveB = stoveB;
             kitFloor = floor; kitTableTop = tableTop; kitPotY = potY;
 
             var riceRoot = new GameObject("Rice pot");

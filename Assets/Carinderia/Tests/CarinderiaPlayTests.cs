@@ -1576,8 +1576,8 @@ namespace Carinderia.Tests
 
             // staff detour around the stall's right wall to reach it
             var legs = gm.Builder.StaffRoute(new Vector3(0f, 0.12f, -1f), seat.position);
-            Assert.AreEqual(4, legs.Count, "around the front of the wall");
-            Assert.IsTrue(legs.Exists(p => p.z < -4f), "passes in front of the wall's end");
+            Assert.AreEqual(4, legs.Count, "through the doorway");
+            Assert.IsTrue(legs.All(p => p.z > -2f), "no longer walks round the front of the wall");
             Assert.AreEqual(0, gm.Builder.StaffRoute(new Vector3(0f, 0.12f, -1f), new Vector3(1f, 0.12f, 0f)).Count, "no detour inside the stall");
             yield return null;
         }

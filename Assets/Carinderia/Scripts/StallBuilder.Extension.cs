@@ -14,8 +14,21 @@ namespace Carinderia
         // Annex footprint in world space: right of the stall wall (outer face x = 4), same back wall line.
         public const float AnnexMinX = 4.0f, AnnexMaxX = 8.0f, AnnexFrontZ = -1.85f, AnnexBackZ = 4.0f;
         public float AnnexDoorX => 5.95f;          // diners walk in here (between the two annex tables)
-        const float StaffPassX = 3.65f;             // staff squeeze past the cashier, inside the stall's right wall
-        const float StaffPassZ = -4.15f;            // ... and around the wall's front end, on the sidewalk
+        const float StaffPassX = 3.65f;             // staff walk up to the doorway, inside the stall's right wall
+        const float StaffPassZ = -4.15f;            // the sidewalk in front of the stall (the restaurant wing's route)
+        // The doorway from the dining area into the extension (build_assets.py cuts it: PASS_Y0/Y1/TOP)
+        const float PassZ0 = -1.9f, PassZ1 = -0.9f, PassTop = 2.12f;
+        const float PassWallX = 3.925f;
+        /// <summary>Wall pieces that fill the doorway until there's an extension behind it.</summary>
+        readonly List<GameObject> passFill = new List<GameObject>();
+
+        GameObject PassFillGroup(Transform parent)
+        {
+            var g = new GameObject("Doorway fill");
+            g.transform.SetParent(parent, false);
+            passFill.Add(g);
+            return g;
+        }
 
         public bool HasAnnexSite { get; private set; }   // only the Blender-model layout has room for it
         public bool KitchenExtShown { get; private set; }
@@ -75,6 +88,15 @@ namespace Carinderia
             var sign = ABox("Annex sign", new Vector3(cx, 2.35f, AnnexBackZ - 0.2f), new Vector3(2.6f, 0.5f, 0.05f), AnnexTarp, shell);
             annexSignText = SignText(sign.transform, 0.04f);
             if (annexSignText != null) signTexts.Add(annexSignText.gameObject);
+
+            // ---- the doorway through the old side wall: a wooden frame round the opening ----
+            var passWall = ModelLibrary.FindDeep(root, "PassWall");
+            if (passWall != null) passFill.Add(passWall.gameObject);
+            var frame = new Color(0.53f, 0.36f, 0.22f);
+            foreach (float z in new[] { PassZ0 - 0.045f, PassZ1 + 0.045f })
+                ABox("Doorway jamb", new Vector3(PassWallX, PassTop / 2f, z), new Vector3(0.22f, PassTop, 0.09f), frame, shell);
+            ABox("Doorway head", new Vector3(PassWallX, PassTop + 0.05f, (PassZ0 + PassZ1) / 2f), new Vector3(0.23f, 0.11f, PassZ1 - PassZ0 + 0.2f), frame, shell);
+            ABox("Doorway sill (ink)", new Vector3(PassWallX, floor + 0.008f, (PassZ0 + PassZ1) / 2f), new Vector3(0.22f, 0.012f, PassZ1 - PassZ0), AnnexTan, shell);
 
             // ---- kitchen extension: second stove (burners 4 and 5), LPG tank, a spice shelf ----
             var kitchen = AnnexGroup("Annex kitchen", annexKitchen);
@@ -138,6 +160,7 @@ namespace Carinderia
             KitchenExtShown = d.kitchenExt;
             DiningExtShown = d.diningExt;
             foreach (var go in annexShell) if (go != null) go.SetActive(any);
+            foreach (var go in passFill) if (go != null) go.SetActive(!any);
             foreach (var go in annexKitchen) if (go != null) go.SetActive(d.kitchenExt);
             foreach (var go in annexDining) if (go != null) go.SetActive(d.diningExt);
             foreach (var go in annexLand) if (go != null) go.SetActive(!any);
@@ -157,7 +180,7 @@ namespace Carinderia
         }
 
         /// <summary>Extra corners a staff member walks through to get between the stall and the annex
-        /// (the stall's right wall is in the way). Empty when no detour is needed.</summary>
+        /// (through the doorway in the stall's right wall). Empty when no detour is needed.</summary>
         public List<Vector3> StaffRoute(Vector3 from, Vector3 to)
         {
             var wing = WingRoute(from, to);   // the restaurant's dining hall / function room (StallBuilder.Wing.cs)
@@ -176,12 +199,13 @@ namespace Carinderia
                 return legs2;
             }
             var legs = new List<Vector3>();
-            if (!DiningExtShown) return legs;
+            if (!DiningExtShown && !KitchenExtShown) return legs;
             bool fromAnnex = from.x > AnnexMinX - 0.05f, toAnnex = to.x > AnnexMinX - 0.05f;
             if (fromAnnex == toAnnex) return legs;
             float y = from.y;
-            var inside = new[] { new Vector3(StaffPassX, y, laneZ), new Vector3(StaffPassX, y, StaffPassZ) };
-            var outside = new[] { new Vector3(AnnexDoorX, y, StaffPassZ), new Vector3(AnnexDoorX, y, laneZ) };
+            float doorZ = (PassZ0 + PassZ1) / 2f;
+            var inside = new[] { new Vector3(StaffPassX, y, laneZ), new Vector3(StaffPassX, y, doorZ) };
+            var outside = new[] { new Vector3(AnnexMinX + 0.4f, y, doorZ), new Vector3(AnnexDoorX, y, laneZ) };
             if (toAnnex) { legs.AddRange(inside); legs.AddRange(outside); }
             else { legs.Add(outside[1]); legs.Add(outside[0]); legs.Add(inside[1]); legs.Add(inside[0]); }
             return legs;
