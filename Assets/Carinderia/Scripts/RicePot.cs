@@ -100,13 +100,15 @@ namespace Carinderia
             cook();
         }
 
-        /// <summary>For the rice cook staff: pot is low (2 cups or less), not cooking, and there is bigas.</summary>
+        public const int StaffCookAtCups = 6;
+
+        /// <summary>For the rice cook staff: the counter is down to 6 cups or less, not cooking, and there is bigas.</summary>
         public bool StaffShouldCook
         {
             get
             {
                 var gm = GameManager.Instance;
-                return gm != null && !cooking && Reserve == 0 && Cups <= (GameManager.RealisticProgress ? 4 : 2) && gm.GetPantry(GameDatabase.RiceIngredientId) > 0
+                return gm != null && !cooking && Reserve == 0 && Cups <= StaffCookAtCups && gm.GetPantry(GameDatabase.RiceIngredientId) > 0
                        && (gm.CurrentPhase == Phase.Prep || gm.CurrentPhase == Phase.Service);
             }
         }

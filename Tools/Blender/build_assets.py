@@ -248,6 +248,49 @@ class Part:
                         segments=ROUND_SEG, profile=0.5, affect="EDGES", clamp_overlap=True)
         return [v for v in self.bm.verts if v not in before]
 
+    def lathe(self, profile, ci, seg=40, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
+        """A turned shape: (radius, z) points from the bottom centre round to the end, spun about Z.
+        Radius 0 at a point closes it (a pole), so a wall drawn up, over the rim and down is one solid shell."""
+        rings, verts = [], []
+        for r, z in profile:
+            if r <= 1e-6:
+                ring = [self.bm.verts.new((0.0, 0.0, z))]
+            else:
+                ring = [self.bm.verts.new((r * math.cos(2 * math.pi * i / seg), r * math.sin(2 * math.pi * i / seg), z))
+                        for i in range(seg)]
+            rings.append(ring)
+            verts += ring
+        for a, b in zip(rings, rings[1:]):
+            for i in range(seg):
+                j = (i + 1) % seg
+                if len(a) == 1:
+                    self.bm.faces.new((a[0], b[j], b[i]))
+                elif len(b) == 1:
+                    self.bm.faces.new((a[i], a[j], b[0]))
+                else:
+                    self.bm.faces.new((a[i], a[j], b[j], b[i]))
+        return self._finish(verts, ci, loc, rot, scale)
+
+    def tube(self, points, r, ci, seg=8):
+        """A round rod bent through the points (loop handles). The ends are capped."""
+        pts = [Vector(q) for q in points]
+        rings, side = [], None
+        for k, c in enumerate(pts):
+            d = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
+            if side is None:
+                side = d.orthogonal().normalized()
+            side = (side - d * side.dot(d)).normalized()
+            up = d.cross(side)
+            rings.append([self.bm.verts.new(c + (side * math.cos(2 * math.pi * i / seg) + up * math.sin(2 * math.pi * i / seg)) * r)
+                          for i in range(seg)])
+        for a, b in zip(rings, rings[1:]):
+            for i in range(seg):
+                j = (i + 1) % seg
+                self.bm.faces.new((a[i], a[j], b[j], b[i]))
+        self.bm.faces.new(list(reversed(rings[0])))
+        self.bm.faces.new(rings[-1])
+        return self._finish([v for ring in rings for v in ring], ci, (0, 0, 0), (0, 0, 0), (1, 1, 1))
+
     def box(self, size, loc, ci, rot=(0, 0, 0), rnd=None):
         verts = bmesh.ops.create_cube(self.bm, size=1.0)["verts"]
         bmesh.ops.scale(self.bm, vec=Vector(size), verts=verts)
@@ -387,39 +430,68 @@ def leg_splay(p, x, y, h, r_bot, r_top, ci, a=0.07):
 
 
 def build_kaldero(mat, coll):
+    """A Filipino aluminium kaldero: rounded belly, thick rolled rim, two riveted loop handles.
+    Inside stays radius ~0.236, floor 0.03, rim 0.24: the game places the food to fit (PotContents.cs)."""
     p = Part()
-    body = p.cyl(0.25, 0.24, (0, 0, 0.12), C["steel"], seg=16)
-    p.hollow(body, 0.012, 0.21)
-    p.cyl(0.253, 0.012, (0, 0, 0.06), C["steel_dark"], seg=16, caps=False)        # base band
+    p.lathe([(0, 0.004), (0.205, 0.004), (0.232, 0.012), (0.249, 0.036), (0.254, 0.07), (0.251, 0.15), (0.246, 0.222),
+             (0.247, 0.229), (0.262, 0.233), (0.265, 0.242), (0.258, 0.249), (0.242, 0.247), (0.237, 0.238),
+             (0.237, 0.046), (0.226, 0.033), (0.20, 0.03), (0, 0.03)], C["steel"])
+    for z, r in ((0.072, 0.2545), (0.205, 0.2482)):   # turned lines in the metal
+        p.lathe([(r - 0.004, z - 0.004), (r + 0.001, z), (r - 0.004, z + 0.004)], C["steel_dark"])
     for sx in (-1, 1):
-        p.box((0.07, 0.035, 0.025), (sx * 0.28, 0, 0.2), C["black"])
-        for dy in (-0.012, 0.012):
-            p.sphere(0.007, (sx * 0.252, dy, 0.2), C["steel_dark"], seg=6, rings=4)   # rivets
+        loop = [(sx * x, y, z) for x, y, z in (
+            (0.244, -0.085, 0.183), (0.275, -0.083, 0.19), (0.302, -0.07, 0.196), (0.316, -0.045, 0.199),
+            (0.319, 0.0, 0.2), (0.316, 0.045, 0.199), (0.302, 0.07, 0.196), (0.275, 0.083, 0.19), (0.244, 0.085, 0.183))]
+        p.tube(loop, 0.011, C["steel_dark"])
+        for dy in (-0.085, 0.085):
+            p.box((0.014, 0.036, 0.04), (sx * 0.249, dy, 0.183), C["steel"])
+            p.sphere(0.007, (sx * 0.257, dy, 0.183), C["steel_dark"], seg=8, rings=4)   # rivets
     ob = p.to_object("Kaldero", mat, coll=coll)
     laman = Part()
-    laman.cyl(0.236, 0.02, (0, 0, 0.17), C["white"], seg=16)  # white so Unity can tint it per dish
+    laman.cyl(0.235, 0.02, (0, 0, 0.17), C["white"], seg=40, rnd=0)  # white so Unity can tint it per dish
     laman.to_object("Laman", mat, ob, coll)  # tint/swap this in Unity per dish
     return ob
 
 
 def build_rice_pot(mat, coll):
+    """An electric rice cooker: coloured drum on a dark base, inner pot, control panel with lamps and the COOK
+    lever on the front, side grips, a power cord. "Kanin" is the rice inside, "Lid" is shown while cooking."""
     p = Part()
-    body = p.cyl(0.22, 0.27, (0, 0, 0.135), C["steel"], seg=16)
-    p.hollow(body, 0.01, 0.24)
-    p.cyl(0.224, 0.025, (0, 0, 0.09), C["steel_dark"], seg=16, caps=False)        # band
-    for sx in (-1, 1):
-        p.box((0.06, 0.04, 0.03), (sx * 0.245, 0, 0.23), C["black"])
+    p.lathe([(0, 0.0), (0.185, 0.0), (0.198, 0.008), (0.198, 0.034), (0, 0.034)], C["black"])          # base
+    p.lathe([(0, 0.03), (0.196, 0.03), (0.218, 0.044), (0.232, 0.08), (0.236, 0.14), (0.232, 0.212), (0.228, 0.236),
+             (0.206, 0.236), (0.202, 0.228), (0.202, 0.075), (0.188, 0.062), (0, 0.062)], C["red"])   # drum
+    p.lathe([(0.229, 0.228), (0.238, 0.234), (0.238, 0.246), (0.232, 0.252), (0.207, 0.252), (0.199, 0.246),
+             (0.199, 0.075), (0.203, 0.075), (0.203, 0.228), (0.229, 0.228)], C["steel"])             # rim + inner pot
+    # control panel on the front (-Y)
+    p.box((0.145, 0.03, 0.12), (0, -0.228, 0.112), C["cream_white"], rnd=0.012)
+    p.box((0.042, 0.012, 0.062), (0, -0.244, 0.108), C["black"], rnd=0.004)                           # lever slot
+    p.box((0.066, 0.026, 0.02), (0, -0.255, 0.126), C["steel_dark"], rnd=0.008)                       # COOK lever
+    for sx, col in ((-1, C["tomato"]), (1, C["green"])):                                              # cook / warm lamps
+        p.sphere(0.012, (sx * 0.045, -0.243, 0.148), col, scale=(1, 0.6, 1), seg=10, rings=5)
+        p.box((0.028, 0.004, 0.007), (sx * 0.045, -0.244, 0.128), C["steel_dark"])
+    for sx in (-1, 1):                                                                                # side grips
+        p.box((0.05, 0.11, 0.028), (sx * 0.248, 0, 0.205), C["black"], rnd=0.012)
+    p.tube([(0, 0.19, 0.05), (0, 0.235, 0.028), (0.02, 0.27, 0.01), (0.09, 0.285, 0.01), (0.15, 0.26, 0.01)],
+           0.009, C["black"])                                                                         # power cord
     ob = p.to_object("RicePot", mat, coll=coll)
 
     rice = Part()
-    rice.sphere(0.205, (0, 0, 0.2), C["rice"], scale=(1, 1, 0.35), seg=14, rings=6, half=True)
+    rice.sphere(0.196, (0, 0, 0.205), C["rice"], scale=(1, 1, 0.3), seg=24, rings=8, half=True)
+    for k in range(48):   # a few grains so it doesn't look like a smooth ball (cheap 10-triangle ones)
+        a, d = k * 2.39996, 0.17 * math.sqrt((k + 0.5) / 48)
+        z = 0.206 + 0.059 * math.sqrt(max(0.0, 1 - (d / 0.196) ** 2))
+        rice.lathe([(0, -0.006), (0.009, 0), (0, 0.006)], C["rice"], seg=5, loc=(d * math.cos(a), d * math.sin(a), z),
+                   rot=(0, 0, a * 3), scale=(1.6, 0.85, 1))
     rice.to_object("Kanin", mat, ob, coll)
 
-    lid = Part()
-    lid.cyl(0.228, 0.045, (0, 0, 0.0225), C["steel"], seg=16, r_top=0.13)
-    lid.cyl(0.03, 0.03, (0, 0, 0.06), C["black"], seg=8)
+    lid = Part()   # origin on the rim
+    lid.lathe([(0, 0.0), (0.234, 0.0), (0.238, 0.01), (0.228, 0.022), (0.19, 0.045), (0.12, 0.063), (0.05, 0.072),
+               (0, 0.073)], C["red"])
+    lid.lathe([(0.229, 0.021), (0.232, 0.027), (0.214, 0.035), (0.21, 0.029)], C["steel"])            # trim ring
+    lid.lathe([(0, 0.07), (0.032, 0.07), (0.026, 0.086), (0.044, 0.098), (0.04, 0.11), (0, 0.113)], C["black"], seg=20)
+    lid.box((0.03, 0.012, 0.012), (0.08, 0.0, 0.069), C["black"])                                     # steam vent
     lid_ob = lid.to_object("Lid", mat, ob, coll)
-    lid_ob.location = (0.0, 0.0, 0.27)
+    lid_ob.location = (0.0, 0.0, 0.25)
     return ob
 
 

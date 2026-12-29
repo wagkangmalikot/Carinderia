@@ -319,7 +319,7 @@ namespace Carinderia
             var lid = ModelLibrary.FindDeep(ricePot.transform, "Lid");
             ModelLibrary.AddBoundsCollider(riceRoot, 1.2f);
             gm.RicePot = riceRoot.AddComponent<RicePot>();
-            gm.RicePot.labelHeight = 0.65f;   // zoomed out uses chips, so labels no longer need staggering
+            gm.RicePot.labelHeight = 0.8f;   // zoomed out uses chips, so labels no longer need staggering
             gm.RicePot.Init(kanin != null ? kanin.GetComponent<Renderer>() : null, lid != null ? lid.gameObject : null);
             kitRicePot = riceRoot.gameObject;
 
