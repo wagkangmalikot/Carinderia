@@ -182,18 +182,17 @@ namespace Carinderia
                 if (washFinishedAt < 0f) Tex(new Rect(center.x - 100f, center.y - 100f, 200f, 200f), WashPic("plate"));
             }
             else if (rice)
-            {   // the kaldero with bigas; the water rises as you pour
-                Tex(new Rect(center.x - 150f, center.y - 150f, 300f, 300f), WashPic("kaldero"));
-                for (int i = 0; i < 28; i++)
-                    Blob(new Vector2(center.x - 80f + Mathf.Repeat(i * 41.3f, 160f), center.y - 10f + Mathf.Repeat(i * 17.7f, 30f)), 9f, new Color(0.98f, 0.97f, 0.9f));
-                if (choreRinsing)
+            {   // the rice cooker's inner pot: cloudy until you've washed it, then clear water up to the line
+                var pot = new Rect(center.x - 170f, center.y - 160f, 340f, 340f);
+                Tex(pot, WashPic("rice_pot"));
+                float cloudy = 0f;
+                if (!choreRinsing && choreSpots.Count > 0)
                 {
-                    float k = Mathf.Clamp01(choreRinse / RinseSeconds);
-                    GUI.color = new Color(0.6f, 0.82f, 1f, 0.55f);
-                    GUI.DrawTexture(new Rect(center.x - 96f, center.y + 18f - k * 40f, 192f, 8f + k * 40f), Solid(Color.white));
-                    GUI.color = Color.white;
-                    GUI.DrawTexture(new Rect(center.x + 96f, center.y - 22f, 16f, 3f), Solid(UiKit.Red));   // the line to fill to
+                    foreach (var spot in choreSpots) cloudy += spot.z;
+                    cloudy /= choreSpots.Count;
                 }
+                Layer(pot, WashPic("rice_cloudy"), cloudy);
+                if (choreRinsing) Layer(pot, WashPic("rice_water"), Mathf.Clamp01(choreRinse / RinseSeconds));
             }
             else if (choreKind == ChoreKind.Table)
             {   // the carinderia table: red-and-white checkered vinyl over the wood, like the 3D ones
@@ -251,9 +250,10 @@ namespace Carinderia
                     var c = new Vector2(center.x + s.x, center.y + s.y);
                     if (choreKind == ChoreKind.Sweep) { DrawLitter(c, i, s.z); continue; }
                     if (choreKind == ChoreKind.Table) { DrawStain(c, i, s.z); continue; }
+                    if (rice) { Puff(c, 62f + (i % 3) * 12f, new Color(1f, 0.99f, 0.93f, 0.9f * s.z)); continue; }   // still cloudy here
                     else
                     {
-                        Color dc = rice ? new Color(0.85f, 0.85f, 0.82f) : choreKind == ChoreKind.Sweep ? new Color(0.55f, 0.4f, 0.25f) : choreKind == ChoreKind.Table ? new Color(0.42f, 0.25f, 0.12f) : new Color(0.55f, 0.36f, 0.2f);
+                        Color dc = choreKind == ChoreKind.Sweep ? new Color(0.55f, 0.4f, 0.25f) : choreKind == ChoreKind.Table ? new Color(0.42f, 0.25f, 0.12f) : new Color(0.55f, 0.36f, 0.2f);
                         float size = (twoStep ? 26f : 38f) + (i % 3) * 10f;
                         Blob(c, size, new Color(dc.r, dc.g, dc.b, 0.85f * s.z));
                         if (choreKind == ChoreKind.Sweep) Blob(c + new Vector2(14f, 8f), size * 0.5f, new Color(dc.r, dc.g, dc.b, 0.85f * s.z));
@@ -328,15 +328,22 @@ namespace Carinderia
             if (washFinishedAt < 0f && !choreRinsing)
             {
                 if (choreKind == ChoreKind.Plate) Tex(new Rect(tp.x - 48f, tp.y - 48f, 96f, 96f), WashPic("sponge"));
-                else if (rice) Blob(tp, 70f, new Color(0.96f, 0.8f, 0.65f, 0.9f));   // your hand swishing the bigas
+                else if (rice) Tex(new Rect(tp.x - 56f, tp.y - 100f, 208f, 208f), WashPic("rice_hand"));   // your hand swishing the bigas
                 else if (choreKind == ChoreKind.Table) DrawRag(tp, t);
                 else DrawWalis(tp, t);
                 if (!showTool)   // a hint: a finger going round
                     GUI.Label(new Rect(stage.x, stage.yMax - 40f, stage.width, 34f), Lang.T("I-drag ang daliri sa dumi!", "Drag your finger over the dirt!"),
                               UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleCenter, true));
             }
+            // rings in the water round your fingers
+            if (rice && choreDragging && !choreRinsing)
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = t * 5f - i * 0.55f;
+                    Puff(tp + new Vector2(Mathf.Cos(a) * 46f, Mathf.Sin(a) * 22f), 26f - i * 3f, new Color(1f, 1f, 1f, 0.7f - i * 0.1f));
+                }
             // bubbles while rubbing a plate
-            if (twoStep && choreDragging)
+            if (plate && choreDragging)
                 for (int i = 0; i < 10; i++)
                 {
                     float life = Mathf.Repeat(t * 1.6f + i / 10f, 1f);
@@ -347,13 +354,24 @@ namespace Carinderia
             if (twoStep && choreRinsing && washFinishedAt < 0f)
             {
                 var faucet = new Rect(center.x - 14f, stage.y + 6f, 28f, 46f);
-                GUI.Box(faucet, GUIContent.none, UiKit.Slice(new Color(0.7f, 0.72f, 0.76f), 8f, 8));
+                if (plate) GUI.Box(faucet, GUIContent.none, UiKit.Slice(new Color(0.7f, 0.72f, 0.76f), 8f, 8));
                 var btn = new Rect(stage.xMax - 330f, stage.y + 110f, 300f, 110f);
                 bool holding = GUI.RepeatButton(btn, GUIContent.none, UiKit.Button(UiKit.Blue, 30));
                 GUI.Label(btn, rice ? Lang.T("Hawakan: LAGYAN NG TUBIG", "Hold: ADD WATER") : Lang.T("Hawakan: BANLAWAN", "Hold: RINSE"),
                           UiKit.Label(rice ? 22 : 26, Color.white, TextAnchor.MiddleCenter, true));
                 if (holding && e.type == EventType.Repaint) choreRinse += Time.unscaledDeltaTime;
-                if (holding)
+                if (rice)
+                {   // the tabo, pouring into the pot while you hold the button
+                    var lip = new Vector2(center.x + 36f, stage.y + 96f);
+                    if (holding)
+                        for (int i = 0; i < 14; i++)
+                        {
+                            float life = Mathf.Repeat(t * 2.5f + i / 14f, 1f);
+                            Puff(new Vector2(lip.x - 34f * life, Mathf.Lerp(lip.y, center.y - 4f, life * life)), 20f - life * 5f, new Color(0.55f, 0.8f, 1f, 0.95f));
+                        }
+                    Tex(new Rect(lip.x - 14f, lip.y - 99f, 150f, 150f), WashPic("rice_tabo"));
+                }
+                else if (holding)
                     for (int i = 0; i < 8; i++)   // the water
                     {
                         float life = Mathf.Repeat(t * 3f + i / 8f, 1f);
@@ -404,6 +422,38 @@ namespace Carinderia
         }
 
         static void Tex(Rect r, Texture2D tex) { if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit); }
+
+        static void Layer(Rect r, Texture2D tex, float alpha)
+        {
+            if (tex == null || alpha <= 0.01f) return;
+            var old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            Tex(r, tex);
+            GUI.color = old;
+        }
+
+        static Texture2D softDot;
+
+        /// <summary>A round blot with soft edges (milky water, ripples, drops).</summary>
+        static void Puff(Vector2 c, float size, Color col)
+        {
+            if (softDot == null)
+            {
+                const int n = 64;
+                softDot = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float d = new Vector2(x + 0.5f - n / 2f, y + 0.5f - n / 2f).magnitude / (n / 2f);
+                        softDot.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01((1f - d) * 2f)));
+                    }
+                softDot.Apply();
+            }
+            var old = GUI.color;
+            GUI.color = col;
+            GUI.DrawTexture(new Rect(c.x - size / 2f, c.y - size / 2f, size, size), softDot);
+            GUI.color = old;
+        }
 
         static void Turn(Vector2 at, float deg) => GUI.matrix = GUI.matrix * Matrix4x4.Translate(at) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, deg)) * Matrix4x4.Translate(-(Vector3)at);
 
