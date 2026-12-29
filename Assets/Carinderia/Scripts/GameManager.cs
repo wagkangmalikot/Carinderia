@@ -158,6 +158,7 @@ namespace Carinderia
         void Start()
         {
             LoadGame();
+            CheckOfflineCoins();   // earned while the game was closed (GameManager.Offline.cs)
             Builder.Build(this);
             Builder.ApplyUpgrades(Data);
             ApplyPlating();   // trays exist now: dress them for each dish's mastery level
@@ -181,6 +182,7 @@ namespace Carinderia
 
         void Update()
         {
+            if (Time.unscaledTime >= offlineNextCheck) CheckOfflineCoins();
             UpdatePower();   // frame rate and screen-awake by what's on screen (GameManager.Battery.cs)
             UpdateMemories();   // scrapbook milestones (GameManager.Scrapbook.cs)
             if (Builder != null && Rig != null) Builder.UpdateForView(Rig.View);   // signboard / sign lettering per view
@@ -276,8 +278,11 @@ namespace Carinderia
         /// </summary>
         public static bool AutoPauseOnAppSwitch = true;
 
+        void OnApplicationQuit() => CheckOfflineCoins();
+
         void OnApplicationPause(bool paused)
         {
+            if (Data != null) CheckOfflineCoins();   // leaving: note the time. Coming back: count the time away.
             // Only save between days. Quitting mid-day restarts that day from the last save.
             if (paused && (CurrentPhase == Phase.Palengke || CurrentPhase == Phase.Upgrades))
                 SaveGame();
@@ -1149,6 +1154,7 @@ namespace Carinderia
 
         void ResetSave()
         {
+            ClearOfflineCoins();
             try
             {
                 if (File.Exists(SavePath)) File.Delete(SavePath);

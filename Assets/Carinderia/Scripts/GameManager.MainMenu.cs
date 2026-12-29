@@ -254,6 +254,7 @@ namespace Carinderia
             if (menuHandbook) { DrawHandbook(w); return; }
             if (ActiveModal == Modal.StaffLook) { DrawStaffLookModal(w); return; }   // "Itsura mo" for a new game
             DrawMenuFloaters(w);
+            if (DrawOfflineClaim(w)) return;   // offline coins waiting (GameManager.Offline.cs)
             if (menuLogo == null) menuLogo = Resources.Load<Texture2D>("CarinderiaUI/menu_logo");
             // The logo gives way so the buttons always fit above the version line (Big text makes the screen shorter).
             float buttonsH = menuSettings ? 3f * 78f : 86f + 16f + 78f + 16f + 68f;

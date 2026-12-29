@@ -2963,6 +2963,28 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T88_OfflineCoins_ClaimedOnce_Capped()
+        {
+            gm.Test_ClearOfflineCoins();   // PlayerPrefs outlive a test run
+            gm.Test_AwayFor(0.2);
+            Assert.AreEqual(0, gm.OfflineCoins, "a short break earns nothing");
+            gm.Test_ClearOfflineCoins();
+            gm.Test_AwayFor(3);
+            Assert.AreEqual(3 * GameManager.OfflinePesosPerHour, gm.OfflineCoins);
+            gm.Test_ClearOfflineCoins();
+            gm.Test_AwayFor(100);
+            Assert.AreEqual(GameManager.OfflineMaxCoins, gm.OfflineCoins, "the pile has a limit");
+            int money = gm.Data.money;
+            Assert.AreEqual(GameManager.OfflineMaxCoins, gm.ClaimOfflineCoins());
+            Assert.AreEqual(money + GameManager.OfflineMaxCoins, gm.Data.money);
+            Assert.AreEqual(0, gm.ClaimOfflineCoins(), "claimed once");
+            gm.Test_AwayFor(-5);   // the phone's clock was set back
+            Assert.AreEqual(0, gm.OfflineCoins);
+            gm.Test_ClearOfflineCoins();
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator T87_Stocker_PacksTakeout()
         {
             gm.Data.money = 5000;
