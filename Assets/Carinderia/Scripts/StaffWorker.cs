@@ -8,7 +8,7 @@ namespace Carinderia
     /// <summary>
     /// A hired helper who does exactly one kind of job, during prep and the lunch rush:
     /// - Cleaner: clears used plates, wipes tables (after the plates are gone), sweeps spills.
-    /// - Stocker: unpacks delivery boxes in the bodega into the pantry.
+    /// - Stocker: unpacks delivery boxes in the bodega into the pantry, and packs takeout orders at the counter.
     /// - Cook (tagasaing): keeps the rice pot going when it runs low and there is bigas.
     /// Walks to the job, works for a moment, then goes back to their spot.
     /// </summary>
@@ -127,7 +127,7 @@ namespace Carinderia
             switch (Role)
             {
                 case StaffRole.Cleaner: return FindCleaningJob(gm);
-                case StaffRole.Stocker: return FindBox(gm);
+                case StaffRole.Stocker: return FindBox(gm) || FindPackingJob(gm);
                 case StaffRole.Waiter: return FindTableJob(gm);
                 case StaffRole.Server: return FindCounterJob(gm);
                 case StaffRole.Cashier: return FindPaymentJob(gm);
@@ -291,6 +291,14 @@ namespace Carinderia
             return found;
         }
 
+        bool FindPackingJob(GameManager gm)
+        {
+            if (!gm.StaffCanPack) return false;
+            Vector3 spot = gm.Builder.PackingSpot;
+            Set(spot, () => gm.StaffPackOne(), () => gm.StaffCanPack, "Place", 2f, spot + Vector3.back);
+            return true;
+        }
+
         bool FindRiceJob(GameManager gm)
         {
             var pot = gm.RicePot;
@@ -382,7 +390,7 @@ namespace Carinderia
             string text = workClip == "Wash" ? Lang.T("Naghuhugas...", "Washing...")
                         : workClip == "Chop" ? Lang.T("Naghihiwa...", "Chopping...")
                         : Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
-                        : Role == StaffRole.Stocker ? Lang.T("Nagtatabi...", "Unpacking...")
+                        : Role == StaffRole.Stocker ? (workClip == "Place" ? Lang.T("Nagpa-pack...", "Packing...") : Lang.T("Nagtatabi...", "Unpacking..."))
                         : Role == StaffRole.Waiter || Role == StaffRole.Server ? Lang.T("Nagsisilbi...", "Serving...")
                         : Role == StaffRole.Cashier ? Lang.T("Nagsusukli...", "Giving change...")
                         : Role == StaffRole.HeadCook ? Lang.T("Nagluluto...", "Cooking...")

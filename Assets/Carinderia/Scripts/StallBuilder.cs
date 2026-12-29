@@ -1260,6 +1260,9 @@ namespace Carinderia
             if (visual != null && visual.childCount > 0) StaffLook.Apply(visual.GetChild(0).gameObject, role, d);
         }
 
+        /// <summary>Behind the display case, beside the server: where the stocker packs takeout.</summary>
+        public Vector3 PackingSpot => StaffHome(StaffRole.Server) + new Vector3(-0.9f, 0f, 0f);
+
         Vector3 StaffHome(StaffRole role)
         {
             switch (role)

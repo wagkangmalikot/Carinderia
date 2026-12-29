@@ -2963,6 +2963,24 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
+        public IEnumerator T87_Stocker_PacksTakeout()
+        {
+            gm.Data.money = 5000;
+            Assert.IsTrue(gm.HireStaff(StaffRole.Stocker));
+            gm.Test_GoToStall();
+            gm.RicePot.GetComponent<Tappable>().Tap();
+            Time.timeScale = 10f;
+            yield return WaitFor(() => gm.RicePot.Cups > 0, 10f, "rice to cook");
+            Time.timeScale = 1f;
+            yield return CookToTray("adobo");
+            gm.RingTakeout();
+            gm.AnswerTakeout(true);
+            Time.timeScale = 5f;
+            yield return WaitFor(() => gm.CurrentTakeout.packed >= 2, 20f, "the stocker to pack boxes");
+            Time.timeScale = 1f;
+        }
+
+        [UnityTest]
         public IEnumerator T15_FullDay_RandomCustomers_AutoCloses()
         {
             gm.Test_GoToStall();

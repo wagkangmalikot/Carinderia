@@ -518,7 +518,9 @@ namespace Carinderia
             if (ActiveModal != Modal.None || openTaskManual) return;   // a hands-on morning job is up
             // A world tap happens when the finger lifts without having dragged (drags move the camera instead).
             if (!TapInput.Pointer(out Vector2 pos, out bool pDown, out _, out bool pUp)) return;
-            if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = !JustClosedModal; }
+            // A press that starts on a button or bubble is never a world tap: a "Zzz" bubble is gone as soon as it's
+            // pressed, and checking only on release then saw empty floor there and zoomed in.
+            if (pDown) { worldPressAt = pos; worldPressTime = Time.unscaledTime; worldPressValid = !JustClosedModal && !TapIsOnHud(ScreenToGui(pos)); }
             if (!pUp || !worldPressValid) return;
             worldPressValid = false;
             if (Rig.WasDrag || (pos - worldPressAt).magnitude > 20f * Mathf.Max(1f, Screen.height / 720f)) return;
@@ -1379,10 +1381,13 @@ namespace Carinderia
             worldButtonsFrame = Time.frameCount;
         }
 
+        static Rect Padded(Rect r) => new Rect(r.x - 8f, r.y - 8f, r.width + 16f, r.height + 22f);
+
         bool TapOnWorldButton(Vector2 gui)
         {
-            foreach (var r in worldButtons) if (r.Contains(gui)) return true;
-            foreach (var r in worldButtonsLast) if (r.Contains(gui)) return true;
+            // padded like the buttons' own press area (they bounce, and fingers are wide)
+            foreach (var r in worldButtons) if (Padded(r).Contains(gui)) return true;
+            foreach (var r in worldButtonsLast) if (Padded(r).Contains(gui)) return true;
             return false;
         }
 

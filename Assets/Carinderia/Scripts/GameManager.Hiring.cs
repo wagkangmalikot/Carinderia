@@ -242,7 +242,7 @@ namespace Carinderia
             switch (r)
             {
                 case StaffRole.Cleaner: return Lang.T("Tagalinis: pinggan, mesa, kalat", "Cleaner: plates, tables, spills");
-                case StaffRole.Stocker: return Lang.T("Taga-bodega: nagtatabi ng delivery", "Stocker: unpacks deliveries");
+                case StaffRole.Stocker: return Lang.T("Taga-bodega: delivery at takeout packing", "Stocker: deliveries and takeout packing");
                 case StaffRole.Waiter: return Lang.T("Weyter: order at hain sa mesa", "Waiter: takes orders, serves tables");
                 case StaffRole.Server: return Lang.T("Taga-hain: naghahain sa counter", "Server: serves at the counter");
                 case StaffRole.Cashier: return Lang.T("Kahera: bayad at sukli", "Cashier: payment and change");

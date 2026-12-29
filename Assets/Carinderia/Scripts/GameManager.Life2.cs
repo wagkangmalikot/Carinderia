@@ -116,13 +116,29 @@ namespace Carinderia
                 Sfx.Play("buy", 0.6f);
                 if (takeout.packed >= takeout.packs)
                 {
+                    // only close the packing screen: the stocker can finish the order while you're cooking
+                    if (takeoutPacking && ActiveModal == Modal.Takeout) ActiveModal = Modal.None;
                     takeoutPacking = false;
-                    ActiveModal = Modal.None;
                     Toast(Lang.T("Naka-pack na lahat! Hintayin ang pick-up.", "All packed! Wait for the pick-up."));
                 }
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Is there a takeout box the stocker can fill now (and you aren't packing it yourself)?</summary>
+        public bool StaffCanPack =>
+            takeout != null && takeout.accepted && !takeout.pickedUp && takeout.packed < takeout.packs
+            && !(takeoutPacking && ActiveModal == Modal.Takeout)
+            && RicePot != null && RicePot.TotalCups > 0
+            && (packStep == 1 || (Trays.TryGetValue(takeout.recipeId, out var t) && t.Servings > 0));
+
+        /// <summary>The stocker fills one box: the ulam (unless you left it in already), then the rice.</summary>
+        public void StaffPackOne()
+        {
+            if (!StaffCanPack) return;
+            if (packStep == 0 && !PackAdd("ulam")) return;
+            PackAdd("rice");
         }
 
         void TakeoutPickup()
