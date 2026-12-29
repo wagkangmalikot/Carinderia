@@ -267,7 +267,7 @@ namespace Carinderia
                 return new Vector2(Mathf.Clamp(p.x, stage.x + 60f, stage.xMax - 60f), Mathf.Clamp(p.y, stage.y + 60f, stage.yMax - 60f));
             return new Vector2(stage.center.x, stage.yMax - 110f);
         }
-        Rect DoneButton(Rect stage) => new Rect(stage.xMax - 190f, stage.y + 14f, 170f, 64f);
+        Rect DoneButton(Rect stage) => new Rect(stage.xMax - 196f, stage.y + 16f, 180f, 66f);   // inside the doneness card
         /// <summary>The ingredient bowls: a row along the bottom of the view, under your avatar.</summary>
         Vector2 BowlPos(Rect stage, int i)
         {
@@ -444,7 +444,7 @@ namespace Carinderia
                 Warn(Lang.T("Huwag haluin - madudurog ang gulay!", "Don't stir - the vegetables get mushy!"), true);
         }
 
-        Rect KnobRect(Rect stage) => new Rect(stage.x + 40f, stage.yMax - 56f, stage.width - 80f, 36f);
+        Rect KnobRect(Rect stage) => new Rect(stage.x + 28f, stage.yMax - 56f, stage.width - 56f, 34f);   // inside the flame card
         float KnobValue(Rect stage, Vector2 m) { var k = KnobRect(stage); return Mathf.Clamp01((m.x - k.x) / k.width); }
 
         string GestureHint(Action a)
@@ -532,7 +532,7 @@ namespace Carinderia
             {   // the mistake / tip, high on the view so it doesn't cover you
                 var st = UiKit.Label(22, Color.white, TextAnchor.MiddleCenter, true);
                 float ww = Mathf.Min(700f, view.width - 40f);
-                var wr = new Rect(view.center.x - ww / 2f, view.y + 84f, ww, 64f);
+                var wr = new Rect(view.center.x - ww / 2f, view.y + (CurrentAction == Action.Brown ? 142f : 84f), ww, 64f);   // under the doneness card
                 GUI.Box(wr, GUIContent.none, UiKit.Slice(stepMissed ? UiKit.Red : UiKit.Blue, 18f, 18, Color.white, 3f));
                 GUI.Label(wr, warn, st);
             }
@@ -545,7 +545,7 @@ namespace Carinderia
                 float pop = 1f + 0.15f * Mathf.Max(0f, 1f - since * 5f);
                 float bw = 300f * pop, bh = 50f * pop;
                 Vector2 pc = PotCenter(view);
-                GUI.Box(new Rect(pc.x - bw / 2f, Mathf.Max(view.y + 8f, pc.y - 150f - bh), bw, bh), lastResult, UiKit.ButtonH(bh, lastHit ? UiKit.Green : UiKit.Red, 22));
+                GUI.Box(new Rect(pc.x - bw / 2f, Mathf.Max(view.y + (CurrentAction == Action.Brown ? 138f : 8f), pc.y - 150f - bh), bw, bh), lastResult, UiKit.ButtonH(bh, lastHit ? UiKit.Green : UiKit.Red, 22));
                 GUI.color = oldc;
             }
 
@@ -554,15 +554,19 @@ namespace Carinderia
             float starS = 32f, starsW = 3 * starS + 2 * 6f;
             if (!done && !ShowingResult)
             {
-                GUI.Box(row, GUIContent.none, UiKit.Slice(new Color(1f, 0.97f, 0.9f, 0.94f), 18f, 18, UiKit.CardEdge, 2f));
-                var pb = new Rect(row.x + 16f, row.y + 12f, row.width - starsW - 48f, 20f);
-                GUI.Box(pb, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 10f, 10));
+                DrawCard(row);
+                var pb = new Rect(row.x + 46f, row.y + 9f, row.width - starsW - 90f, 22f);
+                UiKit.DrawIcon(new Rect(row.x + 16f, row.y + 9f, 22f, 22f), "check", UiKit.DarkGreen);
+                GUI.Box(pb, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 11f, 11));
                 float shown = CurrentAction == Action.Brown ? doneness : CurrentAction == Action.Pour ? pourLevel : progress;
-                GUI.Box(new Rect(pb.x, pb.y, Mathf.Max(20f, pb.width * Mathf.Clamp01(shown)), pb.height), GUIContent.none, UiKit.Slice(UiKit.Green, 10f, 10));
+                if (shown > 0.005f)
+                    GUI.Box(new Rect(pb.x, pb.y, Mathf.Max(22f, pb.width * Mathf.Clamp01(shown)), pb.height), GUIContent.none, UiKit.Slice(UiKit.Green, 11f, 11));
                 float tl = TimeLeft, total = StepTime(CurrentAction);
-                var tb = new Rect(pb.x, pb.yMax + 6f, pb.width, 8f);
-                GUI.Box(tb, GUIContent.none, UiKit.Slice(UiKit.Paper, 4f, 4));
-                GUI.Box(new Rect(tb.x, tb.y, Mathf.Max(8f, tb.width * tl / total), tb.height), GUIContent.none, UiKit.Slice(tl < 2f ? UiKit.Red : UiKit.Orange, 4f, 4));
+                var tb = new Rect(pb.x, pb.yMax + 8f, pb.width - 48f, 12f);
+                UiKit.DrawIcon(new Rect(row.x + 16f, tb.y - 5f, 22f, 22f), "clock", tl < 2f ? UiKit.Red : UiKit.Orange);
+                GUI.Box(tb, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 6f, 6));
+                GUI.Box(new Rect(tb.x, tb.y, Mathf.Max(12f, tb.width * Mathf.Clamp01(tl / total)), tb.height), GUIContent.none, UiKit.Slice(tl < 2f ? UiKit.Red : UiKit.Orange, 6f, 6));
+                GUI.Label(new Rect(tb.xMax + 6f, tb.y - 7f, 44f, 26f), Mathf.CeilToInt(tl) + "s", UiKit.Label(15, tl < 2f ? UiKit.Red : UiKit.Muted, TextAnchor.MiddleRight, true));
                 int misses = step - hits;
                 int starsNow = misses <= 0 ? 3 : misses <= 2 ? 2 : 1;
                 float sx0 = row.xMax - starsW - 16f;
@@ -618,26 +622,7 @@ namespace Carinderia
                     break;
                 case Action.Brown:
                 {
-                    // the doneness bar: raw -> golden (the band) -> burnt
-                    var bar = new Rect(stage.x + 20f, stage.y + 24f, stage.width - 240f, 26f);
-                    GUI.Box(bar, GUIContent.none, UiKit.Slice(new Color(0.95f, 0.9f, 0.75f), 13f, 13));
-                    GUI.Box(new Rect(bar.x + bar.width * Cur.lo, bar.y, bar.width * (Cur.hi - Cur.lo), bar.height), GUIContent.none, UiKit.Slice(new Color(0.95f, 0.7f, 0.2f), 10f, 10));
-                    GUI.Box(new Rect(bar.x + bar.width * Cur.hi, bar.y, bar.width * (1f - Cur.hi), bar.height), GUIContent.none, UiKit.Slice(new Color(0.35f, 0.2f, 0.1f), 10f, 10));
-                    float mx = bar.x + bar.width * doneness;
-                    GUI.Box(new Rect(mx - 6f, bar.y - 6f, 12f, bar.height + 12f), GUIContent.none, UiKit.Slice(Color.white, 5f, 5, UiKit.Brown, 2f));
-                    bool fast = Time.unscaledTime - lastMoveAt < 0.4f;
-                    var spd = new Rect(bar.xMax + 10f, bar.y - 4f, 120f, bar.height + 8f);
-                    GUI.Box(spd, GUIContent.none, UiKit.Slice(fast ? UiKit.Orange : new Color(0.6f, 0.56f, 0.5f), 14f, 14, Color.white, 2f));
-                    GUI.Label(spd, fast ? Lang.T("x3 bilis!", "x3 faster!") : Lang.T("Mabagal", "Slow"), UiKit.Label(16, Color.white, TextAnchor.MiddleCenter, true));
-                    {   // the status on a solid pill under the marker, so it reads over the food and the pot
-                        string st = doneness < Cur.lo ? Lang.T("Hilaw pa", "Still raw") : doneness <= Cur.hi ? Lang.T("GOLDEN - ngayon na!", "GOLDEN - now!") : Lang.T("Nasusunog!", "Burning!");
-                        Color pill = doneness < Cur.lo ? new Color(0.45f, 0.36f, 0.28f) : doneness <= Cur.hi ? UiKit.Green : UiKit.Red;
-                        var lst = UiKit.Label(20, Color.white, TextAnchor.MiddleCenter, true);
-                        float w = lst.CalcSize(new GUIContent(st)).x + 36f;
-                        var pr = new Rect(Mathf.Clamp(mx - w / 2f, bar.x, bar.xMax - w), bar.yMax + 8f, w, 34f);
-                        GUI.Box(pr, GUIContent.none, UiKit.Slice(pill, 17f, 17, Color.white, 2f));
-                        GUI.Label(pr, st, lst);
-                    }
+                    DrawDoneness(stage);
                     var bt = DoneButton(stage);
                     bool ready = InBand(doneness);
                     GUI.Box(bt, GUIContent.none, UiKit.ButtonH(bt.height, ready ? UiKit.Green : UiKit.Orange, 20));
@@ -648,15 +633,22 @@ namespace Carinderia
                 }
                 case Action.Pour:
                 {
-                    // the measuring line on the side of the pot
-                    var g = new Rect(stage.xMax - 70f, stage.y + 30f, 34f, stage.height - 70f);
-                    GUI.Box(g, GUIContent.none, UiKit.Slice(new Color(0.95f, 0.9f, 0.8f), 12f, 12, UiKit.CardEdge, 2f));
-                    float fill = g.height * Mathf.Clamp01(pourLevel);
-                    GUI.Box(new Rect(g.x + 4f, g.yMax - fill, g.width - 8f, Mathf.Max(0f, fill - 4f)), GUIContent.none,
-                            UiKit.Slice(PourColor(MainIng), 8f, 8));
+                    // the measuring gauge: fill it up into the green, then let go
+                    var card = new Rect(stage.xMax - 176f, stage.y, 176f, Mathf.Min(420f, stage.height - 20f));
+                    DrawCard(card);
+                    GUI.Label(new Rect(card.x, card.y + 10f, card.width, 26f), Lang.T("Sukat", "Measure"), UiKit.Label(18, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                    var g = new Rect(card.center.x - 26f, card.y + 46f, 52f, card.height - 104f);
+                    DrawTrack(g);
                     float y1 = g.yMax - g.height * 0.6f, y2 = g.yMax - g.height * 0.85f;
-                    GUI.Box(new Rect(g.x - 10f, y2, g.width + 20f, y1 - y2), GUIContent.none, UiKit.Slice(new Color(0.4f, 0.8f, 0.4f, 0.35f), 6f, 6));
-                    GUI.Label(new Rect(g.x - 120f, y2 - 4f, 110f, 26f), Lang.T("Hanggang dito", "Up to here"), UiKit.Label(15, UiKit.DarkGreen, TextAnchor.MiddleRight, true));
+                    GUI.Box(new Rect(g.x, y2, g.width, y1 - y2), GUIContent.none, UiKit.Slice(new Color(0.42f, 0.78f, 0.3f, 0.75f), 6f, 6));
+                    float fill = g.height * Mathf.Clamp01(pourLevel);
+                    if (fill > 2f)
+                        GUI.Box(new Rect(g.x + 8f, g.yMax - fill, g.width - 16f, fill), GUIContent.none, UiKit.Slice(PourColor(MainIng), 8f, 8));
+                    foreach (float mark in new[] { y1, y2 })
+                        GUI.Box(new Rect(g.x - 14f, mark - 2f, g.width + 28f, 4f), GUIContent.none, UiKit.Slice(UiKit.DarkGreen, 2f, 2));
+                    bool over = pourLevel > 0.85f, enough = pourLevel >= 0.6f;
+                    DrawPill(card.center.x, card.yMax - 46f, over ? Lang.T("Sobra!", "Too much!") : enough ? Lang.T("Bitaw na!", "Let go!") : Lang.T("Sa berde", "To green"),
+                             over ? UiKit.Red : enough ? UiKit.DarkGreen : UiKit.Blue);
                     if (!pouring && pourLevel < 0.05f)
                         GUI.Label(new Rect(stage.center.x - 200f, stage.y + 10f, 400f, 40f), Lang.T("Pindutin at hawakan", "Press and hold"), hint);
                     break;
@@ -702,22 +694,87 @@ namespace Carinderia
             }
         }
 
+        /// <summary>The browning gauge, on its own card: raw -> golden -> burnt with the zones named, your marker
+        /// and what it means under it; on the right the Done button, with how fast it's cooking under that.</summary>
+        void DrawDoneness(Rect stage)
+        {
+            var card = new Rect(stage.x, stage.y, stage.width, 128f);
+            DrawCard(card);
+
+            var bar = new Rect(card.x + 24f, card.y + 42f, card.width - 248f, 34f);
+            float lo = bar.x + bar.width * Cur.lo, hi = bar.x + bar.width * Cur.hi;
+            var goldColor = new Color(0.98f, 0.68f, 0.13f);
+            var burntColor = new Color(0.36f, 0.2f, 0.11f);
+
+            // the zones' names above them
+            var name = UiKit.Label(17, UiKit.Muted, TextAnchor.MiddleCenter, true);
+            GUI.Label(new Rect(bar.x, card.y + 10f, lo - bar.x, 28f), Lang.T("Hilaw", "Raw"), name);
+            GUI.Label(new Rect((lo + hi) / 2f - 80f, card.y + 10f, 160f, 28f), "Golden", UiKit.Label(19, UiKit.Orange, TextAnchor.MiddleCenter, true));
+            GUI.Label(new Rect(hi, card.y + 10f, bar.xMax - hi, 28f), Lang.T("Sunog", "Burnt"), UiKit.Label(17, burntColor, TextAnchor.MiddleCenter, true));
+
+            // one rounded track, the golden and burnt parts laid on it
+            DrawTrack(bar);
+            GUI.Box(new Rect(hi - 17f, bar.y, bar.xMax - hi + 17f, bar.height), GUIContent.none, UiKit.Slice(burntColor, 17f, 17));
+            GUI.Box(new Rect(lo, bar.y, hi - lo, bar.height), GUIContent.none, UiKit.Slice(goldColor, 6f, 6));
+
+            float mx = Mathf.Lerp(bar.x + 6f, bar.xMax - 6f, Mathf.Clamp01(doneness));
+            GUI.Box(new Rect(mx - 8f, bar.y - 8f, 16f, bar.height + 16f), GUIContent.none, UiKit.Slice(Color.white, 8f, 8, UiKit.Brown, 3f));
+
+            string st = doneness < Cur.lo ? Lang.T("Hilaw pa", "Still raw") : doneness <= Cur.hi ? Lang.T("GOLDEN - ngayon na!", "GOLDEN - now!") : Lang.T("Nasusunog!", "Burning!");
+            Color pill = doneness < Cur.lo ? new Color(0.45f, 0.36f, 0.28f) : doneness <= Cur.hi ? UiKit.Green : UiKit.Red;
+            var lst = UiKit.Label(19, Color.white, TextAnchor.MiddleCenter, true);
+            float pw = lst.CalcSize(new GUIContent(st)).x + 36f;
+            var pr = new Rect(Mathf.Clamp(mx - pw / 2f, bar.x, bar.xMax - pw), bar.yMax + 12f, pw, 32f);
+            GUI.Box(pr, GUIContent.none, UiKit.Slice(pill, 16f, 16, Color.white, 2f));
+            GUI.Label(pr, st, lst);
+
+            var bt = DoneButton(stage);
+            bool fast = Time.unscaledTime - lastMoveAt < 0.4f;
+            var spd = new Rect(bt.x + 20f, bt.yMax + 10f, bt.width - 40f, 28f);
+            GUI.Box(spd, GUIContent.none, UiKit.Slice(fast ? UiKit.Orange : UiKit.Gray, 14f, 14));
+            GUI.Label(spd, fast ? Lang.T("x3 bilis!", "x3 faster!") : Lang.T("Mabagal", "Slow"), UiKit.Label(16, Color.white, TextAnchor.MiddleCenter, true));
+        }
+
+        /// <summary>The flame control, on its own card: what to do on the pill, the green zone to keep it in, your knob.</summary>
         void DrawKnob(Rect stage)
         {
             var k = KnobRect(stage);
-            GUI.Box(k, GUIContent.none, UiKit.Slice(new Color(0.95f, 0.85f, 0.7f), 18f, 18));
-            GUI.Box(new Rect(k.x + k.width * Cur.lo, k.y, k.width * (Cur.hi - Cur.lo), k.height), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.83f, 0.42f), 14f, 14));
-            float hx = k.x + heat * k.width;
+            var card = new Rect(stage.x, k.y - 70f, stage.width, k.height + 90f);
+            DrawCard(card);
             bool high = heat > Cur.hi, low = heat < Cur.lo;
-            GUI.Box(new Rect(hx - 18f, k.y - 8f, 36f, k.height + 16f), GUIContent.none, UiKit.Slice(high ? UiKit.Red : low ? UiKit.Blue : UiKit.Orange, 12f, 12));
+
+            GUI.Label(new Rect(k.x, card.y + 14f, 160f, 32f), Lang.T("Mahina", "Low"), UiKit.Label(18, UiKit.Blue, TextAnchor.MiddleLeft, true));
+            GUI.Label(new Rect(k.xMax - 160f, card.y + 14f, 160f, 32f), Lang.T("Malakas", "High"), UiKit.Label(18, UiKit.Red, TextAnchor.MiddleRight, true));
+
+            DrawTrack(k);
+            float zone = k.x + k.width * Cur.lo, zoneW = k.width * (Cur.hi - Cur.lo);
+            GUI.Box(new Rect(zone, k.y, zoneW, k.height), GUIContent.none, UiKit.Slice(UiKit.Green, 8f, 8));
+            float hx = Mathf.Lerp(k.x + 17f, k.xMax - 17f, Mathf.Clamp01(heat));
+            GUI.Box(new Rect(hx - 17f, k.y - 9f, 34f, k.height + 18f), GUIContent.none,
+                    UiKit.Slice(high ? UiKit.Red : low ? UiKit.Blue : UiKit.Orange, 14f, 14, Color.white, 4f));
+
             string heatText = CurrentAction == Action.Heat
                 ? (low ? Lang.T("Lakasan pa ang apoy", "Turn it up") : Lang.T("Mainit na ang mantika...", "Oil heating up..."))
                 : high ? Lang.T("Masyadong malakas!", "Too hot!") : low ? Lang.T("Mahina ang apoy", "Too low") : Lang.T("Sakto - kumukulo", "Just right - simmering");
-            var heatStyle = UiKit.Label(20, Color.white, TextAnchor.MiddleCenter, true);
-            float tw = heatStyle.CalcSize(new GUIContent(heatText)).x + 32f;
-            var pill = new Rect(k.center.x - tw / 2f, k.y - 46f, tw, 38f);
-            GUI.Box(pill, GUIContent.none, UiKit.Slice(high && CurrentAction != Action.Heat ? UiKit.Red : low ? UiKit.Blue : UiKit.DarkGreen, 19f, 19, Color.white, 3f));
-            GUI.Label(pill, heatText, heatStyle);
+            DrawPill(card.center.x, card.y + 12f, heatText, high && CurrentAction != Action.Heat ? UiKit.Red : low ? UiKit.Blue : UiKit.DarkGreen);
+        }
+
+        // ---- the look every cooking bar shares ----
+        static void DrawCard(Rect r) => GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(1f, 0.97f, 0.9f, 0.96f), 22f, 22, UiKit.Orange, 3f));
+
+        static void DrawTrack(Rect r)
+        {
+            GUI.Box(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), GUIContent.none, UiKit.Slice(UiKit.Wood, 20f, 20));
+            GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(0.96f, 0.89f, 0.7f), 17f, 17));
+        }
+
+        static void DrawPill(float centerX, float y, string text, Color color)
+        {
+            var style = UiKit.Label(19, Color.white, TextAnchor.MiddleCenter, true);
+            float w = style.CalcSize(new GUIContent(text)).x + 36f;
+            var r = new Rect(centerX - w / 2f, y, w, 34f);
+            GUI.Box(r, GUIContent.none, UiKit.Slice(color, 17f, 17, Color.white, 2f));
+            GUI.Label(r, text, style);
         }
 
         void DrawBowl(Vector2 c, string id, float glow)
