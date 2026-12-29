@@ -430,25 +430,22 @@ def leg_splay(p, x, y, h, r_bot, r_top, ci, a=0.07):
 
 
 def build_kaldero(mat, coll):
-    """A Filipino aluminium kaldero: rounded belly, thick rolled rim, two riveted loop handles.
-    Inside stays radius ~0.236, floor 0.03, rim 0.24: the game places the food to fit (PotContents.cs)."""
+    """The cooking pot is a wok (kawali): a round bowl of dark iron, a thin rolled rim, two loop handles.
+    Inside: floor 0.03, rim radius 0.265 at 0.2; the game follows the curve to place the food (PotContents.cs).
+    (Kept the name "Kaldero" so the game finds it.)"""
     p = Part()
-    p.lathe([(0, 0.004), (0.205, 0.004), (0.232, 0.012), (0.249, 0.036), (0.254, 0.07), (0.251, 0.15), (0.246, 0.222),
-             (0.247, 0.229), (0.262, 0.233), (0.265, 0.242), (0.258, 0.249), (0.242, 0.247), (0.237, 0.238),
-             (0.237, 0.046), (0.226, 0.033), (0.20, 0.03), (0, 0.03)], C["steel"])
-    for z, r in ((0.072, 0.2545), (0.205, 0.2482)):   # turned lines in the metal
-        p.lathe([(r - 0.004, z - 0.004), (r + 0.001, z), (r - 0.004, z + 0.004)], C["steel_dark"])
-    for sx in (-1, 1):
-        loop = [(sx * x, y, z) for x, y, z in (
-            (0.244, -0.085, 0.183), (0.275, -0.083, 0.19), (0.302, -0.07, 0.196), (0.316, -0.045, 0.199),
-            (0.319, 0.0, 0.2), (0.316, 0.045, 0.199), (0.302, 0.07, 0.196), (0.275, 0.083, 0.19), (0.244, 0.085, 0.183))]
-        p.tube(loop, 0.011, C["steel_dark"])
-        for dy in (-0.085, 0.085):
-            p.box((0.014, 0.036, 0.04), (sx * 0.249, dy, 0.183), C["steel"])
-            p.sphere(0.007, (sx * 0.257, dy, 0.183), C["steel_dark"], seg=8, rings=4)   # rivets
+    p.lathe([(0, 0.006), (0.085, 0.006), (0.15, 0.022), (0.198, 0.048), (0.236, 0.088), (0.262, 0.136),
+             (0.277, 0.186), (0.286, 0.197), (0.284, 0.208), (0.272, 0.21), (0.262, 0.202), (0.258, 0.19),
+             (0.244, 0.15), (0.22, 0.108), (0.185, 0.072), (0.14, 0.048), (0.08, 0.033), (0, 0.03)], C["steel_dark"], seg=40)
+    p.lathe([(0.272, 0.2105), (0.279, 0.213), (0.285, 0.207)], C["steel"], seg=40)   # the shine on the rim
+    for sy in (-1, 1):   # handles front and back, so woks on neighbouring burners don't touch
+        loop = [(x, sy * y, z) for x, y, z in (
+            (-0.085, 0.262, 0.188), (-0.072, 0.305, 0.205), (-0.04, 0.326, 0.212), (0.0, 0.332, 0.214),
+            (0.04, 0.326, 0.212), (0.072, 0.305, 0.205), (0.085, 0.262, 0.188))]
+        p.tube(loop, 0.012, C["black"])
     ob = p.to_object("Kaldero", mat, coll=coll)
     laman = Part()
-    laman.cyl(0.235, 0.02, (0, 0, 0.17), C["white"], seg=40, rnd=0)  # white so Unity can tint it per dish
+    laman.cyl(0.232, 0.02, (0, 0, 0.12), C["white"], seg=40, rnd=0)  # white so Unity can tint it per dish
     laman.to_object("Laman", mat, ob, coll)  # tint/swap this in Unity per dish
     return ob
 

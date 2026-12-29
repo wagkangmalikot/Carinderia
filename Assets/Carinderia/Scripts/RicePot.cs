@@ -11,9 +11,9 @@ namespace Carinderia
     /// </summary>
     public class RicePot : MonoBehaviour
     {
-        public const float CookTime = 5f;
+        public const float CookTime = 3f;
         /// <summary>Realistic: a kilo takes a while to saing, so start it early (before you run out).</summary>
-        public const float CookTimeRealistic = 25f;
+        public const float CookTimeRealistic = 10f;
         public static float CookSeconds => GameManager.RealisticProgress ? CookTimeRealistic : CookTime;
         /// <summary>Rice on the display cools down (1 = just cooked). Rice kept in the pot stays warm.</summary>
         public float Heat { get; set; }

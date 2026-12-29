@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Carinderia
 {
     /// <summary>
-    /// What's inside the kaldero while you cook (CookingMiniGame), seen up close: real little pieces of each
+    /// What's inside the wok while you cook (CookingMiniGame), seen up close: real little pieces of each
     /// ingredient (minced garlic, pork cubes, liempo slabs, tomato wedges, leaves, saba...), a liquid layer that fills
     /// up and changes colour as oil, water, soy sauce and vinegar go in, and what the heat does to it all:
     /// pieces turn golden and brown (and black if you burn them), oil shimmers and spits, broth bubbles and steams,
@@ -12,8 +12,25 @@ namespace Carinderia
     /// </summary>
     public class PotContents : MonoBehaviour
     {
-        // The kaldero model (scale 2): inner radius ~0.47, floor at 0.06, rim at 0.48 (burner-local).
-        const float Radius = 0.42f, Floor = 0.065f, Rim = 0.46f;
+        // The wok model (scale 2): a round bowl, floor at 0.06, rim radius 0.52 at 0.4 (burner-local).
+        const float Radius = 0.40f, Floor = 0.065f, Rim = 0.39f;
+
+        // the inside of the bowl, as (distance from the middle, height)
+        static readonly float[] BowlR = { 0f, 0.16f, 0.28f, 0.37f, 0.44f, 0.49f, 0.52f };
+        static readonly float[] BowlY = { 0.06f, 0.066f, 0.096f, 0.144f, 0.216f, 0.30f, 0.38f };
+
+        static float Along(float[] from, float[] to, float v)
+        {
+            for (int i = 1; i < from.Length; i++)
+                if (v <= from[i]) return Mathf.Lerp(to[i - 1], to[i], Mathf.InverseLerp(from[i - 1], from[i], v));
+            return to[to.Length - 1];
+        }
+
+        /// <summary>How high the curved bottom is at this distance from the middle.</summary>
+        static float BedAt(float dist) => Along(BowlR, BowlY, dist);
+
+        /// <summary>How wide the bowl is at this height.</summary>
+        static float WidthAt(float height) => Along(BowlY, BowlR, height);
 
         class Piece
         {
@@ -418,10 +435,10 @@ namespace Carinderia
             liquidColor = Color.Lerp(liquidColor, targetColor, dt * 1.5f);
             if (liquid != null)
             {
-                float d = (Radius + 0.04f) * 2f;
+                float d = WidthAt(level) * 2f, half = Mathf.Clamp((level - Floor) / 2f, 0.002f, 0.008f);
                 float wobble = Heat > 0.5f && !oily ? Mathf.Sin(Time.time * 9f) * 0.002f * Heat : 0f;
-                liquid.localScale = new Vector3(d, Mathf.Max(0.002f, (level - Floor) / 2f), d);
-                liquid.localPosition = new Vector3(0f, (level + Floor) / 2f + wobble, 0f);
+                liquid.localScale = new Vector3(d, half, d);
+                liquid.localPosition = new Vector3(0f, level - half + wobble, 0f);
                 liquidR.material.color = liquidColor;
             }
             if (stream != null && stream.gameObject.activeSelf)
@@ -434,8 +451,8 @@ namespace Carinderia
             foreach (var p in pieces)
             {
                 // where it rests: on the bottom, or in the sauce with the top poking out (leaves float on top)
-                float rest = Floor + p.size * 0.45f;
-                if (level > Floor + 0.02f) rest = p.floats ? level + p.size * 0.15f : Mathf.Max(rest, level - p.size * 0.25f);
+                float bed = BedAt(p.dist) + p.size * 0.45f, rest = bed;
+                if (level > Floor + 0.02f) rest = Mathf.Max(bed, p.floats ? level + p.size * 0.15f : level - p.size * 0.25f);
                 Vector3 lp = p.t.localPosition;
                 float y = lp.y;
                 if (p.hop > 0f || p.vy != 0f || y > rest + 0.001f)
@@ -652,7 +669,7 @@ namespace Carinderia
             if (Time.time >= nextFx && Heat > 0.35f && hasLiquid)
             {
                 nextFx = Time.time + Mathf.Lerp(0.25f, 0.04f, Heat);
-                float a = Random.Range(0f, Mathf.PI * 2f), r = Mathf.Sqrt(Random.value) * (Radius - 0.03f);
+                float a = Random.Range(0f, Mathf.PI * 2f), r = Mathf.Sqrt(Random.value) * (Mathf.Min(Radius, WidthAt(Mathf.Max(level, Floor + 0.02f))) - 0.03f);
                 if (broth)
                 {   // a bubble on the surface, and now and then a puff of steam
                     Spawn(new Vector3(Mathf.Cos(a) * r, level + 0.005f, Mathf.Sin(a) * r), Vector3.zero, 0.5f, Color.Lerp(liquidColor, Color.white, 0.35f), 0.03f, PrimitiveType.Sphere);
