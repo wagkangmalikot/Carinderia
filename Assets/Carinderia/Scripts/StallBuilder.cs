@@ -1259,6 +1259,10 @@ namespace Carinderia
             if (visual != null && visual.childCount > 0) StaffLook.Apply(visual.GetChild(0).gameObject, role, d);
         }
 
+        /// <summary>The storage camera cuts away everything near the front wall (CameraRig: near clip), so anyone
+        /// closer to it than this loses their head and chest and looks like they're lying on the floor.</summary>
+        public const float StockerDepth = 1.55f;
+
         /// <summary>Behind the display case, beside the server: where the stocker packs takeout.</summary>
         public Vector3 PackingSpot => StaffHome(StaffRole.Server) + new Vector3(-0.9f, 0f, 0f);
 
@@ -1276,8 +1280,8 @@ namespace Carinderia
                     return UsingModels ? new Vector3(CashierSpot.x, floorY, CashierSpot.z + 0.7f) : new Vector3(3.2f, 0f, -1.2f);
                 case StaffRole.HeadCook:  // in front of the stoves
                     return UsingModels ? new Vector3(-1.0f, floorY, 1.45f) : new Vector3(-2.0f, 0f, 0.8f);
-                case StaffRole.Stocker:   // just inside the bodega door
-                    return new Vector3((StorageMinX + StorageMaxX) / 2f + 0.75f, UsingModels ? floorY : 0f, StorageMinZ + 0.55f);
+                case StaffRole.Stocker:   // in the bodega, far enough in that the storage camera sees all of him
+                    return new Vector3((StorageMinX + StorageMaxX) / 2f + 0.75f, UsingModels ? floorY : 0f, StorageMinZ + StockerDepth);
                 default:                  // in front of the rice pot
                     return RicePotSpot;
             }

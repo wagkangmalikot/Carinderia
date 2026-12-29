@@ -286,7 +286,12 @@ namespace Carinderia
                 if (d >= best) continue;
                 best = d; found = true;
                 var b = box;
-                Set(StandNear(b.transform.position, 0.55f), () => gm.ReceiveBox(b), () => b != null);
+                // behind the box (not in front): near the front wall the storage camera would cut him in half
+                Vector3 spot = StandNear(b.transform.position, 0.55f);
+                spot.x = b.transform.position.x;
+                spot.z = Mathf.Clamp(b.transform.position.z + 0.45f, gm.Builder.StorageMinZ + StallBuilder.StockerDepth,
+                                     gm.Builder.StorageMaxZ - 0.7f);
+                Set(spot, () => gm.ReceiveBox(b), () => b != null, face: b.transform.position);
             }
             return found;
         }
