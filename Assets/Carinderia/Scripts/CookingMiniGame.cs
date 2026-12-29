@@ -102,6 +102,7 @@ namespace Carinderia
             masteryBonus = Mathf.Min(0.12f, (masteryCount / 5) * 0.03f);
             food = b != null ? PotContents.For(b) : null;   // the real food in the pot, up close
             if (food != null) food.Begin();
+            CoachNewCook(masteryCount);
             NextStep();
             GameManager.Instance.ActiveModal = Modal.MiniGame;
         }
@@ -128,6 +129,7 @@ namespace Carinderia
             chopCuts = 0; lastCutAt = -10f; knifeX = -1f;
             chopItems = ChopItems();
             PickBowls();
+            CoachNewStep();
         }
 
         // ---- Add: the right ingredient plus a few that don't go in yet (or at all)
@@ -178,6 +180,7 @@ namespace Carinderia
             if (recipe == null) return;
             if (doneAt >= 0f) { if (Time.unscaledTime - doneAt >= ResultHold) Finish(); return; }
             if (step >= steps.Length) return;
+            if (coachOpen) { stepStart = Time.unscaledTime; return; }   // reading the tip: nothing cooks, no time passes
             float dt = Time.unscaledDeltaTime;
             var a = CurrentAction;
             if (food != null)
@@ -252,6 +255,7 @@ namespace Carinderia
             if (recipe == null) return;
             if (doneAt >= 0f) { if (Time.unscaledTime - doneAt >= ResultMinShow) Finish(); return; }
             stepMissed = false;
+            coachOpen = false;
             CompleteStep(true);
         }
 
@@ -451,19 +455,19 @@ namespace Carinderia
         {
             switch (a)
             {
-                case Action.Chop: return Lang.T("I-swipe PABABA nang paulit-ulit para maghiwa", "Swipe DOWN again and again to chop");
-                case Action.Fry: return Cur != null && Cur.noStir ? Lang.T("I-drag PAKALIWA-PAKANAN - huwag paikutin!", "Drag LEFT-RIGHT to toss - no circles!")
-                                                                  : Lang.T("I-drag PAKALIWA-PAKANAN para igisa", "Drag LEFT-RIGHT to toss the pan");
-                case Action.Stir: return Lang.T("Ikutin ang daliri sa kaldero para haluin", "Drag in CIRCLES in the pot to stir");
-                case Action.Boil: return Cur != null && Cur.noStir ? Lang.T("Apoy sa berde - at huwag galawin ang kaldero!", "Flame in the green - and leave the pot alone!")
-                                                                   : Lang.T("Panatilihin ang apoy sa berde - i-drag ang pihitan", "Keep the flame in the green - drag the knob");
-                case Action.Heat: return Lang.T("Lakasan ang apoy at panatilihin hanggang uminit ang mantika", "Turn the flame up and hold it until the oil is hot");
-                case Action.Brown: return Lang.T("Igalaw ang kawali para bumilis ang luto - \"Tama na!\" kapag golden", "Move the pan to cook it faster - tap \"Done!\" when it's golden");
-                case Action.Pour: return Lang.T("Pindutin at hawakan para magbuhos - bitawan sa guhit", "Press and hold to pour - let go at the line");
-                case Action.Sprinkle: return Lang.T("Iwisik: i-drag PATAAS-PABABA", "Sprinkle: shake UP-DOWN");
-                case Action.Wrap: return Lang.T("I-swipe PATAAS para ibalot", "Swipe UP to roll it");
-                case Action.Skewer: return Lang.T("I-swipe PAKANAN para ituhog", "Swipe RIGHT to skewer");
-                default: return Lang.T("Piliin ang tamang sangkap at i-drag sa kaldero", "Pick the right ingredient and drag it in");
+                case Action.Chop: return Lang.T("I-swipe PABABA nang paulit-ulit", "Swipe DOWN again and again");
+                case Action.Fry: return Cur != null && Cur.noStir ? Lang.T("I-drag kaliwa at kanan. Bawal paikot!", "Drag left and right. No circles!")
+                                                                  : Lang.T("I-drag kaliwa at kanan", "Drag left and right");
+                case Action.Stir: return Lang.T("Gumuhit ng bilog sa kawali", "Draw circles in the wok");
+                case Action.Boil: return Cur != null && Cur.noStir ? Lang.T("I-drag ang pihitan sa berde. Huwag haluin!", "Drag the knob into the green. Don't stir!")
+                                                                   : Lang.T("I-drag ang pihitan sa berde", "Drag the flame knob into the green");
+                case Action.Heat: return Lang.T("I-drag ang pihitan sa berde at hintayin", "Drag the flame knob into the green and wait");
+                case Action.Brown: return Lang.T("Ikutin ang daliri, tapos \"Tama na!\" sa golden", "Move your finger in the wok, tap \"Done!\" at golden");
+                case Action.Pour: return Lang.T("Pindutin nang matagal, bitawan sa berde", "Press and hold, let go in the green");
+                case Action.Sprinkle: return Lang.T("I-drag taas at baba", "Drag up and down");
+                case Action.Wrap: return Lang.T("I-swipe PATAAS", "Swipe UP");
+                case Action.Skewer: return Lang.T("I-swipe PAKANAN", "Swipe RIGHT");
+                default: return Lang.T("Hilahin ang tamang mangkok papunta sa kawali", "Drag the right bowl into the wok");
             }
         }
 
@@ -504,13 +508,25 @@ namespace Carinderia
                       GameManager.FitLabelPublic(UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleCenter, true), instr, strip.width - 36f, 16));
             if (!done)
             {
-                string sub = GestureHint(CurrentAction) + "     " + (step + 1 < steps ? Lang.T("Susunod: ", "Next: ") + this.steps[step + 1] : Lang.T("Huling hakbang na!", "Last step!"));
-                GUI.Label(new Rect(strip.x + 18f, strip.y + 80f, strip.width - 36f, 34f), sub,
-                          GameManager.FitLabelPublic(UiKit.Label(17, UiKit.Orange, TextAnchor.MiddleCenter, true), sub, strip.width - 36f, 12));
+                string how = CoachTitle(CurrentAction) + ":  " + GestureHint(CurrentAction);
+                var pill = new Rect(strip.x + 12f, strip.y + 80f, strip.width - 24f, 36f);
+                GUI.Box(pill, GUIContent.none, UiKit.Slice(UiKit.Orange, 18f, 18));
+                GUI.Label(new Rect(pill.x + 10f, pill.y, pill.width - 20f, pill.height), how,
+                          GameManager.FitLabelPublic(UiKit.Label(21, Color.white, TextAnchor.MiddleCenter, true), how, pill.width - 20f, 12));
+            }
+
+            if (!done && !ShowingResult)
+            {   // what comes after, small and out of the way
+                string next = step + 1 < steps ? Lang.T("Susunod: ", "Next: ") + this.steps[step + 1] : Lang.T("Huling hakbang na!", "Last step!");
+                var st = GameManager.FitLabelPublic(UiKit.Label(15, Color.white, TextAnchor.MiddleCenter, true), next, w - 64f, 11);
+                float nw = Mathf.Min(w - 40f, st.CalcSize(new GUIContent(next)).x + 30f);
+                var nr = new Rect(w / 2f - nw / 2f, GameManager.VirtualHeight - 102f, nw, 26f);
+                GUI.Box(nr, GUIContent.none, UiKit.Slice(new Color(0.25f, 0.15f, 0.08f, 0.75f), 13f, 13));
+                GUI.Label(nr, next, st);
             }
 
             // ---- The stage: the whole 3D view under the strip (your avatar at the kalan in the middle)
-            var view = new Rect(16f, strip.yMax + 8f, w - 32f, GameManager.VirtualHeight - strip.yMax - 8f - 80f);
+            var view = new Rect(16f, strip.yMax + 8f, w - 32f, GameManager.VirtualHeight - strip.yMax - 8f - 108f);
             Rect stage = view;
             if (!done && BoardWork(CurrentAction))
             {   // the sangkalan: a picture card low in the middle, so you still see yourself working above it
@@ -526,7 +542,8 @@ namespace Carinderia
             if (!done && !ShowingResult)
             {
                 DrawGestureOverlay(stage);
-                HandleGesture(stage);
+                if (!coachOpen) HandleGesture(stage);
+                DrawCoachFinger(stage);
             }
             if (t - warnAt < 1.6f && warn.Length > 0)
             {   // the mistake / tip, high on the view so it doesn't cover you
@@ -573,6 +590,8 @@ namespace Carinderia
                 for (int i = 0; i < 3; i++)
                     UiKit.DrawIcon(new Rect(sx0 + i * (starS + 6f), row.y + 14f, starS, starS), "star", i < starsNow ? UiKit.Gold : UiKit.CardEdge);
             }
+
+            if (!done && !ShowingResult) DrawCoachCard(new Rect(16f, strip.yMax + 8f, w - 32f, GameManager.VirtualHeight - strip.yMax - 16f));
 
             // ---- After the last step: the result (tap or wait to continue)
             if (ShowingResult)
@@ -675,7 +694,7 @@ namespace Carinderia
                         if (nt != null) GUI.DrawTexture(new Rect(card.x + 8f, card.y + 6f, 44f, 44f), nt, ScaleMode.ScaleToFit);
                         GUI.Label(new Rect(card.x + 58f, card.y, tw + 14f, card.height), label, cst);
                     }
-                    bool showRight = stepMissed || Time.unscaledTime - stepStart > 4f;   // stuck or wrong: point at it
+                    bool showRight = firstCook || stepMissed || Time.unscaledTime - stepStart > 4f;   // new dish, stuck or wrong: point at it
                     for (int i = 0; i < bowls.Count; i++)
                     {
                         if (i == addHeld) continue;
