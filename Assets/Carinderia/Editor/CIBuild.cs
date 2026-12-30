@@ -103,9 +103,8 @@ namespace Carinderia.EditorTools
                 }
                 else
                 {
-                    PlayerSettings.Android.bundleVersionCode += 1;
-                    int code = PlayerSettings.Android.bundleVersionCode;
-                    string path = $"{dir}/KainNa-{PlayerSettings.bundleVersion}-{code}.aab";
+                    int code = PlayerSettings.Android.bundleVersionCode + 1;   // VersionStamp gives it this number
+                    string path = $"{dir}/KainNa-{MobileSetup.VersionFor(code)}.aab";
                     EditorUserBuildSettings.buildAppBundle = true;
                     EditorUserBuildSettings.development = false;
                     AssetDatabase.SaveAssets();
@@ -123,7 +122,6 @@ namespace Carinderia.EditorTools
                     if (s.result == BuildResult.Succeeded) EditorUtility.RevealInFinder(path);   // opens the folder
                     else
                     {
-                        PlayerSettings.Android.bundleVersionCode -= 1;   // nothing uploaded: reuse the number
                         foreach (var step in report.steps)
                             foreach (var m in step.messages)
                                 if (m.type == LogType.Error || m.type == LogType.Exception) result += "\n" + m.content;

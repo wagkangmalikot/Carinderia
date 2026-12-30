@@ -2,11 +2,29 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Carinderia.EditorTools
 {
+    /// Every build (APK, Google Play, web, or File > Build) gets the next number, so you can tell on the title
+    /// screen which one a phone is running.
+    class VersionStamp : IPreprocessBuildWithReport
+    {
+        public int callbackOrder => 0;
+
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            int build = PlayerSettings.Android.bundleVersionCode + 1;
+            PlayerSettings.Android.bundleVersionCode = build;
+            PlayerSettings.iOS.buildNumber = build.ToString();
+            PlayerSettings.bundleVersion = MobileSetup.VersionFor(build);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Kain Na] Building version " + PlayerSettings.bundleVersion);
+        }
+    }
+
     /// Sets up Player Settings for Android + iOS phone builds and makes sure a
     /// Main scene exists in the build list. Runs once automatically; can be
     /// re-run from the menu: Kain Na > Apply Mobile Settings.
@@ -15,9 +33,10 @@ namespace Carinderia.EditorTools
     {
         public const string BundleId = "com.wagkangmalikot.kainna";
         public const string ScenePath = "Assets/Carinderia/Scenes/Main.unity";
-        /// The version players see in Google Play. Raise it for each public release (1.0.1, 1.1.0 ...); the build
-        /// number (versionCode) goes up by itself on every Google Play build.
-        public const string Version = "1.0.0";
+        /// The first two numbers of the version players see (raise for a big release: 1.1, 2.0). The last number is
+        /// the build number, which goes up by itself on every build (VersionStamp below): 1.0.3, 1.0.4 ...
+        public const string Version = "1.0";
+        public static string VersionFor(int build) => Version + "." + build;
         /// Google Play: new apps and updates must target Android 16 (API 36) since 31 Aug 2026.
         public const int TargetApi = 36;
 
@@ -40,10 +59,10 @@ namespace Carinderia.EditorTools
             // Names
             PlayerSettings.companyName = "wagkangmalikot";
             PlayerSettings.productName = "Kain Na!";
-            PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             if (PlayerSettings.Android.bundleVersionCode < 1) PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.bundleVersion = VersionFor(PlayerSettings.Android.bundleVersionCode);
             if (string.IsNullOrEmpty(PlayerSettings.iOS.buildNumber) || PlayerSettings.iOS.buildNumber == "0")
                 PlayerSettings.iOS.buildNumber = "1";
 
