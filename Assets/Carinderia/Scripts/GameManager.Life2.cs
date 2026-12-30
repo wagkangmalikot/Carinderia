@@ -101,6 +101,12 @@ namespace Carinderia
         public bool PackAdd(string what)
         {
             if (takeout == null || takeout.packed >= takeout.packs) return false;
+            if (!HasTakeoutPack)   // no box to put it in: don't take any food yet
+            {
+                if (takeoutPacking && ActiveModal == Modal.Takeout) { takeoutPacking = false; packDrag = null; ActiveModal = Modal.None; }
+                ShowNoPacks();
+                return false;
+            }
             if (what == "ulam" && packStep == 0)
             {
                 if (!Trays.TryGetValue(takeout.recipeId, out var t) || !t.Take(out _))
@@ -111,7 +117,7 @@ namespace Carinderia
             {
                 if (RicePot == null || !RicePot.TakeCup()) { Sfx.Play("wrong"); Toast(Lang.T("Ubos ang kanin - magsaing pa!", "Out of rice - cook more!")); return false; }
                 packStep = 0;
-                if (RealisticProgress && GetPantry(PackId) > 0) AddPantry(PackId, -1);
+                UsePack();
                 takeout.packed++;
                 Sfx.Play("buy", 0.6f);
                 if (takeout.packed >= takeout.packs)
@@ -129,6 +135,7 @@ namespace Carinderia
         /// <summary>Is there a takeout box the stocker can fill now (and you aren't packing it yourself)?</summary>
         public bool StaffCanPack =>
             takeout != null && takeout.accepted && !takeout.pickedUp && takeout.packed < takeout.packs
+            && HasTakeoutPack
             && !(takeoutPacking && ActiveModal == Modal.Takeout)
             && RicePot != null && RicePot.TotalCups > 0
             && (packStep == 1 || (Trays.TryGetValue(takeout.recipeId, out var t) && t.Servings > 0));

@@ -227,8 +227,9 @@ namespace Carinderia
                 foreach (var id in c.NeededItems)
                 {
                     if (!gm.StaffItemReady(id)) continue;
+                    if (!gm.HasPackFor(c)) { gm.WarnNoPacks(); continue; }
                     var cust = c; var item = id;
-                    Set(home, () => gm.StaffServe(cust, item), () => cust != null && cust.State == CustomerState.Waiting && cust.Needs(item) && gm.StaffItemReady(item),
+                    Set(home, () => gm.StaffServe(cust, item), () => cust != null && cust.State == CustomerState.Waiting && cust.Needs(item) && gm.StaffItemReady(item) && gm.HasPackFor(cust),
                         "Place", 0.9f, cust.transform.position);
                     return true;
                 }

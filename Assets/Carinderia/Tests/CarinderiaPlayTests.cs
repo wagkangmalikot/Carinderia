@@ -2352,6 +2352,23 @@ namespace Carinderia.Tests
             Assert.AreEqual(0, gm.SinkPlates);
             gm.ActiveModal = Modal.None;
 
+            // no packs: a take-out customer can't be served until there's one, and it's used once
+            gm.Trays["adobo"].Add(2, 3);
+            gm.AddPantry(GameManager.PackId, -gm.GetPantry(GameManager.PackId));
+            Customer t = null;
+            yield return SpawnWaitingCustomer(Order(("adobo", 1)), false, x => t = x);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(t);
+            Assert.AreEqual(Modal.NoPacks, gm.ActiveModal, "told to order packs");
+            Assert.IsTrue(t.Needs("adobo"), "nothing handed over");
+            gm.ActiveModal = Modal.None;
+            gm.AddPantry(GameManager.PackId, 1);
+            gm.Select("adobo");
+            gm.ServeSelectedTo(t);
+            Assert.IsTrue(t.Packed);
+            Assert.AreEqual(0, gm.GetPantry(GameManager.PackId), "one pack for this customer");
+            gm.ActiveModal = Modal.None;
+
             // utang: a suki asks "pa-lista", says yes; next visit they pay it back with the new order
             PaymentController.ForceUtangAsk = 1f;
             PaymentController.ForceUtangPayBack = 1f;

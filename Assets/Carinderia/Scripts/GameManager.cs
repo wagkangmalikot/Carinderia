@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno, News, Phone, Bill, Share, NoRice }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno, News, Phone, Bill, Share, NoRice, NoPacks }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -751,6 +751,7 @@ namespace Carinderia
                 Toast("\"" + say + "\"", c);
                 return;
             }
+            if (!HasPackFor(c)) { ShowNoPacks(); return; }
 
             float stars;
             if (SelectedItem == GameDatabase.RiceId)
@@ -774,6 +775,7 @@ namespace Carinderia
                 stars = ServeStarsFor(tray, stars);   // cold food is a star lower
             }
 
+            PackFor(c);
             c.Deliver(SelectedItem, stars);
             CountGoalServe(SelectedItem);
             Sfx.Play("serve");
@@ -969,7 +971,7 @@ namespace Carinderia
                 else message = Lang.T("Walang bakanteng upuan - take-out na lang.", "No free seats - taking it to go.");
             }
             c.Leave(true);
-            Toast(message + UseTakeoutPack(), c);
+            Toast(message + (c.Packed ? "" : UseTakeoutPack()), c);
         }
 
         // ---- Dining cleanup: plates -> wipe table -> sweep floor ----------------------------------
@@ -1528,6 +1530,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.Share) DrawShare(w);
             else if (ActiveModal == Modal.Decor) DrawDecorModal(w);
             else if (ActiveModal == Modal.NoRice) DrawNoRiceModal(w);
+            else if (ActiveModal == Modal.NoPacks) DrawNoPacksModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)

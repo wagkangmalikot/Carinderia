@@ -79,6 +79,65 @@ namespace Carinderia
         public bool HideChange => Data != null && Data.hideChange && !EasyMode;
 
         /// <summary>Food to go: one take-out pack. Returns a complaint to add to the message (or "").</summary>
+        /// <summary>Is there a take-out pack to use? (Casual mode doesn't count them.)</summary>
+        public bool HasTakeoutPack => !RealisticProgress || GetPantry(PackId) > 0;
+
+        /// <summary>A customer who takes the food away: at the counter, not eating at a table.</summary>
+        bool IsTakeoutCustomer(Customer c) => !c.TableService && (!c.WantsDineIn || Builder.Seats.Count == 0);
+
+        /// <summary>Can this customer be handed food? A take-out needs a pack first.</summary>
+        public bool HasPackFor(Customer c) => HasTakeoutPack || c.Packed || !IsTakeoutCustomer(c);
+
+        /// <summary>Put a take-out customer's food in a pack: one per customer, on the first thing they get.</summary>
+        void PackFor(Customer c)
+        {
+            if (!RealisticProgress || c.Packed || !IsTakeoutCustomer(c)) return;
+            UsePack();
+            c.Packed = true;
+        }
+
+        void UsePack()
+        {
+            if (!RealisticProgress) return;
+            AddPantry(PackId, -1);
+            int left = GetPantry(PackId);
+            if (left > 0 && left <= 5) Toast(Lang.T(left + " na lang ang take-out pack - umorder na!", "Only " + left + " take-out packs left - order more!"));
+        }
+
+        float nextPackWarning;
+        /// <summary>The server can't hand over a take-out: say why, but not every frame.</summary>
+        public void WarnNoPacks()
+        {
+            if (Time.time < nextPackWarning) return;
+            nextPackWarning = Time.time + 15f;
+            Toast(Lang.T("Ubos ang take-out pack! Umorder muna.", "No take-out packs! The server can't serve take-outs. Order more."));
+        }
+
+        void ShowNoPacks()
+        {
+            Sfx.Play("wrong");
+            if (TutorialActive || ActiveModal != Modal.None) { Toast(Lang.T("Ubos ang take-out pack! Bumili sa \"Umorder\".", "No take-out packs! Buy some with \"Order\".")); return; }
+            ActiveModal = Modal.NoPacks;
+        }
+
+        void DrawNoPacksModal(float w)
+        {
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
+            Rect r = new Rect(w / 2f - 320f, VirtualHeight / 2f - 170f, 640f, 340f);
+            UiKit.PanelWithHeader(r, Lang.T("Ubos ang take-out pack!", "No more take-out packs!"), null, UiKit.Orange, "box", false);
+            bool coming = PendingOf(PackId) > 0;
+            GUI.Label(new Rect(r.x + 32, r.y + 118, r.width - 64, 90),
+                coming ? Lang.T("Wala nang pambalot, pero may parating na order.", "You can't pack any food, but your order is on the way.")
+                       : Lang.T("Hindi makakapag-take-out nang walang pack. Umorder muna.", "You can't serve take-out without a pack. Order some."), sLabel);
+            if (GUI.Button(new Rect(r.x + 28, r.yMax - 104, 280, 76), Lang.T("Umorder ng pack", "Order packs"), UiKit.Button(UiKit.Green, 26)))
+            {
+                ActiveModal = Modal.None;
+                OpenOrderScreen();
+            }
+            if (GUI.Button(new Rect(r.xMax - 308, r.yMax - 104, 280, 76), Lang.T("Sige", "OK"), UiKit.Button(UiKit.Gray, 26)))
+                ActiveModal = Modal.None;
+        }
+
         string UseTakeoutPack()
         {
             if (!RealisticProgress) return "";

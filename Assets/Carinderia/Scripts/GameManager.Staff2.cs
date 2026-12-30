@@ -48,7 +48,7 @@ namespace Carinderia
         /// <summary>The server hands one item to a customer at the counter. Returns true if it was served.</summary>
         public bool StaffServe(Customer c, string id)
         {
-            if (c == null || CurrentPhase != Phase.Service || c.State != CustomerState.Waiting || !c.Needs(id) || !StaffItemReady(id)) return false;
+            if (c == null || CurrentPhase != Phase.Service || c.State != CustomerState.Waiting || !c.Needs(id) || !StaffItemReady(id) || !HasPackFor(c)) return false;
             float stars;
             if (id == GameDatabase.RiceId)
             {
@@ -67,6 +67,7 @@ namespace Carinderia
                 if (!tray.Take(out stars)) return false;
                 stars = ServeStarsFor(tray, stars);
             }
+            PackFor(c);
             c.Deliver(id, stars);
             CountGoalServe(id);
             Sfx.Play("serve", 0.6f);

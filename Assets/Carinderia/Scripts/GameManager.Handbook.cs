@@ -151,7 +151,7 @@ namespace Carinderia
 "· Malinis na kainan = mas malaking tip. Madumi = take-out na lang sila at bababa ang reputasyon.\n" +
 "· Ikaw mismo ang naglilinis: PUNASAN ang mesa (i-drag ang basahan sa mantsa) at WALISIN ang kalat (i-drag ang walis).\n" +
 "· May bilang ang malinis na PINGGAN. Ang niligpit ay napupunta sa lababo (sa sariling sulok sa likod). Tap ang HUGASAN: kuskusin ang dumi gamit ang espongha, tapos hawakan ang BANLAWAN. Walang malinis na pinggan = take-out na lang ang customer.\n" +
-"· TAKE-OUT: gumagamit ng SUPOT (bilhin sa Order). Walang supot = magrereklamo sila.\n" +
+"· TAKE-OUT: gumagamit ng SUPOT (bilhin sa Order). Walang supot = hindi mo sila mapagsisilbihan, at hindi makakapag-pack ng takeout sa phone.\n" +
 "· Minsan humihingi ang kumakain ng \"Isa pa!\" (kanin o ulam) - dagdag na benta.\n" +
 "· Ang TAGALINIS (staff) ang magliligpit, magpupunas, magwawalis at maghuhugas.",
                 bodyEn =
@@ -160,7 +160,7 @@ namespace Carinderia
 "· A clean dining area = bigger tips. Dirty = they take it to go and your reputation drops.\n" +
 "· You clean by hand: WIPE the table (drag the rag over the stains) and SWEEP the mess (drag the broom).\n" +
 "· You have a set number of clean PLATES. Cleared plates go to the sink (its own corner at the back). Tap WASH: scrub the dirt off with the sponge, then hold RINSE. No clean plates = the customer takes it to go.\n" +
-"· TAKE-OUT uses a PACK (buy them in Order). No packs = they complain.\n" +
+"· TAKE-OUT uses a PACK (buy them in Order). No packs = you can't serve take-out customers or pack phone orders, so keep a stock.\n" +
 "· Diners sometimes ask for \"One more!\" (rice or ulam) - an extra sale.\n" +
 "· A CLEANER (staff) clears, wipes, sweeps and washes for you." },
 

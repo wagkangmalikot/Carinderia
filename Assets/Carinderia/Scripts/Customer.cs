@@ -100,6 +100,8 @@ namespace Carinderia
         /// <summary>Was the dining area clean when they sat down? (bigger dine-in tip)</summary>
         public bool SatAtCleanPlace { get; private set; }
         public void SetDineIn(bool v) => WantsDineIn = v;
+        /// <summary>Their take-out pack is already used (one per customer).</summary>
+        public bool Packed { get; set; }
 
         // ---- Restaurant table service: sit first, order at the table, food is brought, pay at the table ----
         /// <summary>Walked straight to a table (restaurant) instead of lining up at the counter.</summary>
