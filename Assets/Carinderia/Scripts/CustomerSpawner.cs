@@ -279,6 +279,8 @@ namespace Carinderia
             return new Vector3(x, layout.CustomerY, layout.CustomerSlotZ);
         }
 
+        const float LateLunchChance = 0.4f;
+
         /// <summary>Customers only order what you can still serve: food on the trays or cooking right now, minus what
         /// people already in line have asked for. Null when nothing is left.</summary>
         static Dictionary<string, int> GenerateOrder(GameManager gm, bool dineIn = false)
@@ -292,6 +294,14 @@ namespace Carinderia
                 if (n > 0) free[rec.id] = n;
             }
             var drinksLeft = GameDatabase.DrinkIds.Where(d => gm.FreeServings(d) > 0).ToList();
+            if (merienda)
+            {
+                // some still want a late lunch: an order from the ulam left over from tanghalian
+                var ulamLeft = new Dictionary<string, int>();
+                foreach (var rec in gm.UnlockedRecipes)
+                    if (!rec.merienda && gm.FreeServings(rec.id) > 0) ulamLeft[rec.id] = gm.FreeServings(rec.id);
+                if (ulamLeft.Count > 0 && (free.Count == 0 || Random.value < LateLunchChance)) { free = ulamLeft; merienda = false; }
+            }
             if (merienda)
             {
                 if (free.Count == 0 && drinksLeft.Count == 0) return null;

@@ -1479,12 +1479,18 @@ namespace Carinderia.Tests
             }
             gm.Test_SkipToMerienda();
             Assert.IsTrue(gm.IsMerienda, "after 3 PM it's merienda");
-            for (int i = 0; i < 10; i++)
+            yield return null;
+            Assert.IsTrue(gm.TrayOnCounter(gm.Trays["adobo"]), "leftover ulam stays on the counter");
+            bool lateLunch = false, snacks = false;
+            for (int i = 0; i < 200; i++)
             {
                 var o = gm.Spawner.Test_GenerateOrder();
                 if (o == null) continue;
-                Assert.IsFalse(o.ContainsKey("adobo") || o.ContainsKey(GameDatabase.RiceId), "merienda: snacks and drinks only");
+                lateLunch |= o.ContainsKey("adobo");
+                snacks |= o.ContainsKey("bananacue");
+                Assert.IsFalse(o.ContainsKey("adobo") && o.ContainsKey("bananacue"), "a late lunch or a snack, not both");
             }
+            Assert.IsTrue(lateLunch && snacks, "some still buy lunch, the others merienda");
             yield return null;
         }
 

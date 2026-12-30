@@ -250,7 +250,7 @@ namespace Carinderia
                 {
                     announcedMerienda = true;
                     Sfx.Play("bell", 0.7f);
-                    Toast(Lang.T("Merienda na! Ang mga customer ay gusto ng turon, banana cue at inumin.", "Merienda time! Customers now want turon, banana cue and drinks."));
+                    Toast(Lang.T("Merienda na! Turon, banana cue at inumin - may bumibili pa rin ng tirang ulam.", "Merienda time! Snacks and drinks sell now - and some still buy the lunch ulam."));
                 }
                 if (!warnedLastCall && ServiceTimeLeft > 0f && ServiceTimeLeft < 20f)
                 {
@@ -874,15 +874,15 @@ namespace Carinderia
 
         public List<RecipeDef> UnlockedRecipes => GameDatabase.Recipes.Where(r => IsUnlocked(r.id)).ToList();
 
-        /// <summary>Is this tray out on the counter? Only what's for sale now: ulam at lunch, snacks at merienda.
-        /// A tray with food on it, or a pot of it on the stove, always stays out (so cooked food never disappears).</summary>
+        /// <summary>Is this tray out on the counter? Every tray with food on it (tanghalian ulam still sells at
+        /// merienda), plus the empty ones of what's cooked for this time of day while their pot is on.</summary>
         public bool TrayOnCounter(DishTray t)
         {
             if (t == null || t.Recipe == null || !IsUnlocked(t.Recipe.id)) return false;
-            // During service only what sells now is out: ulam at lunch, snacks at merienda (customers don't order the
-            // other kind, so it would just crowd the counter). The food stays in its tray for later.
+            if (t.Servings > 0) return true;
+            // an empty tray: during service only this period's (snacks in the afternoon, ulam before that)
             if (CurrentPhase == Phase.Service && MeriendaToday) return t.Recipe.merienda == MeriendaPeriod;
-            if (t.Servings > 0 || t.Recipe.merienda == IsMerienda) return true;
+            if (t.Recipe.merienda == IsMerienda) return true;
             foreach (var b in Burners)
                 if (b != null && b.Recipe == t.Recipe && (b.State == BurnerState.Cooking || b.State == BurnerState.Done)) return true;
             return false;
@@ -1876,7 +1876,6 @@ namespace Carinderia
                 GUI.Label(new Rect(pad, y + 8f, 220f, 32f), rec.name, name);
                 string infoText = noTime
                     ? (over ? Lang.T("Wala nang customer - hindi na ito mabebenta", "No more customers - this won't sell")
-                            : MeriendaPeriod && !rec.merienda ? Lang.T("Merienda na - hindi na bibili ng ulam", "It's merienda - nobody buys ulam now")
                             : Lang.T("Kulang na ang oras para maibenta ito", "Not enough lunch left to sell this"))
                     : MasteryText(rec.id) + " · " + rec.servingsPerBatch + Lang.T(" order", " plates") + " · " + GameDatabase.Peso(GameDatabase.ItemPrice(rec.id)) + Lang.T(" bawat isa", " each") +
                       (can > 0 ? Lang.T(" · kaya: " + can + " kaldero", " · can cook " + can) : "");

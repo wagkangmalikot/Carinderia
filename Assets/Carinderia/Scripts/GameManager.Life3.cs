@@ -518,7 +518,7 @@ namespace Carinderia
         public bool NightNow => NightToday && CurrentPhase == Phase.Service && ServiceElapsed >= NightStart;
         bool announcedNight;
         /// <summary>Real seconds left to sell ulam today (lunch, plus dinner when open at night).</summary>
-        public float UlamSellLeft => NightToday ? (NightNow ? ServiceTimeLeft : LunchSecondsLeft + NightSeconds) : MeriendaToday ? LunchSecondsLeft : ServiceTimeLeft;
+        public float UlamSellLeft => ServiceTimeLeft;   // ulam sells all day, merienda included
         public float MeriendaSellLeft => NightToday ? Mathf.Max(0f, NightStart - ServiceElapsed) : ServiceTimeLeft;
 
         void UpdateNight()

@@ -1454,7 +1454,7 @@ namespace Carinderia
             float room = gapEdge - farEdge;
             int maxCols = Mathf.Max(1, Mathf.FloorToInt(room / 0.8f));      // narrower than this and the tags get cramped
 
-            int front = Mathf.Min(d, maxCols);                                // front row: as many ulam as fit
+            int front = Mathf.Min(d, Mathf.Max(maxCols, (slots + 1) / 2));     // front row: as many ulam as fit, or half of a full counter
             int back = side.Count + (d - front);
             int cols = Mathf.Max(1, Mathf.Max(front, back));
             float spacing = Mathf.Min(1.15f, room / cols);

@@ -112,7 +112,7 @@ namespace Carinderia
 "· Maling item = sisimangot siya (\"Hindi po ito ang order ko!\"). Lumalabas sa bilog sa ulo nila ang sinasabi nila.\n" +
 "· Mainit ang bagong luto; LUMALAMIG ito sa counter (asul na \"malamig\" ang tag). Malamig na ulam = isang bituin bawas. Magluto ng bago para uminit ang tray. Mas matagal mainit kapag may STEAMER.\n" +
 "· Ang SUKI (Aling Nena, Mang Tonyo...) ay nagsasabing \"Yung dati!\" - tandaan ang paborito nila para sa dagdag na tip.\n" +
-"· Tanghali: ulam lang ang nasa counter. Merienda: merienda lang.",
+"· Nasa counter ang lahat ng may laman. Sa merienda, may bumibili pa rin ng ulam at kanin.",
                 bodyEn =
 "Tap COUNTER to get close to the counter.\n\n" +
 "· The bubble above a customer = their order and their patience (green -> yellow -> red). When patience runs out, they leave.\n" +
@@ -120,7 +120,7 @@ namespace Carinderia
 "· Wrong item = they frown (\"I didn't order that!\"). What customers say shows in a speech bubble over their head.\n" +
 "· New food is hot; it COOLS on the counter (the tag turns blue \"cold\"). Cold ulam = one star less. Cook a fresh batch to warm the tray. With a STEAMER it stays hot longer.\n" +
 "· REGULARS (Aling Nena, Mang Tonyo...) just say \"The usual!\" - remember their favourite for a bigger tip.\n" +
-"· Lunch: only ulam on the counter. Merienda: only merienda." },
+"· Every tray with food stays on the counter. At merienda some customers still buy ulam and rice." },
 
             new HandbookChapter { pic = "money:100",
                 titleFil = "Bayad at sukli", titleEn = "Payment and change",
