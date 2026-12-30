@@ -1209,6 +1209,23 @@ namespace Carinderia
             if (decorLights != null) decorLights.SetActive(d.decorLights && !RestaurantShown);   // coloured bulbs: carinderia, not restaurant
             ArrangeTrays();
             SyncStaff(d);
+            ShowCookPots(d);
+        }
+
+        /// <summary>Realistic: every pot but yours belongs to the head cook, so they're only out once one is hired
+        /// (a pot with food still in it stays until it's taken).</summary>
+        void ShowCookPots(SaveData d)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            for (int i = 1; i < gm.Burners.Count; i++)
+            {
+                var b = gm.Burners[i];
+                if (b == null) continue;
+                bool owned = i == 1 || (i == 2 ? d.burners >= 3 : d.kitchenExt);   // Kalan 2, 3, then the extension's
+                bool cooksHere = !GameManager.RealisticProgress || d.staffHeadCook || b.State != BurnerState.Empty;
+                b.gameObject.SetActive(owned && cooksHere);
+            }
         }
 
         // ---- Staff ----------------------------------------------------------------------------

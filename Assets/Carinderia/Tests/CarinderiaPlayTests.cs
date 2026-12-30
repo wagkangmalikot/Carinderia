@@ -2517,6 +2517,8 @@ namespace Carinderia.Tests
             Assert.IsFalse(gm.IsStaffStove(gm.Burners[0]));
             Assert.IsTrue(gm.IsStaffStove(gm.Burners[1]));
             Assert.IsTrue(gm.IsStaffStove(gm.Burners[2]));
+            Assert.IsFalse(gm.Burners[1].gameObject.activeSelf || gm.Burners[2].gameObject.activeSelf, "no cook hired: only your pot is out");
+            Assert.IsTrue(gm.Burners[0].gameObject.activeSelf);
             gm.OpenRecipePicker(gm.Burners[2]);
             Assert.AreEqual(Modal.None, gm.ActiveModal, "you can't cook on the cook's stove");
             gm.OpenRecipePicker(gm.Burners[0]);
