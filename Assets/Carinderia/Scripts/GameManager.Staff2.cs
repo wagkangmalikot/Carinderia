@@ -309,7 +309,7 @@ namespace Carinderia
             if (openTaskDoing == null || !openTaskActing) return;
             if (openTaskManual) { if (!IsChoreTask(openTaskDoing)) DrawManualOpenTask(w); return; }
             float bw = Mathf.Min(720f, w - 40f);
-            var r = new Rect(w / 2f - bw / 2f, 96f, bw, 86f);
+            var r = new Rect(w / 2f - bw / 2f, 96f, bw, 100f);   // a panel needs ~98 for its corners
             GUI.Box(r, GUIContent.none, UiKit.Panel);
             UiKit.DrawIcon(new Rect(r.x + 18f, r.y + 18f, 50f, 50f), OpenTaskIcon(openTaskDoing), UiKit.Orange);
             GUI.Label(new Rect(r.x + 84f, r.y + 6f, r.width - 100f, 40f), OpenTaskName(openTaskDoing) + "...",

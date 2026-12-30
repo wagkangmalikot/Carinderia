@@ -139,10 +139,10 @@ namespace Carinderia
             if (typed != nameDraft) { CloseKeyboard(ref nameKeyboard); nameDraft = typed; }   // the letters win over a half-open phone keyboard
 
             bool ok = SanitizeStoreName(nameDraft).Length > 0;
-            if (GUI.Button(new Rect(x, r.yMax - 84f, 200f, 64f), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Gray, 22)))
+            if (GUI.Button(new Rect(x, r.yMax - 84f, 200f, 64f), Lang.T("Bumalik", "Back"), UiKit.ButtonSmall(UiKit.Gray, 22)))
             { CloseKeyboard(ref nameKeyboard); menuNewStep = 0; OpenOwnerLook(true); EndFit(fit); return; }
             GUI.enabled = ok;
-            if (GUI.Button(new Rect(r.xMax - 32f - 260f, r.yMax - 84f, 260f, 64f), Lang.T("Simulan!", "Start!"), UiKit.Button(ok ? UiKit.Green : UiKit.Gray, 26)))
+            if (GUI.Button(new Rect(r.xMax - 32f - 260f, r.yMax - 84f, 260f, 64f), Lang.T("Simulan!", "Start!"), UiKit.ButtonSmall(ok ? UiKit.Green : UiKit.Gray, 26)))
             {
                 GUI.enabled = true;
                 CloseKeyboard(ref nameKeyboard);
@@ -174,7 +174,7 @@ namespace Carinderia
                     { menuAgeBand = i; menuNewStep = 2; Sfx.Play("tap"); }
                     y += bh + 12f;
                 }
-                if (GUI.Button(new Rect(x, r.yMax - 72f, 200f, 56f), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Gray, 22)))
+                if (GUI.Button(new Rect(x, r.yMax - 72f, 200f, 56f), Lang.T("Bumalik", "Back"), UiKit.ButtonSmall(UiKit.Gray, 22)))
                 { menuNewStep = 0; Sfx.Play("tap"); }
                 return;
             }
@@ -200,7 +200,7 @@ namespace Carinderia
                     : Lang.T("· Totoong carinderia\n· Ikaw ang magkwenta ng sukli\n· May pa-lista at tawad\n· Mas mahirap, mas masaya!",
                              "· The real carinderia\n· You work out the change\n· Pay-later and haggling\n· Harder, more fun!");
                 GUI.Label(new Rect(c.x + 18f, c.y + 84f, c.width - 36f, 120f), info, UiKit.Label(19, UiKit.Brown, TextAnchor.UpperLeft));
-                if (GUI.Button(new Rect(c.x + 16f, c.yMax - 72f, c.width - 32f, 58f), Lang.T("Ito na!", "Pick this!"), UiKit.Button(easy ? UiKit.Pink : UiKit.Blue, 24)))
+                if (GUI.Button(new Rect(c.x + 16f, c.yMax - 72f, c.width - 32f, 58f), Lang.T("Ito na!", "Pick this!"), UiKit.ButtonSmall(easy ? UiKit.Pink : UiKit.Blue, 24)))
                 {   // last step: dress your avatar, then the game starts (GameManager.StaffLook.cs)
                     newGameEasy = easy;
                     menuNewStep = 0;
@@ -209,7 +209,7 @@ namespace Carinderia
             }
             Card(x, true);
             Card(x + cw + 20f, false);
-            if (GUI.Button(new Rect(x, r.yMax - 72f, 200f, 56f), Lang.T("Bumalik", "Back"), UiKit.Button(UiKit.Gray, 22)))
+            if (GUI.Button(new Rect(x, r.yMax - 72f, 200f, 56f), Lang.T("Bumalik", "Back"), UiKit.ButtonSmall(UiKit.Gray, 22)))
             { menuNewStep = 1; Sfx.Play("tap"); }
         }
 

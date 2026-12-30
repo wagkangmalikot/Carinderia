@@ -1701,7 +1701,7 @@ namespace Carinderia
             float mwPre = UiKit.PillWidth(GameDatabase.Peso(Data.money), true);
             float rightEdge = w - M - TopH - 12f - mwPre - 12f;
             if (RealisticProgress && UtangTotal > 0)
-                rightEdge -= UiKit.Button(UiKit.Red, 18).CalcSize(new GUIContent(Lang.T("Utang ", "Owed ") + GameDatabase.Peso(UtangTotal))).x + 24f + 12f;
+                rightEdge -= UiKit.ButtonSmall(UiKit.Red, 18).CalcSize(new GUIContent(Lang.T("Utang ", "Owed ") + GameDatabase.Peso(UtangTotal))).x + 24f + 12f;
             float leftEdge = phone.xMax + 12f, room = rightEdge - leftEdge - 12f - tw;
             string clock = CurrentPhase == Phase.Service ? "  ·  " + ClockText() : "";
             string extra = (RainToday ? Lang.T("  ·  Maulan", "  ·  Rainy") : "")
@@ -1723,7 +1723,7 @@ namespace Carinderia
             if (RealisticProgress && UtangTotal > 0)
             {   // who owes you: tap for the list
                 string ut = Lang.T("Utang ", "Owed ") + GameDatabase.Peso(UtangTotal);
-                var us = UiKit.Button(UiKit.Red, 18);
+                var us = UiKit.ButtonSmall(UiKit.Red, 18);
                 float uw = us.CalcSize(new GUIContent(ut)).x + 24f;
                 if (GUI.Button(new Rect(w - M - TopH - 12f - mw - 12f - uw, py + 4f, uw, ph - 8f), ut, us) && ActiveModal == Modal.None)
                 { ActiveModal = Modal.Listahan; Sfx.Play("tap"); }

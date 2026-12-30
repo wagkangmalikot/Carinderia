@@ -86,12 +86,12 @@ namespace Carinderia
                     GUI.Label(new Rect(40f, pr.yMax + 16f, w - 80f, 60f), photoMsg, new GUIStyle(UiKit.Label(17, Color.white, TextAnchor.MiddleCenter)) { wordWrap = true });
                 float by = h - 84f, bw = 240f;
 #if UNITY_WEBGL && !UNITY_EDITOR
-                if (GUI.Button(new Rect(w / 2f - bw * 1.5f - 16f, by, bw, 64f), Lang.T("I-share", "Share"), UiKit.Button(UiKit.Green, 22)))
+                if (GUI.Button(new Rect(w / 2f - bw * 1.5f - 16f, by, bw, 64f), Lang.T("I-share", "Share"), UiKit.ButtonSmall(UiKit.Green, 22)))
                     SharePhoto();
 #endif
-                if (GUI.Button(new Rect(w / 2f - bw / 2f, by, bw, 64f), Lang.T("Isa pa!", "Another!"), UiKit.Button(UiKit.Orange, 22)))
+                if (GUI.Button(new Rect(w / 2f - bw / 2f, by, bw, 64f), Lang.T("Isa pa!", "Another!"), UiKit.ButtonSmall(UiKit.Orange, 22)))
                 { Destroy(photoLast); photoLast = null; photoMsg = ""; }
-                if (GUI.Button(new Rect(w / 2f + bw / 2f + 16f, by, bw, 64f), Lang.T("Tapos", "Done"), UiKit.Button(UiKit.Gray, 22)))
+                if (GUI.Button(new Rect(w / 2f + bw / 2f + 16f, by, bw, 64f), Lang.T("Tapos", "Done"), UiKit.ButtonSmall(UiKit.Gray, 22)))
                     ClosePhotoMode();
                 return;
             }

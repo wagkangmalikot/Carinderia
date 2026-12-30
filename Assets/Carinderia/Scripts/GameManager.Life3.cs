@@ -135,7 +135,7 @@ namespace Carinderia
                 if (GUI.Button(tr, GUIContent.none, UiKit.ButtonH(th, c, 20))) { Sfx.Play("tap"); open(); }
                 UiKit.DrawIcon(new Rect(tr.center.x - 26f, tr.y + 16f, 52f, 52f), icon, Color.white);
                 GUI.Label(new Rect(tr.x, tr.yMax - 50f, tr.width, 40f), label, UiKit.Label(21, Color.white, TextAnchor.MiddleCenter, true));
-                if (badge != null) GUI.Box(new Rect(tr.xMax - 90f, tr.y + 6f, 84f, 28f), badge, UiKit.Button(UiKit.Red, 15));
+                if (badge != null) UiKit.Tag(new Rect(tr.xMax - 90f, tr.y + 6f, 84f, 28f), badge, UiKit.Red, 15);
             }
         }
 

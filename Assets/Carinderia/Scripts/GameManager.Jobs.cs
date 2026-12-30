@@ -196,7 +196,7 @@ namespace Carinderia
                 UiKit.DrawIcon(new Rect(tr.center.x - s / 2f, tr.y + 10f, s, s), icon, got ? Color.white : new Color(1f, 1f, 1f, 0.35f));
                 GUI.Label(new Rect(tr.x, tr.yMax - 34f, tr.width, 28f), got ? Lang.T(fil, en) : "?", UiKit.Label(17, Color.white, TextAnchor.MiddleCenter, true));
                 if (Data.stickers[i] > 1)
-                    GUI.Box(new Rect(tr.xMax - 46f, tr.y + 4f, 42f, 26f), "x" + Data.stickers[i], UiKit.Button(UiKit.Red, 14));
+                    UiKit.Tag(new Rect(tr.xMax - 46f, tr.y + 4f, 42f, 26f), "x" + Data.stickers[i], UiKit.Red, 14);
             }
             if (have == 0)
                 GUI.Label(new Rect(a.x, a.yMax - 40f, a.width, 34f), Lang.T("Tapusin ang mga gawain para makakuha ng sticker!", "Finish the daily jobs to get stickers!"),

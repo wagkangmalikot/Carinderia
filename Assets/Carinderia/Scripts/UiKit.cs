@@ -227,6 +227,13 @@ namespace Carinderia
         public static GUIStyle ButtonFor(Rect r, Color fill, int fontSize = 22) => ButtonH(r.height, fill, fontSize);
         public static GUIStyle ButtonH(float height, Color fill, int fontSize = 22) => height < 66f ? ButtonSmall(fill, Mathf.Min(fontSize, 20)) : Button(fill, fontSize);
 
+        /// <summary>A tiny count or "new" tag (too short for a button's corners).</summary>
+        public static void Tag(Rect r, string text, Color fill, int fontSize = 14)
+        {
+            GUI.Box(r, GUIContent.none, Slice(fill, r.height / 2f - 1f, Mathf.FloorToInt(r.height / 2f) - 1));
+            GUI.Label(r, text, Label(fontSize, Color.white, TextAnchor.MiddleCenter, true));
+        }
+
         static float Luma(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
 
         /// <summary>Cream pill (top bar counters, holding / earnings).</summary>

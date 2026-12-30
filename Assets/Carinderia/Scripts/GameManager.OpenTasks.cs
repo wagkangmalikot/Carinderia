@@ -128,7 +128,7 @@ namespace Carinderia
                 UiKit.DrawIcon(new Rect(c.x + 18f, c.y + 18f, 40f, 40f), OpenTaskIcon(id), UiKit.Orange);
                 GUI.Label(new Rect(c.x + 70f, c.y + 8f, c.width - 150f, 40f), OpenTaskName(id), UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleLeft, true));
                 GUI.Label(new Rect(c.x + 70f, c.y + 48f, c.width - 150f, 44f), OpenTaskHint(id), UiKit.Label(19, UiKit.DarkGreen, TextAnchor.MiddleLeft, true));
-                if (GUI.Button(new Rect(c.xMax - 68f, c.y + 24f, 54f, 54f), GUIContent.none, UiKit.Button(UiKit.Gray, 20))) { CancelOpenTask(); return; }
+                if (GUI.Button(new Rect(c.xMax - 68f, c.y + 24f, 54f, 54f), GUIContent.none, UiKit.ButtonSmall(UiKit.Gray, 20))) { CancelOpenTask(); return; }
                 UiKit.DrawIcon(new Rect(c.xMax - 58f, c.y + 34f, 34f, 34f), "close", Color.white);
                 DrawSignTaskWorld(w, c);
                 return;
@@ -138,7 +138,7 @@ namespace Carinderia
             UiKit.DrawIcon(new Rect(r.x + 20f, r.y + 16f, 44f, 44f), OpenTaskIcon(id), UiKit.Orange);
             GUI.Label(new Rect(r.x + 76f, r.y + 10f, r.width - 160f, 40f), OpenTaskName(id), UiKit.Label(25, UiKit.Brown, TextAnchor.MiddleLeft, true));
             GUI.Label(new Rect(r.x + 76f, r.y + 48f, r.width - 160f, 30f), OpenTaskHint(id), UiKit.Label(18, UiKit.Muted, TextAnchor.MiddleLeft));
-            if (GUI.Button(new Rect(r.xMax - 70f, r.y + 14f, 54f, 54f), GUIContent.none, UiKit.Button(UiKit.Gray, 20))) { CancelOpenTask(); return; }
+            if (GUI.Button(new Rect(r.xMax - 70f, r.y + 14f, 54f, 54f), GUIContent.none, UiKit.ButtonSmall(UiKit.Gray, 20))) { CancelOpenTask(); return; }
             UiKit.DrawIcon(new Rect(r.xMax - 60f, r.y + 24f, 34f, 34f), "close", Color.white);
             var area = new Rect(r.x + 20f, r.y + 90f, r.width - 40f, r.height - 106f);
             switch (id)
