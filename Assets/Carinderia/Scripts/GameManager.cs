@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Carinderia
 {
     public enum Phase { Palengke, Prep, Service, Closing, Upgrades }
-    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno, News, Phone, Bill, Share }
+    public enum Modal { None, RecipePicker, MiniGame, Payment, Order, Upgrades, Lender, StaffLook, StoreName, Story, Staff, Decor, Prep, Wash, OpenChecklist, Handbook, Listahan, Interview, Takeout, Kuwaderno, News, Phone, Bill, Share, NoRice }
 
     /// <summary>
     /// Runs one in-game day: Prep -> Service (lunch rush) -> Closing -> Upgrades -> next day.
@@ -1527,6 +1527,7 @@ namespace Carinderia
             else if (ActiveModal == Modal.Bill) DrawBillModal(w);
             else if (ActiveModal == Modal.Share) DrawShare(w);
             else if (ActiveModal == Modal.Decor) DrawDecorModal(w);
+            else if (ActiveModal == Modal.NoRice) DrawNoRiceModal(w);
 
             bool inStall = CurrentPhase == Phase.Prep || CurrentPhase == Phase.Service;
             if (ToastActive && !inStall)
@@ -1597,6 +1598,32 @@ namespace Carinderia
                 OpenFeedback();
             if (GUI.Button(new Rect(x, r.y + (OnlineFeatures ? 514f : 432f), bw, 70f), Lang.T("Gabay (lahat ng detalye)", "Guide (everything)"), UiKit.Button(UiKit.Orange, 22)))
                 OpenHandbook();
+        }
+
+        /// <summary>You tried to cook rice with no bigas left: say so, and offer to order.</summary>
+        public void ShowNoRice()
+        {
+            Sfx.Play("wrong");
+            if (TutorialActive || ActiveModal != Modal.None) { Toast(Lang.T("Walang bigas! Bumili sa \"Umorder\".", "No rice! Buy some with \"Order\".")); return; }
+            ActiveModal = Modal.NoRice;
+        }
+
+        void DrawNoRiceModal(float w)
+        {
+            GUI.Box(new Rect(-2000f, -2000f, 6000f, 6000f), GUIContent.none, UiKit.Slice(new Color(0.24f, 0.16f, 0.1f, 0.55f), 2f, 2));
+            Rect r = new Rect(w / 2f - 320f, VirtualHeight / 2f - 170f, 640f, 340f);
+            UiKit.PanelWithHeader(r, Lang.T("Wala nang bigas!", "No more rice to cook!"), null, UiKit.Orange, "pot", false);
+            bool coming = PendingOf(GameDatabase.RiceIngredientId) > 0;
+            GUI.Label(new Rect(r.x + 32, r.y + 118, r.width - 64, 90),
+                coming ? Lang.T("Ubos na ang bigas, pero may parating na order.", "You're out of rice, but your order is on the way.")
+                       : Lang.T("Ubos na ang bigas. Umorder muna bago magsaing.", "You're out of rice. Order some before you can cook."), sLabel);
+            if (GUI.Button(new Rect(r.x + 28, r.yMax - 104, 280, 76), Lang.T("Umorder ng bigas", "Order rice"), UiKit.Button(UiKit.Green, 26)))
+            {
+                ActiveModal = Modal.None;
+                OpenOrderScreen();
+            }
+            if (GUI.Button(new Rect(r.xMax - 308, r.yMax - 104, 280, 76), Lang.T("Sige", "OK"), UiKit.Button(UiKit.Gray, 26)))
+                ActiveModal = Modal.None;
         }
 
         void DrawQuitPrompt(float w)

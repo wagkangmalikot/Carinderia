@@ -85,8 +85,13 @@ namespace Carinderia
             }
             if (gm.GetPantry(GameDatabase.RiceIngredientId) <= 0)
             {
-                if (Cups > 0) gm.Select(GameDatabase.RiceId);   // nothing to cook: at least pick up rice for serving
-                else gm.Toast(Lang.T("Walang bigas! Bumili sa \"Umorder\".", "No rice! Buy some with \"Order\"."));
+                if (Cups > 0)
+                {   // nothing to cook: at least pick up rice for serving, and say why it isn't cooking
+                    gm.Select(GameDatabase.RiceId);
+                    gm.Toast(Lang.T("Wala nang bigas na isasaing! " + Cups + " tasa na lang - umorder na.",
+                                    "No more rice to cook! Only " + Cups + " cups left - order some."));
+                }
+                else gm.ShowNoRice();
                 return;
             }
             System.Action cook = () =>
@@ -176,7 +181,9 @@ namespace Carinderia
                 else gm.WorldChip(at, "pot", Reserve > 0 ? "+" + Reserve : null, Reserve > 0 ? UiKit.Card : UiKit.Gray);
                 return;
             }
-            string text = cooking ? Lang.T("Nagsasaing\n", "Cooking rice\n") + Mathf.CeilToInt(timer) + "s"
+            bool noBigas = gm.GetPantry(GameDatabase.RiceIngredientId) <= 0;
+            string text = !cooking && Reserve == 0 && noBigas ? Lang.T("Kaldero ng kanin\n(wala nang bigas)", "Rice pot\n(no rice to cook)")
+                        : cooking ? Lang.T("Nagsasaing\n", "Cooking rice\n") + Mathf.CeilToInt(timer) + "s"
                         : Reserve > 0 ? Lang.T("Reserba\n" + Reserve + " tasa", "Reserve\n" + Reserve + " cups")
                         : Cups > 0 ? Lang.T("Kaldero ng kanin\n(tap: reserba)", "Rice pot\n(tap: cook reserve)")
                         : Lang.T("Kaldero ng kanin\n(tap: magsaing)", "Rice pot\n(tap to cook rice)");
