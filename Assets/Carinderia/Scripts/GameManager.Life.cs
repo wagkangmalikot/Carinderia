@@ -235,7 +235,7 @@ namespace Carinderia
         // ================================================================== bills
         public const int BillEvery = 7;
         public int RentBill => Data.restaurant ? 900 : Data.renovated ? 600 : 350;
-        public int PowerBill => 120 + 25 * StaffCount + (Data.hasFridge ? 80 : 0) + (Data.hasSteamer ? 40 : 0);
+        public int PowerBill => 120 + 25 * StaffCount + (Data.HasFridge ? 80 : 0) + (Data.hasSteamer ? 40 : 0);
         public int WaterBill => Data.restaurant ? 120 : 60;
         public const int BarangayFee = 200;
         public int NextBillDay => ((Data.day - 1) / BillEvery + 1) * BillEvery;
@@ -297,7 +297,7 @@ namespace Carinderia
                     age = age * was / (float)t.Servings;
                     if (age < SpoilSecondsFor(t.Recipe)) trayKnownPanis.Remove(id);
                 }
-                if (CurrentPhase == Phase.Service && t.Servings > 0) age += Time.deltaTime * (Data.hasFridge && t.Heat <= 0f ? 0.9f : 1f);
+                if (CurrentPhase == Phase.Service && t.Servings > 0) age += Time.deltaTime * (Data.HasFridge ? FridgeSpoilRate : 1f);
                 trayAge[id] = age;
                 traySeen[id] = t.Servings;
             }
@@ -307,7 +307,7 @@ namespace Carinderia
         void AgeFridgeLeftovers()
         {
             foreach (var t in Trays.Values)
-                if (t != null && t.Recipe != null && t.Servings > 0) { trayAge[t.Recipe.id] = SpoilSecondsFor(t.Recipe) * 0.45f; traySeen[t.Recipe.id] = t.Servings; }
+                if (t != null && t.Recipe != null && t.Servings > 0) { trayAge[t.Recipe.id] = SpoilSecondsFor(t.Recipe) * 0.3f; traySeen[t.Recipe.id] = t.Servings; }
         }
 
         /// <summary>Serving from a spoiled tray (called from ServeStarsFor): the customer gets sick.</summary>
@@ -319,6 +319,33 @@ namespace Carinderia
             Toast(Lang.T("Panis pala ang " + tray.Recipe.name + "! Sumakit ang tiyan ng customer - bumaba ang reputasyon.",
                          "The " + tray.Recipe.name + " had gone sour! The customer got sick - your reputation dropped."));
             return 1f;
+        }
+
+        /// <summary>With a refrigerator the ulam goes sour half as fast.</summary>
+        const float FridgeSpoilRate = 0.5f;
+
+        /// <summary>Is there anything to gain from putting this tray back on the fire?</summary>
+        public bool CanReheat(DishTray t) => RealisticProgress && t != null && t.Recipe != null && t.Servings > 0
+            && (t.Heat <= 0f || SmellsIffy(t)) && !trayKnownPanis.Contains(t.Recipe.id);
+
+        /// <summary>Initin: a little gas makes the tray hot again and puts off the panis. Too late once it's sour.</summary>
+        public void ReheatTray(DishTray t)
+        {
+            if (!CanReheat(t)) return;
+            string id = t.Recipe.id;
+            if (IsSpoiled(t))
+            {
+                trayKnownPanis.Add(id);
+                Sfx.Play("wrong");
+                Toast(Lang.T("Panis na ang " + t.Recipe.name + " - hindi na maiinit. Itapon na.", "The " + t.Recipe.name + " has gone sour - too late to reheat. Throw it out."));
+                return;
+            }
+            if (!UseGasForBatch(GasPerBatch / 4f)) return;
+            t.Heat = 1f;
+            trayAge[id] = TrayAge(t) * 0.25f;
+            traySniffedAt.Remove(id);
+            Sfx.Play("sizzle");
+            FloatText(t.transform.position + Vector3.up, Lang.T("Mainit na ulit!", "Hot again!"), UiKit.DarkGreen, "check");
         }
 
         public void Test_AgeTray(string id, float seconds) { trayAge[id] = seconds; if (Trays.TryGetValue(id, out var t)) traySeen[id] = t.Servings; }

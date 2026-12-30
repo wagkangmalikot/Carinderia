@@ -230,7 +230,7 @@ namespace Carinderia
 "· KALENDARYO: Hunyo 1 (pasukan) ang unang araw. May Undas, Simbang Gabi, Pasko at Bagong Taon - iba-iba ang dami ng customer. Sweldo tuwing ika-15 at ika-30.\n" +
 "· PANAHON: kapag umuulan, mas kaunti ang customer. May BROWNOUT minsan - walang electric fan, kaya mainipin ang customer.\n" +
 "· BAYARIN: tuwing ika-7 araw, upa + kuryente + tubig (at barangay fee tuwing ika-30). Kapag hindi nabayaran, puputulin ang kuryente hanggang mabayaran.\n" +
-"· PANIS: ang ulam na matagal nang nakalabas ay napapanis (lalo na ang sabaw at gulay). Tap ang \"Amuyin?\" sa tray; kapag panis, \"Itapon\". Ang customer na nakakain ng panis ay sasakit ang tiyan - bababa ang reputasyon. Huwag ihalo ang luma sa bago!\n" +
+"· PANIS: ang ulam na matagal nang nakalabas ay napapanis (lalo na ang sabaw at gulay). Tap ang \"Amuyin?\" sa tray; kapag panis, \"Itapon\". Ang customer na nakakain ng panis ay sasakit ang tiyan - bababa ang reputasyon. Huwag ihalo ang luma sa bago! Para hindi mapanis: i-tap ang \"Initin\" sa tray (kaunting gas), o magkaroon ng REF.\n" +
 "· INSPEKSYON: minsan may darating na inspektor ng barangay. May ilang segundo ka para maglinis. Pasado = +reputasyon; bagsak = multa.\n" +
 "· STAFF: humihingi sila ng dagdag sahod (sa Staff screen), nagkakasakit (absent - ikaw muna ang gagawa), at may birthday (ibili ng pancit!). Kapag dalawang beses mong tinanggihan ang dagdag sahod, magre-resign sila.\n" +
 "· SUKI: may sariling kuwento ang bawat suki - umuusad habang bumabalik sila. Nakikipagkwentuhan din ang ibang customer.\n" +
@@ -256,7 +256,7 @@ namespace Carinderia
 "· CALENDAR: day 1 is June 1 (school opening). Undas, Simbang Gabi, Christmas and New Year change the crowd. Payday is on the 15th and 30th.\n" +
 "· WEATHER: rainy days bring fewer customers. Sometimes there's a BROWNOUT - no electric fans, so customers get impatient.\n" +
 "· BILLS: every 7th day, rent + power + water (and the barangay fee every 30th). Unpaid = the power is cut until you pay.\n" +
-"· SPOILAGE: ulam left out too long goes sour (soups and vegetables first). Tap \"Sniff it?\" on the tray; if it's sour, \"Throw out\". A customer who eats spoiled food gets sick - your reputation drops. Don't mix old food with new!\n" +
+"· SPOILAGE: ulam left out too long goes sour (soups and vegetables first). Tap \"Sniff it?\" on the tray; if it's sour, \"Throw out\". A customer who eats spoiled food gets sick - your reputation drops. Don't mix old food with new! To stop it spoiling: tap \"Reheat\" on the tray (a little gas), or get a FRIDGE.\n" +
 "· INSPECTION: a barangay inspector drops by now and then. You get a few seconds to clean. Pass = +reputation; fail = a fine.\n" +
 "· STAFF: they ask for raises (in the Staff screen), get sick (absent - you do their job), and have birthdays (buy them pancit!). Say no to a raise twice and they quit.\n" +
 "· SUKI: each regular has their own story that moves along as they keep coming. Other customers make small talk too.\n" +
@@ -282,8 +282,8 @@ namespace Carinderia
                 titleFil = "Upgrades, permit at paglago", titleEn = "Upgrades, permits and growing",
                 bodyFil =
 "Sa UPGRADES (pagkatapos magsara o sa umaga):\n\n" +
-"· KUSINA: dagdag na kalan, tapos ang dagdag na kusina (ika-4 at ika-5 kalan).\n" +
-"· GAMIT SA KUSINA: dagdag na pinggan, STEAMER (mainit ang ulam), REF (tirang ulam at sangkap, buo kinabukasan), malaking LPG.\n" +
+"· KUSINA: dagdag na kalan, tapos ang dagdag na kusina (may kasamang ref).\n" +
+"· GAMIT SA KUSINA: dagdag na pinggan, STEAMER (mainit ang ulam), REF (hindi agad napapanis ang ulam, buo ang tira kinabukasan), malaking LPG.\n" +
 "· CUSTOMERS: electric fan (mas matagal maghintay), tarpaulin (mas maraming customer). May dagdag na mesa at 2nd serving spot.\n" +
 "· RECIPES: bagong ulam (menudo, pinakbet, lechon kawali, kare-kare) at merienda (banana cue, turon).\n" +
 "· DISENYO: maglagay ng dekorasyon - bawat 2 = +1 Cozy (mas malaking tip).\n\n" +
@@ -292,8 +292,8 @@ namespace Carinderia
 "· Dagdag na kainan/kusina -> RENOBASYON (+20% presyo, Cozy +2) -> RESTAURANT. Bawat isa ay may listahan ng kailangan (permit, bituin, bilang ng customer) at ilang araw na paggawa. Pagiging restaurant = bagong itsura: sahig na kahoy, awning, umiilaw na karatula, mga ilaw sa mesa, mantel at mga larawan.",
                 bodyEn =
 "In UPGRADES (after closing or in the morning):\n\n" +
-"· KITCHEN: more stoves, then the kitchen extension (4th and 5th burners).\n" +
-"· KITCHEN TOOLS: more plates, a STEAMER (keeps food hot), a FRIDGE (leftovers and ingredients keep overnight), a big LPG tank.\n" +
+"· KITCHEN: more stoves, then the kitchen extension (comes with a fridge).\n" +
+"· KITCHEN TOOLS: more plates, a STEAMER (keeps food hot), a FRIDGE (food spoils slower; leftovers and ingredients keep overnight), a big LPG tank.\n" +
 "· CUSTOMERS: electric fan (they wait longer), tarp sign (more customers). Plus an extra table and a 2nd serving spot.\n" +
 "· RECIPES: new ulam (menudo, pinakbet, lechon kawali, kare-kare) and merienda (banana cue, turon).\n" +
 "· DECORATE: place decorations - every 2 = +1 Cozy (bigger tips).\n\n" +

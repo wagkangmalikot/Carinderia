@@ -492,6 +492,26 @@ def build_rice_pot(mat, coll):
     return ob
 
 
+def build_fridge(mat, coll):
+    """A two-door refrigerator (freezer on top): the front is -Y, 0.72 wide, 0.62 deep, 1.7 tall."""
+    p = Part()
+    for x in (-0.3, 0.3):
+        for y in (-0.24, 0.24):
+            p.cyl(0.03, 0.06, (x, y, 0.03), C["black"], seg=10)                                   # feet
+    p.box((0.72, 0.56, 1.64), (0, 0.03, 0.88), C["steel_dark"], rnd=0.035)                             # cabinet
+    p.box((0.70, 0.02, 1.60), (0, -0.255, 0.88), C["black"], rnd=0.004)                           # door seal
+    p.box((0.71, 0.05, 0.50), (0, -0.285, 1.445), C["steel"], rnd=0.022)                    # freezer door
+    p.box((0.71, 0.05, 1.08), (0, -0.285, 0.625), C["steel"], rnd=0.022)                    # fridge door
+    for z, h in ((1.40, 0.24), (0.92, 0.36)):                                                     # handles
+        p.box((0.035, 0.035, h), (-0.28, -0.345, z), C["steel_dark"], rnd=0.012)
+        for end in (-1, 1):
+            p.box((0.028, 0.04, 0.028), (-0.28, -0.318, z + end * (h / 2 - 0.02)), C["steel_dark"], rnd=0.006)
+    p.box((0.13, 0.006, 0.035), (0.2, -0.313, 1.6), C["blue"], rnd=0.002)                         # badge
+    for x, z, col in ((0.12, 0.98, "tomato"), (0.22, 0.86, "green"), (0.13, 0.76, "blue")):       # ref magnets
+        p.box((0.06, 0.008, 0.06), (x, -0.314, z), C[col], rnd=0.008)
+    return p.to_object("Fridge", mat, coll=coll)
+
+
 def build_sandok(mat, coll):
     p = Part()
     p.cyl(0.045, 0.03, (0, 0, 0.015), C["steel"], seg=10, r_top=0.03)
@@ -2015,7 +2035,7 @@ def main():
     GLASS_MAT = make_glass_material()
 
     builders = [
-        build_kaldero, build_rice_pot, build_sandok,
+        build_kaldero, build_rice_pot, build_fridge, build_sandok,
         lambda m, c: build_tray(m, c),
         lambda m, c: build_tray(m, c, "adobo", 1),
         lambda m, c: build_tray(m, c, "sinigang", 2),

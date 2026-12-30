@@ -701,15 +701,18 @@ namespace Carinderia
             // Kitchen side: the stall's own tall wall is right there; the door goes through it (models layout).
             if (maxX > -4.5f) BuildStorageDoor(maxX + 0.075f, floor, trim);
             // Shelf with rice sacks and bottles along the back wall (decor).
-            Box("Shelf", new Vector3(cx, 0.9f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
-            Box("Shelf top", new Vector3(cx, 1.5f, maxZ - 0.3f), new Vector3(w - 0.4f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
+            Box("Shelf", new Vector3(cx - 0.35f, 0.9f, maxZ - 0.3f), new Vector3(w - 1.1f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
+            Box("Shelf top", new Vector3(cx - 0.35f, 1.5f, maxZ - 0.3f), new Vector3(w - 1.1f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
             for (int i = 0; i < 3; i++)
             {
                 if (ModelLibrary.Spawn("Prop_RiceSack", root, new Vector3(minX + 0.45f + i * 0.5f, floor, maxZ - 0.35f), i * 23f - 20f, Vector3.one) == null)
                     Box("Rice sack", new Vector3(minX + 0.45f + i * 0.5f, floor + 0.3f, maxZ - 0.35f), new Vector3(0.42f, 0.6f, 0.32f), new Color(0.95f, 0.93f, 0.85f));
-                if (ModelLibrary.Spawn("Prop_Bottles", root, new Vector3(minX + 0.5f + i * 0.7f, 0.925f, maxZ - 0.3f), 0f, Vector3.one) == null)
-                    Box("Bottles", new Vector3(minX + 0.5f + i * 0.7f, 1.06f, maxZ - 0.3f), new Vector3(0.3f, 0.28f, 0.12f), new Color(0.2f, 0.12f, 0.06f));
+                if (ModelLibrary.Spawn("Prop_Bottles", root, new Vector3(minX + 0.5f + i * 0.5f, 0.925f, maxZ - 0.3f), 0f, Vector3.one) == null)
+                    Box("Bottles", new Vector3(minX + 0.5f + i * 0.5f, 1.06f, maxZ - 0.3f), new Vector3(0.3f, 0.28f, 0.12f), new Color(0.2f, 0.12f, 0.06f));
             }
+
+            bodegaFridge = SpawnFridge(root, new Vector3(maxX - 0.45f, floor, maxZ - 0.4f));
+            bodegaFridge.SetActive(false);
 
             // Drop spots for delivery boxes (3 x 3), leaving the doorway clear.
             // toward the back (up the screen), away from the front door; the right-hand column stops short of the
@@ -1204,6 +1207,7 @@ namespace Carinderia
             ApplyRenovation(d);
             if (fan != null) fan.SetActive(d.hasFan);
             ApplyRestaurant(d);   // after the fan: the restaurant kitchen moves it
+            ShowFridge(d);
             if (decorPlants != null) decorPlants.SetActive(d.decorPlants);
             if (decorTv != null) decorTv.SetActive(d.decorTv);
             if (decorLights != null) decorLights.SetActive(d.decorLights && !RestaurantShown);   // coloured bulbs: carinderia, not restaurant
@@ -1222,7 +1226,7 @@ namespace Carinderia
             {
                 var b = gm.Burners[i];
                 if (b == null) continue;
-                bool owned = i == 1 || (i == 2 ? d.burners >= 3 : d.kitchenExt);   // Kalan 2, 3, then the extension's
+                bool owned = i == 1 || d.burners >= 3;   // Kalan 2, then 3
                 bool cooksHere = !GameManager.RealisticProgress || d.staffHeadCook || b.State != BurnerState.Empty;
                 b.gameObject.SetActive(owned && cooksHere);
             }

@@ -5,7 +5,7 @@ namespace Carinderia
 {
     /// <summary>
     /// Store extension: an annex built onto the right side of the stall (where the basketball court was).
-    /// The back half is a kitchen extension (a second gas stove: burners 4 and 5), the front half a dining
+    /// The back half is a kitchen extension (a prep table and a refrigerator), the front half a dining
     /// extension (2 more tables, 6 seats). Each half is its own upgrade; the shell appears with the first one.
     /// Diners walk in through the annex's open front; staff go around the front of the stall's right wall.
     /// </summary>
@@ -98,12 +98,11 @@ namespace Carinderia
             ABox("Doorway head", new Vector3(PassWallX, PassTop + 0.05f, (PassZ0 + PassZ1) / 2f), new Vector3(0.23f, 0.11f, PassZ1 - PassZ0 + 0.2f), frame, shell);
             ABox("Doorway sill (ink)", new Vector3(PassWallX, floor + 0.008f, (PassZ0 + PassZ1) / 2f), new Vector3(0.22f, 0.012f, PassZ1 - PassZ0), AnnexTan, shell);
 
-            // ---- kitchen extension: second stove (burners 4 and 5), LPG tank, a spice shelf ----
+            // ---- kitchen extension: a prep table, a spice shelf and the refrigerator ----
             var kitchen = AnnexGroup("Annex kitchen", annexKitchen);
             const float kx = 6.0f;
             annexKitTable = ModelLibrary.Spawn("WorkTable", kitchen, new Vector3(kx, floor, 2.2f), 180f, new Vector3(1.6f, 1f, tableScale.z));
-            annexKitStove = ModelLibrary.Spawn("GasStove", kitchen, new Vector3(kx, tableTop, 2.2f), 180f, Vector3.one * K);
-            annexKitTank = ModelLibrary.Spawn("LPGTank", kitchen, new Vector3(7.45f, floor, 2.9f), 180f, Vector3.one * 1.3f);
+            annexFridge = SpawnFridge(kitchen, new Vector3(7.35f, floor, 2.9f));
             annexKitShelf.Add(ABox("Spice shelf", new Vector3(kx, 1.75f, AnnexBackZ - 0.27f), new Vector3(2f, 0.04f, 0.24f), Wood, kitchen));
             Color[] jars = { AnnexRed, AnnexTarp, AnnexGreen, new Color(0.45f, 0.3f, 0.2f), AnnexCream };
             for (int i = 0; i < jars.Length; i++)
@@ -112,13 +111,6 @@ namespace Carinderia
                 Destroy(jar.GetComponent<Collider>());
                 ModelLibrary.Swap(jar, "Mesh_Jar");
                 annexKitShelf.Add(jar);
-            }
-            foreach (var (burnerName, x) in new[] { ("Kalan 4", kx - 0.5f), ("Kalan 5", kx + 0.5f) })
-            {
-                var b = MakeModelBurner(burnerName, new Vector3(x, potY, 2.24f), 0.65f);
-                gm.Burners.Add(b);
-                annexKitchen.Add(b.gameObject);
-                annexKitBurners.Add(b.gameObject);
             }
 
             // ---- dining extension: 2 tables x 3 chairs, a doormat at the open front ----
@@ -141,6 +133,25 @@ namespace Carinderia
             foreach (var go in annexKitchen) go.SetActive(false);
             foreach (var go in annexDining) go.SetActive(false);
         }
+
+        /// <summary>The refrigerator model, or a plain box if it isn't there.</summary>
+        GameObject SpawnFridge(Transform parent, Vector3 pos)
+        {
+            var go = ModelLibrary.Spawn("Fridge", parent, pos, 180f, Vector3.one);
+            return go != null ? go : Box("Refrigerator", pos + Vector3.up * 0.85f, new Vector3(0.72f, 1.7f, 0.62f), new Color(0.92f, 0.93f, 0.95f), parent);
+        }
+
+        /// <summary>The refrigerator stands in the kitchen extension; without one (or once a restaurant turns the
+        /// extension into dining) it stands in the back corner of the bodega.</summary>
+        void ShowFridge(SaveData d)
+        {
+            bool inAnnex = HasAnnexSite && d.kitchenExt && !RestoKitchenWanted(d);
+            if (annexFridge != null) annexFridge.SetActive(inAnnex);
+            if (bodegaFridge != null) bodegaFridge.SetActive(d.HasFridge && !inAnnex);
+            FridgeShown = d.HasFridge;
+        }
+
+        public bool FridgeShown { get; private set; }
 
         /// <summary>The court, bench, flower bed and pots that stand where the annex goes (hidden once it's built).</summary>
         void CollectAnnexLand(Transform surroundings)

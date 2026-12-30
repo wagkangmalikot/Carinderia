@@ -10,7 +10,7 @@ namespace Carinderia
     ///    so tapping and the counter tags work exactly as before. The food is served from the kitchen.
     ///  - Kitchen: all the pots in one room. With the kitchen extension, its stove moves out of the annex into
     ///    the main kitchen. The back line becomes, left to right: hugasan | sangkalan, cook's stove (Kalan 3 + 4)
-    ///    | your stove (Kalan 1 + 2) | the annex stove (Kalan 5). The rice pot gets its own side table by the
+    ///    | your stove (Kalan 1) and the cook's. The rice pot gets its own side table by the
     ///    right wall, both gas tanks go behind the stoves, and the electric fan moves to the dining side.
     ///  - Annex: its back half (where the second stove was) becomes a service corner: a sideboard with the
     ///    water dispenser, glasses and plates.
@@ -20,9 +20,8 @@ namespace Carinderia
     {
         // set in BuildWithModels / BuildAnnex
         GameObject displayCounterModel, kitRightTable, kitYourStove, kitTank, kitRicePot, kitB1, kitB2;
-        GameObject annexKitTable, annexKitStove, annexKitTank;
+        GameObject annexKitTable, annexFridge, bodegaFridge;
         readonly List<GameObject> annexKitShelf = new List<GameObject>();
-        readonly List<GameObject> annexKitBurners = new List<GameObject>();
         float kitFloor = 0.12f, kitTableTop = 0.92f, kitPotY = 1.24f;
 
         GameObject restoRiceTable;
@@ -37,8 +36,8 @@ namespace Carinderia
         void ResetRestoKitchen()
         {
             displayCounterModel = kitRightTable = kitYourStove = kitTank = kitRicePot = kitB1 = kitB2 = null;
-            annexKitTable = annexKitStove = annexKitTank = null;
-            annexKitShelf.Clear(); annexKitBurners.Clear();
+            annexKitTable = annexFridge = bodegaFridge = null;
+            annexKitShelf.Clear();
             kitOriginal.Clear();
             restoRiceTable = null;
             restoKitchenOn = false;
@@ -86,18 +85,12 @@ namespace Carinderia
                 // the fan would stand on the rice table: over to the dining side
                 Move(fan, new Vector3(3.45f, floor, -1.15f));
 
-                bool annexStove = d.kitchenExt && annexKitBurners.Count >= 2;
-                if (annexStove)
+                RestoreAnnexKitchen(d);
+                if (d.kitchenExt)   // the annex is all dining now (the refrigerator moves to the bodega)
                 {
-                    // Kalan 4 on the free ring of your stove, Kalan 5 on the annex stove at the end of the line
-                    Move(annexKitBurners[0], new Vector3(0.95f, potY, 2.24f));
-                    Move(annexKitBurners[1], new Vector3(2.95f, potY, 2.24f));
-                    Move(annexKitStove, new Vector3(3.25f, top, 2.2f), new Vector3(1.2f, K, K));   // a narrower stove: rings at x 2.95 and 3.55
-                    Move(annexKitTank, new Vector3(3.05f, floor, 3.3f));
-                    if (annexKitTable != null) annexKitTable.SetActive(false);                  // the annex is all dining now
+                    if (annexKitTable != null) annexKitTable.SetActive(false);
                     foreach (var go in annexKitShelf) if (go != null) go.SetActive(false);
                 }
-                else RestoreAnnexKitchen(d);
                 KitchenEdgeZ = 0.75f;   // the rice table reaches to z ~0.7: tapping it zooms to the kitchen
             }
             else if (restoKitchenOn)
@@ -113,9 +106,6 @@ namespace Carinderia
 
         void RestoreAnnexKitchen(SaveData d)
         {
-            foreach (var go in annexKitBurners) Restore(go);
-            Restore(annexKitStove);
-            Restore(annexKitTank);
             if (annexKitTable != null) annexKitTable.SetActive(true);
             foreach (var go in annexKitShelf) if (go != null) go.SetActive(true);
         }

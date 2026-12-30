@@ -410,7 +410,11 @@ namespace Carinderia
             if (!RealisticProgress) return;
             foreach (var t in Trays.Values)
             {
-                if (t == null || !t.gameObject.activeInHierarchy || !SmellsIffy(t)) continue;
+                if (t == null || !t.gameObject.activeInHierarchy) continue;
+                if (!CompactLabels && CanReheat(t)
+                    && WorldButton(t.transform.position + Vector3.up * (t.labelHeight + 0.45f), "pot", Lang.T("Initin", "Reheat"), UiKit.Green, SmellsIffy(t) ? -62f : 0f))
+                    ReheatTray(t);
+                if (!SmellsIffy(t)) continue;
                 string id = t.Recipe.id;
                 Vector3 at = t.transform.position + Vector3.up * (t.labelHeight + 0.45f);
                 if (trayKnownPanis.Contains(id))

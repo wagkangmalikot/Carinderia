@@ -10,7 +10,7 @@ namespace Carinderia
     ///    reputation). A fresh batch warms the tray up again. The steamer upgrade keeps food hot much longer.
     ///  - LPG gas: every batch uses gas. When the tank runs out the spare tank is swapped in; with no spare the
     ///    stoves can't be lit, so buy "LPG tank" in Order. The big 50 kg tank upgrade lasts twice as long.
-    ///  - Fridge: leftover ulam and fresh ingredients keep overnight instead of being thrown out (leftovers come
+    ///  - Fridge (also comes with the kitchen extension): ulam spoils half as fast, and leftover ulam and fresh ingredients keep overnight instead of being thrown out (leftovers come
     ///    back cold the next day, so warm them with a new batch or sell them a little cheaper in stars).
     /// </summary>
     public partial class GameManager
@@ -26,22 +26,22 @@ namespace Carinderia
         bool coldToastShown;
 
         /// <summary>Gas for one batch: true if the stove can be lit (swaps in the spare tank when needed).</summary>
-        bool UseGasForBatch()
+        bool UseGasForBatch(float amount = GasPerBatch)
         {
             if (!RealisticProgress) return true;
-            if (Data.gas < GasPerBatch && GetPantry(LpgId) > 0)
+            if (Data.gas < amount && GetPantry(LpgId) > 0)
             {
                 AddPantry(LpgId, -1);
                 Data.gas = GasCapacity;
                 Toast(Lang.T("Naubos ang gas, kinabit ang bagong tangke ng LPG.", "The gas ran out, so you hooked up the spare LPG tank."));
             }
-            if (Data.gas < GasPerBatch)
+            if (Data.gas < amount)
             {
                 Sfx.Play("wrong");
                 Toast(Lang.T("Ubos na ang gas! Bumili ng \"LPG tank\" sa Order.", "Out of gas! Buy an \"LPG tank\" in Order."));
                 return false;
             }
-            Data.gas -= GasPerBatch;
+            Data.gas -= amount;
             if (CurrentPhase == Phase.Prep && openTasksDone.Add("gas")) gasOpenedByCooking = true;   // you opened the gas to cook
             if (Data.gas < GasPerBatch && GetPantry(LpgId) == 0)
                 Toast(Lang.T("Paubos na ang gas! Bumili ng LPG tank sa Order.", "Gas is almost out! Buy an LPG tank in Order."));
@@ -68,7 +68,7 @@ namespace Carinderia
         void StoreLeftoversInFridge()
         {
             Data.fridge.Clear();
-            if (!Data.hasFridge) return;
+            if (!Data.HasFridge) return;
             foreach (var t in Trays.Values)
                 if (t.Recipe != null && t.Servings > 0)
                     Data.fridge.Add(new IntEntry { id = t.Recipe.id, value = Mathf.Min(t.Servings, 12) });
@@ -98,14 +98,14 @@ namespace Carinderia
         // ------------------------------------------------------------------ the Kitchen tools row (Upgrades > Stall)
         float ToolsRow(float x, float y, float lw)
         {
-            int lv = (Data.dishRack ? 1 : 0) + (Data.hasSteamer ? 1 : 0) + (Data.hasFridge ? 1 : 0) + (Data.bigTank ? 1 : 0);
+            int lv = (Data.dishRack ? 1 : 0) + (Data.hasSteamer ? 1 : 0) + (Data.HasFridge ? 1 : 0) + (Data.bigTank ? 1 : 0);
             string tools = Lang.T("Gamit sa kusina", "Kitchen tools");
             if (!Data.dishRack)
                 return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Dagdag na pinggan (+8) at patuyuan", "Dish rack and 8 more plates"), DishRackCost, () => Data.dishRack = true);
             if (!Data.hasSteamer)
                 return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Steamer: mainit ang ulam nang mas matagal", "Steamer: keeps food hot much longer"), SteamerCost, () => Data.hasSteamer = true);
-            if (!Data.hasFridge)
-                return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Ref: tirang ulam at sangkap, buo kinabukasan", "Fridge: leftovers and fresh food keep overnight"), FridgeCost, () => Data.hasFridge = true);
+            if (!Data.HasFridge)
+                return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Ref: hindi agad napapanis, tira buo kinabukasan", "Fridge: food spoils slower and keeps overnight"), FridgeCost, () => Data.hasFridge = true);
             if (!Data.bigTank)
                 return TrackRow(x, y, lw, tools, lv, 4, Lang.T("Malaking LPG (50 kg): doble ang tagal", "Big LPG tank (50 kg): lasts twice as long"), BigTankCost,
                                 () => { Data.bigTank = true; Data.gas = Mathf.Min(Data.gas * 2f, 200f); });

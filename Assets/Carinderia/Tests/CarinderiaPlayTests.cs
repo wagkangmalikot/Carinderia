@@ -118,10 +118,9 @@ namespace Carinderia.Tests
             Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
             Assert.AreEqual(8, gm.Trays.Count, "4 ulam + 2 premium + 2 merienda trays built");
             Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "2 unlocked at the start");
-            Assert.AreEqual(5, gm.Burners.Count, "5 burners (3rd is an upgrade, 4th and 5th come with the kitchen extension)");
+            Assert.AreEqual(3, gm.Burners.Count, "3 burners (the 3rd is an upgrade)");
             Assert.IsTrue(gm.Burners[0].gameObject.activeInHierarchy);
             Assert.IsFalse(gm.Burners[2].gameObject.activeInHierarchy, "3rd burner hidden until bought");
-            Assert.IsFalse(gm.Burners[3].gameObject.activeInHierarchy || gm.Burners[4].gameObject.activeInHierarchy, "extension burners hidden");
             Assert.AreEqual(6, gm.Builder.Seats.Count(st => !st.locked), "annex seats locked");
             Assert.IsNotNull(gm.RicePot);
             Assert.AreEqual(6, gm.Builder.OpenSeatCount, "2 tables x 3 seats (the 3rd table is an upgrade)");
@@ -1529,7 +1528,7 @@ namespace Carinderia.Tests
         }
 
         [UnityTest]
-        public IEnumerator T55_Extension_KitchenAddsBurners4And5()
+        public IEnumerator T55_Extension_KitchenAddsFridge()
         {
             gm.Test_GoToStall();
             if (!gm.Builder.HasAnnexSite) Assert.Ignore("store extension needs the Blender-model layout");
@@ -1537,20 +1536,15 @@ namespace Carinderia.Tests
             Assert.IsFalse(gm.Test_BuyKitchenExt(), "locked until the 3rd burner is bought");
             Assert.AreEqual(20000, gm.Data.money, "nothing charged while locked");
             Assert.IsTrue(gm.Test_BuyThirdBurner());
-            Assert.AreEqual(5, gm.Burners.Count, "burners 4 and 5 are built (hidden)");
-            Assert.IsFalse(gm.Burners[3].gameObject.activeInHierarchy, "4th burner hidden until the extension is bought");
+            Assert.IsFalse(gm.Data.HasFridge, "no fridge yet");
             float halfBefore = gm.Builder.KitchenHalfWidth;
             Assert.IsTrue(gm.Test_BuyKitchenExt(), "kitchen extension can be bought");
             Assert.AreEqual(20000 - 1500 - GameManager.KitchenExtCost, gm.Data.money);
-            Assert.IsTrue(gm.Burners[3].gameObject.activeInHierarchy && gm.Burners[4].gameObject.activeInHierarchy, "burners 4 and 5 appear");
+            Assert.AreEqual(3, gm.Burners.Count, "no extra stoves");
+            Assert.IsTrue(gm.Data.HasFridge && gm.Builder.FridgeShown, "the extension comes with a fridge");
             Assert.Greater(gm.Builder.KitchenHalfWidth, halfBefore, "kitchen close-up widens to show the annex");
-            Assert.AreEqual(CameraView.Kitchen, gm.Rig.AreaOf(gm.Burners[4].transform.position), "annex stove counts as kitchen");
             Assert.IsTrue(gm.Builder.Seats.Where(s => s.annex).All(s => s.locked), "dining annex still closed");
 
-            // cook in the annex
-            var b = gm.Burners[4];
-            b.StartCooking(GameDatabase.GetRecipe("adobo"), 3);
-            Assert.AreNotEqual(BurnerState.Empty, b.State, "the 5th burner cooks");
             yield return null;
         }
 
@@ -2677,6 +2671,8 @@ namespace Carinderia.Tests
             GameManager.RealisticProgress = true;
             gm.Test_AgeTray("adobo", GameManager.Test_SpoilSeconds("adobo") + 1f);
             Assert.IsTrue(gm.IsSpoiled(tray));
+            gm.ReheatTray(tray);
+            Assert.IsTrue(gm.IsSpoiled(tray), "too late to reheat");
             gm.SniffTray(tray);
             gm.ThrowOutTray(tray);
             Assert.AreEqual(0, tray.Servings, "thrown out");

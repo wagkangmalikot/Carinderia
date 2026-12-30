@@ -325,7 +325,7 @@ namespace Carinderia
         public bool secondFloor;                                      // restaurant: function room upstairs over the hall (4 tables, parties)
         public bool tutorialDone;                                     // first-day guide finished or skipped
         public bool extraTable;                                       // 3rd dining table (3 more seats)
-        public bool kitchenExt;                                       // store extension: kitchen annex (burners 4 and 5)
+        public bool kitchenExt;                                       // store extension: kitchen annex (refrigerator)
         public bool diningExt;                                        // store extension: dining annex (2 tables, 6 seats)
         public bool renovated;                                        // stage 2: renovation (+20% prices, Cozy +2)
         public string storeName = "";                                 // on the sign out front ("" = default)
@@ -373,6 +373,8 @@ namespace Carinderia
         // ---- kitchen (GameManager.Kitchen.cs) ----
         public float gas = 100f;                                      // LPG left in the tank (100 = full, 200 with the big tank)
         public bool hasSteamer, hasFridge, bigTank;
+        /// <summary>Bought by itself, or it came with the kitchen extension.</summary>
+        public bool HasFridge => hasFridge || kitchenExt;
         public List<IntEntry> fridge = new List<IntEntry>();          // leftover servings kept overnight
         // ---- plates, take-out, utang (GameManager.Realism.cs) ----
         public int portion = 1;                                       // serving size: 0 tipid (small), 1 tama, 2 busog (big)

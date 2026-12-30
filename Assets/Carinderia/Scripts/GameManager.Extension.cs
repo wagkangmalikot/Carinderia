@@ -3,7 +3,7 @@ namespace Carinderia
     /// <summary>
     /// The road from carinderia to restaurant.
     /// Step 1, store extension: an annex on the stall's right side.
-    ///  - Kitchen extension: a second gas stove with burners 4 and 5 (needs the 3rd burner).
+    ///  - Kitchen extension: a prep table and a refrigerator (needs the 3rd burner).
     ///  - Dining extension: 2 more tables (+6 seats), a few more customers and a new decor spot (needs the extra table).
     /// Step 2, renovation: new floor tiles, wood panelling, windows and a wooden signboard. Menu prices +20%
     /// and Cozy +2 (bigger tips). Needs 4 stars and at least one half of the extension.
@@ -42,7 +42,7 @@ namespace Carinderia
         {
             if (Data.burners < 3) return;
             Data.kitchenExt = true;
-            Toast(Lang.T("Lumaki ang kusina! May ika-4 at ika-5 na kalan na.", "The kitchen is bigger! Burners 4 and 5 are ready."));
+            Toast(Lang.T("Lumaki ang kusina! May ref na: hindi agad napapanis ang ulam.", "The kitchen is bigger! Its fridge keeps your food from spoiling."));
         }
 
         void BuyDiningExt()

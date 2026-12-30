@@ -489,7 +489,7 @@ namespace Carinderia
             RicePot.ResetPot();
 
             // Perishables spoil overnight, unless there's a fridge.
-            if (!Data.hasFridge)
+            if (!Data.HasFridge)
                 foreach (var ing in GameDatabase.Ingredients)
                     if (ing.perishable) pantry[ing.id] = 0;
 
