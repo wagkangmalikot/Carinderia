@@ -145,6 +145,8 @@ namespace Carinderia
             fx.Clear(); fxVel.Clear(); fxLife.Clear();
             level = targetLevel = Floor;
             oily = true;
+            poured.Clear();   // or the next dish thinks its oil and sauce are already in, and the wok stays dry
+            liquidColor = targetColor = new Color(0.95f, 0.78f, 0.3f);
             if (liquid != null) liquid.gameObject.SetActive(false);
             if (stream != null) stream.gameObject.SetActive(false);
         }

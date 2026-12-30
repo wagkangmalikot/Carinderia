@@ -102,6 +102,7 @@ namespace Carinderia
             masteryBonus = Mathf.Min(0.12f, (masteryCount / 5) * 0.03f);
             food = b != null ? PotContents.For(b) : null;   // the real food in the pot, up close
             if (food != null) food.Begin();
+            pourOrAdded.Clear();   // also after a cook you left halfway
             CoachNewCook(masteryCount);
             NextStep();
             GameManager.Instance.ActiveModal = Modal.MiniGame;
