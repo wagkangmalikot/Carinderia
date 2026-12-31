@@ -178,13 +178,17 @@ namespace Carinderia
 
             var stage = new Rect(x, y, lw, 330f);
             GUI.Box(stage, GUIContent.none, UiKit.Slice(UiKit.Paper, 22f, 22, UiKit.CardEdge, 3f));
-            Vector2 center = twoStep ? new Vector2(stage.x + 230f, stage.center.y + 6f) : stage.center;
+            float sx = stage.width / 840f;   // the sink picture is laid out on an 840 x 330 stage
+            Vector2 center = plate ? new Vector2(stage.x + 230f * sx, stage.y + 178f)
+                           : rice ? new Vector2(stage.x + 230f, stage.center.y + 6f) : stage.center;
 
             // ---- the thing being cleaned
             if (plate)
-            {
-                Tex(new Rect(stage.x + 20f, stage.y - 4f, 420f, 330f), WashPic("basin"));
-                if (washFinishedAt < 0f) Tex(new Rect(center.x - 100f, center.y - 100f, 200f, 200f), WashPic("plate"));
+            {   // the lababo: tiles, the steel sink and its faucet, the wooden board with the dish rack
+                var sink = WashPic("wash_sink");
+                var inner = new Rect(stage.x + 4f, stage.y + 4f, stage.width - 8f, stage.height - 8f);
+                if (sink != null) GUI.DrawTexture(inner, sink, ScaleMode.StretchToFill, true, 0f, Color.white, 0f, 19f);
+                if (washFinishedAt < 0f) Tex(new Rect(center.x - 125f, center.y - 125f, 250f, 250f), WashPic("wash_plate"));
             }
             else if (rice)
             {   // the rice cooker's inner pot: cloudy until you've washed it, then clear water up to the line
@@ -256,12 +260,24 @@ namespace Carinderia
                     if (choreKind == ChoreKind.Sweep) { DrawLitter(c, i, s.z); continue; }
                     if (choreKind == ChoreKind.Table) { DrawStain(c, i, s.z); continue; }
                     if (rice) { Puff(c, 62f + (i % 3) * 12f, new Color(1f, 0.99f, 0.93f, 0.9f * s.z)); continue; }   // still cloudy here
-                    else
+                    // what was left on the plate: sauce, rice, vegetables
+                    float size = 76f + (i % 3) * 14f;
+                    var m = GUI.matrix; Turn(c, i * 67f);
+                    Layer(new Rect(c.x - size / 2f, c.y - size / 2f, size, size), WashPic("wash_dirt" + (i + washDone) % 4), s.z);
+                    GUI.matrix = m;
+                }
+
+            // soap suds left wherever the sponge has been
+            if (plate && washFinishedAt < 0f && !choreRinsing)
+                for (int i = 0; i < choreSpots.Count; i++)
+                {
+                    var s = choreSpots[i];
+                    float foam = Mathf.Clamp01((1f - s.z) * 1.6f);
+                    for (int k = 0; k < 4; k++)
                     {
-                        Color dc = choreKind == ChoreKind.Sweep ? new Color(0.55f, 0.4f, 0.25f) : choreKind == ChoreKind.Table ? new Color(0.42f, 0.25f, 0.12f) : new Color(0.55f, 0.36f, 0.2f);
-                        float size = (twoStep ? 26f : 38f) + (i % 3) * 10f;
-                        Blob(c, size, new Color(dc.r, dc.g, dc.b, 0.85f * s.z));
-                        if (choreKind == ChoreKind.Sweep) Blob(c + new Vector2(14f, 8f), size * 0.5f, new Color(dc.r, dc.g, dc.b, 0.85f * s.z));
+                        var at = new Vector2(center.x + s.x + Mathf.Cos(k * 2.4f + i) * (6f + k * 7f), center.y + s.y + Mathf.Sin(k * 2.4f + i) * (5f + k * 5f));
+                        float size = 34f - k * 5f;
+                        Layer(new Rect(at.x - size / 2f, at.y - size / 2f, size, size), WashPic("wash_bubble"), foam);
                     }
                 }
 
@@ -333,13 +349,21 @@ namespace Carinderia
             Vector2 tp = choreDragging ? chorePointer : (inStage ? e.mousePosition : center + new Vector2(Mathf.Cos(t * 2f) * 50f, Mathf.Sin(t * 2f) * 30f));
             if (washFinishedAt < 0f && !choreRinsing)
             {
-                if (choreKind == ChoreKind.Plate) Tex(new Rect(tp.x - 48f, tp.y - 48f, 96f, 96f), WashPic("sponge"));
+                if (choreKind == ChoreKind.Plate) Tex(new Rect(tp.x - 65f, tp.y - 65f, 130f, 130f), WashPic("wash_sponge"));
                 else if (rice) Tex(new Rect(tp.x - 56f, tp.y - 100f, 208f, 208f), WashPic("rice_hand"));   // your hand swishing the bigas
                 else if (choreKind == ChoreKind.Table) DrawRag(tp, t);
                 else DrawWalis(tp, t);
                 if (!showTool)   // a hint: a finger going round
-                    GUI.Label(new Rect(stage.x, stage.yMax - 40f, stage.width, 34f), Lang.T("I-drag ang daliri sa dumi!", "Drag your finger over the dirt!"),
-                              UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleCenter, true));
+                {
+                    var hint = new Rect(stage.x, stage.yMax - 40f, stage.width, 34f);
+                    if (plate)
+                    {   // on the tiles under the rack, on a pill so it can be read
+                        hint = new Rect(stage.x + 645f * sx - 170f, stage.yMax - 46f, 340f, 38f);
+                        GUI.Box(hint, GUIContent.none, UiKit.Slice(UiKit.Paper, 19f, 19, UiKit.CardEdge, 2f));
+                    }
+                    GUI.Label(hint, Lang.T("I-drag ang daliri sa dumi!", "Drag your finger over the dirt!"),
+                              UiKit.Label(plate ? 18 : 20, plate ? UiKit.Brown : UiKit.Muted, TextAnchor.MiddleCenter, true));
+                }
             }
             // rings in the water round your fingers
             if (rice && choreDragging && !choreRinsing)
@@ -353,14 +377,14 @@ namespace Carinderia
                 for (int i = 0; i < 10; i++)
                 {
                     float life = Mathf.Repeat(t * 1.6f + i / 10f, 1f);
-                    Blob(new Vector2(tp.x - 60f + Mathf.Repeat(i * 37.7f, 120f), tp.y - life * 110f), 8f + life * 14f, new Color(1f, 1f, 1f, 0.75f * (1f - life)));
+                    float size = 12f + life * 20f;
+                    var at = new Vector2(tp.x - 60f + Mathf.Repeat(i * 37.7f, 120f), tp.y - life * 110f);
+                    Layer(new Rect(at.x - size / 2f, at.y - size / 2f, size, size), WashPic("wash_bubble"), 1f - life);
                 }
 
             // ---- rinse (plates): hold under the faucet
             if (twoStep && choreRinsing && washFinishedAt < 0f)
             {
-                var faucet = new Rect(center.x - 14f, stage.y + 6f, 28f, 46f);
-                if (plate) GUI.Box(faucet, GUIContent.none, UiKit.Slice(new Color(0.7f, 0.72f, 0.76f), 8f, 8));
                 var btn = new Rect(stage.xMax - 330f, stage.y + 110f, 300f, 110f);
                 bool holding = GUI.RepeatButton(btn, GUIContent.none, UiKit.Button(UiKit.Blue, 30));
                 GUI.Label(btn, rice ? Lang.T("Hawakan: LAGYAN NG TUBIG", "Hold: ADD WATER") : Lang.T("Hawakan: BANLAWAN", "Hold: RINSE"),
@@ -378,11 +402,17 @@ namespace Carinderia
                     Tex(new Rect(lip.x - 14f, lip.y - 99f, 150f, 150f), WashPic("rice_tabo"));
                 }
                 else if (holding)
-                    for (int i = 0; i < 8; i++)   // the water
+                {   // water running from the faucet onto the plate, and splashing off it
+                    float top = stage.y + 78f, wobble = Mathf.Sin(t * 37f) * 1.5f;
+                    Tex2(new Rect(center.x - 100f + wobble, top, 200f, center.y - top + 8f), WashPic("wash_stream"));
+                    for (int i = 0; i < 12; i++)
                     {
-                        float life = Mathf.Repeat(t * 3f + i / 8f, 1f);
-                        Blob(new Vector2(center.x + Mathf.Sin(i * 1.7f) * 8f, faucet.yMax + life * (center.y - faucet.yMax)), 12f, new Color(0.6f, 0.82f, 1f, 0.8f));
+                        float life = Mathf.Repeat(t * 2.6f + i / 12f, 1f);
+                        float side = i % 2 == 0 ? 1f : -1f, far = 20f + (i * 13 % 46);
+                        var at = new Vector2(center.x + side * far * life, center.y - Mathf.Sin(life * Mathf.PI) * 24f + life * 10f);
+                        Puff(at, 16f - life * 8f, new Color(0.75f, 0.9f, 1f, 0.95f * (1f - life)));
                     }
+                }
                 var bar = new Rect(btn.x, btn.yMax + 12f, btn.width, 18f);
                 GUI.Box(bar, GUIContent.none, UiKit.Slice(UiKit.CardEdge, 9f, 9));
                 GUI.Box(new Rect(bar.x, bar.y, Mathf.Max(18f, bar.width * Mathf.Clamp01(choreRinse / RinseSeconds)), bar.height), GUIContent.none, UiKit.Slice(UiKit.Blue, 9f, 9));
@@ -392,19 +422,15 @@ namespace Carinderia
             // ---- the rack: clean plates standing in a row
             if (plate)
             {
-                var rack = new Rect(stage.xMax - 360f, stage.y + 60f, 330f, 220f);
-                if (!choreRinsing) GUI.Box(new Rect(rack.x, rack.yMax - 26f, rack.width, 18f), GUIContent.none, UiKit.Slice(UiKit.CardEdge, 9f, 9));
                 int shown = choreRinsing ? 0 : Mathf.Min(washDone, 10);
                 float flyK = Mathf.Clamp01((t - plateDoneAt) / 0.45f);
                 for (int i = 0; i < shown; i++)
                 {
                     bool flying = i == shown - 1 && flyK < 1f;
-                    Vector2 target = new Vector2(rack.x + 30f + i * 29f, rack.yMax - 110f);
+                    Vector2 target = new Vector2(stage.x + (510f + i * 29f) * sx, stage.y + 156f);   // between the rack's wires
                     Vector2 pos = flying ? Vector2.Lerp(center, target, flyK) - new Vector2(0f, Mathf.Sin(flyK * Mathf.PI) * 80f) : target;
-                    var pr = new Rect(pos.x - 14f, pos.y - 60f, 28f, 120f);
-                    if (flying) pr = new Rect(pos.x - Mathf.Lerp(95f, 14f, flyK), pos.y - Mathf.Lerp(95f, 60f, flyK), Mathf.Lerp(190f, 28f, flyK), Mathf.Lerp(190f, 120f, flyK));
-                    var pt = WashPic("plate");
-                    if (pt != null) GUI.DrawTexture(pr, pt, ScaleMode.StretchToFill);
+                    float size = flying ? Mathf.Lerp(250f, 128f, flyK) : 128f;
+                    Tex(new Rect(pos.x - size / 2f, pos.y - size / 2f, size, size), WashPic(flying ? "wash_plate" : "wash_stand"));
                 }
             }
             y += 346f;
@@ -428,6 +454,7 @@ namespace Carinderia
         }
 
         static void Tex(Rect r, Texture2D tex) { if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit); }
+        static void Tex2(Rect r, Texture2D tex) { if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.StretchToFill); }
 
         static void Layer(Rect r, Texture2D tex, float alpha)
         {
