@@ -68,13 +68,22 @@ namespace Carinderia
         }
         float RecipesTabHeight => GameDatabase.Recipes.Count(rc => rc.unlockCost > 0) * 72f + 3 * 40f;
 
+        /// <summary>The 3rd stove. In realistic mode it's the head cook's, so its pot only shows once one is hired.</summary>
+        void BuyCookStove()
+        {
+            Data.burners = 3;
+            if (RealisticProgress && !Data.staffHeadCook)
+                Toast(Lang.T("Mag-hire ng kusinero (Tauhan) para lumabas ang kaldero sa kalan na ito.",
+                             "Hire a head cook (Staff) to get a pot on this stove."));
+        }
+
         void DrawStallTab(float lw)
         {
             float x = 0f, y = 0f;
 
             // Kitchen: 2 burners → 3rd burner → kitchen extension (fridge)
             int kLv = Data.kitchenExt ? 2 : Data.burners >= 3 ? 1 : 0;
-            if (kLv == 0) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, RealisticProgress ? Lang.T("Kalan ng kusinero (ika-3)", "Head cook's stove (3rd)") : Lang.T("Ikatlong kalan", "3rd stove burner"), 1500, () => Data.burners = 3);
+            if (kLv == 0) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, RealisticProgress ? Lang.T("Kalan ng kusinero (ika-3)", "Head cook's stove (3rd)") : Lang.T("Ikatlong kalan", "3rd stove burner"), 1500, BuyCookStove);
             else if (kLv == 1) y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("Dagdag na kusina: may kasamang ref", "Kitchen extension: comes with a fridge"), KitchenExtCost, BuyKitchenExt,
                                          null, ProgressBlocker("kitchenExt") != null, ProgressBlocker("kitchenExt"));
             else y = TrackRow(x, y, lw, Lang.T("Kusina", "Kitchen"), kLv, 2, Lang.T("5 kalan", "5 burners"), 0, null);
