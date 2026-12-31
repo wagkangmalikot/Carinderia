@@ -295,15 +295,27 @@ namespace Carinderia
         void DrawTraysTask(Rect a)
         {
             var e = Event.current;
-            // the counter with 4 empty places
+            bool tables = openTaskDoing == "tables";   // the same job on the dining tables, with plates and cutlery
+            // the wooden counter (or the tablecloth) with 4 woven mats to fill
             var counter = new Rect(a.x + a.width * 0.42f, a.y + 10f, a.width * 0.58f, a.height - 20f);
-            GUI.Box(counter, GUIContent.none, UiKit.Slice(new Color(0.62f, 0.4f, 0.24f), 16f, 16));
+            var top = WashPic(tables ? "wipe_table" : "setup_counter");
+            if (top != null) GUI.DrawTexture(counter, top, ScaleMode.ScaleAndCrop, true, 0f, Color.white, 0f, 16f);
             Rect Slot(int i) => new Rect(counter.x + 20f + (i % 2) * (counter.width - 40f) / 2f, counter.y + 20f + (i / 2) * (counter.height - 40f) / 2f,
                                          (counter.width - 60f) / 2f, (counter.height - 60f) / 2f);
+            var mat = WashPic("setup_mat");
             for (int s = 0; s < 4; s++)
-                GUI.Box(Slot(s), GUIContent.none, UiKit.Slice(new Color(1f, 1f, 1f, 0.18f), 12f, 12, new Color(1f, 1f, 1f, 0.6f), 2f));
-            // the things to set out
-            Rect Home(int i) => new Rect(a.x + 10f + (i % 2) * 150f, a.y + 14f + (i / 2) * 160f, 136f, 136f);
+            {
+                if (mat != null) GUI.DrawTexture(Slot(s), mat, ScaleMode.StretchToFill);
+                if (trayDragIdx < 0) continue;
+                bool free = true;
+                foreach (var p in trayPlacedAt) if (p == s) free = false;
+                if (free)   // while you carry something: the places it can go
+                    GUI.Box(Slot(s), GUIContent.none, UiKit.Slice(new Color(1f, 0.9f, 0.4f, Slot(s).Contains(e.mousePosition) ? 0.4f : 0.12f),
+                                                                  12f, 12, new Color(1f, 0.75f, 0.2f, 0.95f), 3f));
+            }
+            // the things to set out, in the space left of the counter (never over it)
+            float side = Mathf.Min(150f, (a.width * 0.42f - 18f) / 2f);
+            Rect Home(int i) => new Rect(a.x + (i % 2) * (side + 8f), a.y + 14f + (i / 2) * (side + 12f), side, side);
             int placed = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -311,15 +323,17 @@ namespace Carinderia
                 if (i == trayDragIdx) continue;
                 var h = Home(i);
                 GUI.Box(h, GUIContent.none, UiKit.Slice(UiKit.Card, 14f, 14, UiKit.CardEdge, 2f));
-                DrawCounterThing(new Rect(h.x + 10f, h.y + 6f, h.width - 20f, h.height - 34f), i);
-                GUI.Label(new Rect(h.x, h.yMax - 28f, h.width, 24f), i < 2 ? Lang.T("Bandehado", "Tray") : Lang.T("Sandok", "Ladle"),
+                DrawCounterThing(new Rect(h.x + 6f, h.y + 4f, h.width - 12f, h.height - 32f), i);
+                GUI.Label(new Rect(h.x, h.yMax - 28f, h.width, 24f),
+                          tables ? (i < 2 ? Lang.T("Plato", "Plate") : Lang.T("Kubyertos", "Cutlery"))
+                                 : (i < 2 ? Lang.T("Bandehado", "Tray") : Lang.T("Sandok", "Ladle")),
                           UiKit.Label(16, UiKit.Brown, TextAnchor.MiddleCenter, true));
                 if (e.type == EventType.MouseDown && h.Contains(e.mousePosition)) { trayDragIdx = i; otDragPos = e.mousePosition; e.Use(); Sfx.Play("tap", 0.5f); }
             }
             if (trayDragIdx >= 0)
             {
                 if (e.type == EventType.MouseDrag) { otDragPos = e.mousePosition; e.Use(); }
-                DrawCounterThing(new Rect(otDragPos.x - 60f, otDragPos.y - 50f, 120f, 100f), trayDragIdx);
+                DrawCounterThing(new Rect(otDragPos.x - 75f, otDragPos.y - 65f, 150f, 130f), trayDragIdx);
                 if (e.type == EventType.MouseUp)
                 {
                     for (int s = 0; s < 4; s++)
@@ -337,24 +351,13 @@ namespace Carinderia
             GUI.Label(new Rect(a.x, a.yMax - 30f, a.width * 0.4f, 30f), placed + " / 4", UiKit.Label(20, UiKit.Brown, TextAnchor.MiddleCenter, true));
         }
 
-        /// <summary>The steel serving tray (bandehado) or the ladle (sandok), drawn so they look like the real thing.</summary>
+        /// <summary>The steel serving tray (bandehado) and the sandok; on the tables, a plate and the spoon and fork.
+        /// Pictures from Tools/Blender/build_setup_view.py.</summary>
         void DrawCounterThing(Rect r, int i)
         {
-            var steel = new Color(0.78f, 0.8f, 0.84f); var dark = new Color(0.52f, 0.55f, 0.6f); var shine = new Color(1f, 1f, 1f, 0.55f);
-            if (i < 2)
-            {   // a deep rectangular steel tray, seen from above at an angle: rim, sloped sides, flat bottom
-                float w = Mathf.Min(r.width, r.height * 1.4f), h = w / 1.4f;
-                var t = new Rect(r.center.x - w / 2f, r.center.y - h / 2f, w, h);
-                GUI.Box(new Rect(t.x + 4f, t.y + 6f, t.width, t.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.18f), 10f, 10));
-                GUI.Box(t, GUIContent.none, UiKit.Slice(steel, 10f, 10, dark, 2f));
-                var bottom = new Rect(t.x + t.width * 0.14f, t.y + t.height * 0.18f, t.width * 0.72f, t.height * 0.64f);
-                GUI.Box(bottom, GUIContent.none, UiKit.Slice(new Color(0.68f, 0.7f, 0.75f), 6f, 6, dark, 1f));
-                GUI.Box(new Rect(t.x + 6f, t.y + 4f, t.width - 12f, 4f), GUIContent.none, UiKit.Slice(shine, 2f, 2));
-                return;
-            }
-            // the sandok: the same picture the cooking screen uses (Resources/CarinderiaUI/cook_sandok.png)
-            var lad = WashPic("sandok");
-            if (lad != null) GUI.DrawTexture(r, lad, ScaleMode.ScaleToFit);
+            bool tables = openTaskDoing == "tables";
+            var pic = WashPic(i < 2 ? (tables ? "wash_plate" : "setup_tray") : (tables ? "setup_cutlery" : "setup_ladle"));
+            if (pic != null) GUI.DrawTexture(r, pic, ScaleMode.ScaleToFit);
         }
 
         // ---- gas
