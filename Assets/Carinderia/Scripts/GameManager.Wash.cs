@@ -204,27 +204,16 @@ namespace Carinderia
                 if (choreRinsing) Layer(pot, WashPic("rice_water"), Mathf.Clamp01(choreRinse / RinseSeconds));
             }
             else if (choreKind == ChoreKind.Table)
-            {   // the carinderia table: red-and-white checkered vinyl over the wood, like the 3D ones
-                var top = new Rect(stage.x + 30f, stage.y + 22f, stage.width - 60f, stage.height - 44f);
-                GUI.Box(new Rect(top.x + 6f, top.y + 10f, top.width, top.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.18f), 18f, 18));
-                GUI.Box(top, GUIContent.none, UiKit.Slice(new Color(0.98f, 0.95f, 0.92f), 14f, 14));
-                float sq = 34f;
-                GUI.BeginGroup(top);
-                for (float gx = 0; gx < top.width; gx += sq)
-                    for (float gy = 0; gy < top.height; gy += sq)
-                    {
-                        int k = ((int)(gx / sq) + (int)(gy / sq)) % 2;
-                        if (k == 0) GUI.DrawTexture(new Rect(gx, gy, sq, sq), Solid(new Color(0.86f, 0.25f, 0.24f, 0.9f)));
-                        else if (((int)(gx / sq)) % 2 == 0 || ((int)(gy / sq)) % 2 == 0) GUI.DrawTexture(new Rect(gx, gy, sq, sq), Solid(new Color(0.93f, 0.6f, 0.58f, 0.6f)));
-                    }
-                GUI.EndGroup();
-                GUI.Box(new Rect(top.x, top.yMax - 8f, top.width, 8f), GUIContent.none, UiKit.Slice(new Color(0.7f, 0.18f, 0.17f), 4f, 4));   // the cloth's edge
+            {   // the carinderia table from above: checkered vinyl, the bottles and napkins (cropped when docked)
+                var cloth = WashPic("wipe_table");
+                var inner = new Rect(stage.x + 4f, stage.y + 4f, stage.width - 8f, stage.height - 8f);
+                if (cloth != null) GUI.DrawTexture(inner, cloth, ScaleMode.ScaleAndCrop, true, 0f, Color.white, 0f, 19f);
                 // the wet streaks the rag leaves behind (dry up after a moment)
                 for (int i = wipeTrail.Count - 1; i >= 0; i--)
                 {
                     float age = t - wipeTrail[i].z;
                     if (age > 0.9f) { wipeTrail.RemoveAt(i); continue; }
-                    Blob(new Vector2(wipeTrail[i].x, wipeTrail[i].y), 70f, new Color(1f, 1f, 1f, 0.22f * (1f - age / 0.9f)));
+                    Puff(new Vector2(wipeTrail[i].x, wipeTrail[i].y), 90f, new Color(0.9f, 0.97f, 1f, 0.24f * (1f - age / 0.9f)));
                 }
             }
             else
@@ -258,7 +247,14 @@ namespace Carinderia
                     if (s.z <= 0.02f) continue;
                     var c = new Vector2(center.x + s.x, center.y + s.y);
                     if (choreKind == ChoreKind.Sweep) { DrawLitter(c, i, s.z); continue; }
-                    if (choreKind == ChoreKind.Table) { DrawStain(c, i, s.z); continue; }
+                    if (choreKind == ChoreKind.Table)
+                    {   // adobo sauce, spilled rice, a softdrink ring, a fish bone
+                        float wide = 92f + (i % 3) * 16f;
+                        var was = GUI.matrix; Turn(c, i % 4 == 3 ? i * 9f - 20f : i * 53f);
+                        Layer(new Rect(c.x - wide / 2f, c.y - wide / 2f, wide, wide), WashPic("wipe_stain" + i % 4), s.z);
+                        GUI.matrix = was;
+                        continue;
+                    }
                     if (rice) { Puff(c, 62f + (i % 3) * 12f, new Color(1f, 0.99f, 0.93f, 0.9f * s.z)); continue; }   // still cloudy here
                     // what was left on the plate: sauce, rice, vegetables
                     float size = 76f + (i % 3) * 14f;
@@ -351,18 +347,23 @@ namespace Carinderia
             {
                 if (choreKind == ChoreKind.Plate) Tex(new Rect(tp.x - 65f, tp.y - 65f, 130f, 130f), WashPic("wash_sponge"));
                 else if (rice) Tex(new Rect(tp.x - 56f, tp.y - 100f, 208f, 208f), WashPic("rice_hand"));   // your hand swishing the bigas
-                else if (choreKind == ChoreKind.Table) DrawRag(tp, t);
+                else if (choreKind == ChoreKind.Table)
+                {   // the basahan, tilting as you wipe
+                    var was = GUI.matrix; Turn(tp, Mathf.Sin(t * 9f) * (choreDragging ? 9f : 2f));
+                    Tex(new Rect(tp.x - 75f, tp.y - 75f, 150f, 150f), WashPic("wipe_rag"));
+                    GUI.matrix = was;
+                }
                 else DrawWalis(tp, t);
                 if (!showTool)   // a hint: a finger going round
                 {
                     var hint = new Rect(stage.x, stage.yMax - 40f, stage.width, 34f);
-                    if (plate)
-                    {   // on the tiles under the rack, on a pill so it can be read
-                        hint = new Rect(stage.x + 645f * sx - 170f, stage.yMax - 46f, 340f, 38f);
+                    if (plate || choreKind == ChoreKind.Table)
+                    {   // on a pill so it can be read over the picture (plates: on the tiles under the rack)
+                        hint = new Rect((plate ? stage.x + 645f * sx : stage.center.x) - 170f, stage.yMax - 46f, 340f, 38f);
                         GUI.Box(hint, GUIContent.none, UiKit.Slice(UiKit.Paper, 19f, 19, UiKit.CardEdge, 2f));
                     }
                     GUI.Label(hint, Lang.T("I-drag ang daliri sa dumi!", "Drag your finger over the dirt!"),
-                              UiKit.Label(plate ? 18 : 20, plate ? UiKit.Brown : UiKit.Muted, TextAnchor.MiddleCenter, true));
+                              UiKit.Label(plate ? 18 : 20, plate || choreKind == ChoreKind.Table ? UiKit.Brown : UiKit.Muted, TextAnchor.MiddleCenter, true));
                 }
             }
             // rings in the water round your fingers
@@ -490,43 +491,6 @@ namespace Carinderia
 
         static void Turn(Vector2 at, float deg) => GUI.matrix = GUI.matrix * Matrix4x4.Translate(at) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, deg)) * Matrix4x4.Translate(-(Vector3)at);
 
-        /// <summary>Table mess: a splotch of adobo sauce, spilled rice, a softdrink ring, a fish bone.</summary>
-        void DrawStain(Vector2 c, int i, float a)
-        {
-            switch (i % 4)
-            {
-                case 0:   // sauce: an uneven splotch with drips
-                    for (int k = 0; k < 6; k++)
-                        Blob(c + new Vector2(Mathf.Cos(k * 1.9f + i) * 14f, Mathf.Sin(k * 2.3f + i) * 10f), 26f + (k % 3) * 8f, new Color(0.38f, 0.22f, 0.1f, 0.8f * a));
-                    Blob(c + new Vector2(26f, 14f), 10f, new Color(0.38f, 0.22f, 0.1f, 0.8f * a));
-                    break;
-                case 1:   // spilled rice grains
-                    for (int k = 0; k < 9; k++)
-                    {
-                        var g = c + new Vector2(Mathf.Cos(k * 2.4f + i) * (8f + k * 3f), Mathf.Sin(k * 2.4f + i) * (6f + k * 2f));
-                        var m = GUI.matrix; Turn(g, k * 40f);
-                        GUI.Box(new Rect(g.x - 6f, g.y - 3f, 12f, 6f), GUIContent.none, UiKit.Slice(new Color(1f, 1f, 0.96f, a), 3f, 3, new Color(0.85f, 0.83f, 0.75f, a), 1f));
-                        GUI.matrix = m;
-                    }
-                    break;
-                case 2:   // a sticky softdrink ring
-                    GUI.Box(new Rect(c.x - 30f, c.y - 22f, 60f, 44f), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0f), 22f, 20, new Color(0.45f, 0.25f, 0.12f, 0.6f * a), 5f));
-                    Blob(c + new Vector2(20f, 18f), 12f, new Color(0.45f, 0.25f, 0.12f, 0.5f * a));
-                    break;
-                default:  // a fish bone and crumbs
-                {
-                    var m = GUI.matrix; Turn(c, 20f + i * 30f);
-                    GUI.Box(new Rect(c.x - 26f, c.y - 2f, 52f, 4f), GUIContent.none, UiKit.Slice(new Color(0.95f, 0.93f, 0.85f, a), 2f, 2));
-                    for (int k = -2; k <= 2; k++)
-                        GUI.Box(new Rect(c.x + k * 9f - 1f, c.y - 9f, 2f, 18f), GUIContent.none, UiKit.Slice(new Color(0.95f, 0.93f, 0.85f, a), 1f, 1));
-                    GUI.matrix = m;
-                    Blob(c + new Vector2(-24f, 16f), 7f, new Color(0.6f, 0.4f, 0.2f, a));
-                    Blob(c + new Vector2(18f, -14f), 6f, new Color(0.6f, 0.4f, 0.2f, a));
-                    break;
-                }
-            }
-        }
-
         /// <summary>Sidewalk mess: dust, a dry leaf, a candy wrapper, a bottle cap.</summary>
         void DrawLitter(Vector2 c, int i, float a)
         {
@@ -559,20 +523,6 @@ namespace Carinderia
                     GUI.Box(new Rect(c.x - 11f, c.y - 11f, 22f, 22f), GUIContent.none, UiKit.Slice(new Color(0.85f, 0.15f, 0.15f), 11f, 11, new Color(0.95f, 0.9f, 0.85f), 3f));
                     break;
             }
-        }
-
-        /// <summary>The basahan: a folded striped cloth that tilts as you wipe.</summary>
-        void DrawRag(Vector2 p, float t)
-        {
-            var m = GUI.matrix;
-            Turn(p, -12f + Mathf.Sin(t * 9f) * (choreDragging ? 8f : 2f));
-            var r = new Rect(p.x - 46f, p.y - 30f, 92f, 60f);
-            GUI.Box(new Rect(r.x + 4f, r.y + 6f, r.width, r.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.2f), 10f, 10));
-            GUI.Box(r, GUIContent.none, UiKit.Slice(new Color(0.78f, 0.85f, 0.9f), 10f, 10, new Color(0.55f, 0.65f, 0.72f), 2f));
-            for (int k = 0; k < 3; k++)
-                GUI.Box(new Rect(r.x + 6f, r.y + 12f + k * 16f, r.width - 12f, 4f), GUIContent.none, UiKit.Slice(new Color(0.45f, 0.58f, 0.75f), 2f, 2));
-            GUI.Box(new Rect(r.x, r.y + r.height * 0.5f - 1f, r.width, 2f), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.65f, 0.72f), 1f, 1));   // the fold
-            GUI.matrix = m;
         }
 
         /// <summary>The walis tingting: a fan of thin sticks tied to a handle; the tips are where your finger is.</summary>

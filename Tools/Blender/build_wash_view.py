@@ -434,4 +434,5 @@ def main():
     shoot("wash_stand")
 
 
-main()
+if __name__ == "__main__":
+    main()
