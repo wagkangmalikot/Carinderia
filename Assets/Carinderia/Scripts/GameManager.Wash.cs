@@ -217,26 +217,17 @@ namespace Carinderia
                 }
             }
             else
-            {   // the sidewalk tiles out front, and the pandakot (dustpan) the dirt goes into
+            {   // the tiled floor out front, and the pandakot (dustpan) the dirt goes into
+                var tiles = WashPic("sweep_floor");
+                var inner = new Rect(stage.x + 4f, stage.y + 4f, stage.width - 8f, stage.height - 8f);
+                if (tiles != null) GUI.DrawTexture(inner, tiles, ScaleMode.ScaleAndCrop, true, 0f, Color.white, 0f, 19f);
                 var floor = new Rect(stage.x + 10f, stage.y + 10f, stage.width - 20f, stage.height - 20f);
-                float tsz = 66f;
-                GUI.BeginGroup(floor);
-                for (float tx = 0; tx < floor.width; tx += tsz)
-                    for (float ty = 0; ty < floor.height; ty += tsz)
-                    {
-                        int k = ((int)(tx / tsz) + (int)(ty / tsz)) % 2;
-                        GUI.DrawTexture(new Rect(tx, ty, tsz, tsz), Solid(k == 0 ? new Color(0.86f, 0.62f, 0.48f) : new Color(0.93f, 0.8f, 0.66f)));
-                        GUI.DrawTexture(new Rect(tx, ty, tsz, 2f), Solid(new Color(0.72f, 0.55f, 0.42f)));
-                        GUI.DrawTexture(new Rect(tx, ty, 2f, tsz), Solid(new Color(0.72f, 0.55f, 0.42f)));
-                    }
-                GUI.EndGroup();
                 choreDustpan = new Rect(floor.xMax - 150f, floor.yMax - 100f, 130f, 86f);
                 var dp = choreDustpan;
-                GUI.Box(new Rect(dp.x + 4f, dp.y + 8f, dp.width, dp.height), GUIContent.none, UiKit.Slice(new Color(0f, 0f, 0f, 0.2f), 14f, 14));
-                GUI.Box(dp, GUIContent.none, UiKit.Slice(new Color(0.25f, 0.55f, 0.85f), 14f, 14, new Color(0.15f, 0.38f, 0.65f), 3f));
-                GUI.Box(new Rect(dp.x + 10f, dp.y + 14f, dp.width - 30f, dp.height - 28f), GUIContent.none, UiKit.Slice(new Color(0.18f, 0.42f, 0.7f), 10f, 10));   // the scoop
-                GUI.Box(new Rect(dp.xMax - 16f, dp.y - 50f, 14f, 70f), GUIContent.none, UiKit.Slice(new Color(0.2f, 0.48f, 0.78f), 7f, 7));        // the handle
-                GUI.Label(new Rect(dp.x - 20f, dp.y - 26f, dp.width, 24f), Lang.T("Pandakot", "Dustpan"), UiKit.Label(15, UiKit.Brown, TextAnchor.MiddleCenter, true));
+                Tex(new Rect(dp.center.x - 90f, dp.center.y - 90f, 180f, 180f), WashPic("sweep_pan"));
+                var tag = new Rect(dp.x - 118f, dp.center.y - 15f, 108f, 30f);
+                GUI.Box(tag, GUIContent.none, UiKit.Slice(UiKit.Paper, 15f, 15, UiKit.CardEdge, 2f));
+                GUI.Label(tag, Lang.T("Pandakot", "Dustpan"), UiKit.Label(15, UiKit.Brown, TextAnchor.MiddleCenter, true));
             }
 
             // ---- dirt: brown sauce on plates, stains on the table, crumbs and wrappers on the floor
@@ -246,7 +237,15 @@ namespace Carinderia
                     var s = choreSpots[i];
                     if (s.z <= 0.02f) continue;
                     var c = new Vector2(center.x + s.x, center.y + s.y);
-                    if (choreKind == ChoreKind.Sweep) { DrawLitter(c, i, s.z); continue; }
+                    if (choreKind == ChoreKind.Sweep)
+                    {   // dust, a dry leaf, a candy wrapper, a bottle cap
+                        int kind = i % 4;
+                        float wide = kind < 2 ? 86f : kind == 2 ? 68f : 46f;
+                        var was = GUI.matrix; Turn(c, i * 47f);
+                        Tex(new Rect(c.x - wide / 2f, c.y - wide / 2f, wide, wide), WashPic("sweep_litter" + kind));
+                        GUI.matrix = was;
+                        continue;
+                    }
                     if (choreKind == ChoreKind.Table)
                     {   // adobo sauce, spilled rice, a softdrink ring, a fish bone
                         float wide = 92f + (i % 3) * 16f;
@@ -353,17 +352,27 @@ namespace Carinderia
                     Tex(new Rect(tp.x - 75f, tp.y - 75f, 150f, 150f), WashPic("wipe_rag"));
                     GUI.matrix = was;
                 }
-                else DrawWalis(tp, t);
+                else
+                {   // the walis tingting: the tips are where your finger is
+                    var was = GUI.matrix; Turn(tp, 25f + (choreDragging ? Mathf.Sin(t * 14f) * 10f : 0f));
+                    Tex(new Rect(tp.x - 75f, tp.y - 195f, 150f, 200f), WashPic("sweep_walis"));
+                    GUI.matrix = was;
+                    if (choreDragging)   // dust kicked up
+                        for (int k = 0; k < 7; k++)
+                        {
+                            float life = Mathf.Repeat(t * 2.5f + k / 7f, 1f);
+                            Puff(tp + new Vector2(-36f + k * 12f, -life * 34f), 14f + life * 20f, new Color(0.72f, 0.6f, 0.45f, 0.55f * (1f - life)));
+                        }
+                }
                 if (!showTool)   // a hint: a finger going round
                 {
-                    var hint = new Rect(stage.x, stage.yMax - 40f, stage.width, 34f);
-                    if (plate || choreKind == ChoreKind.Table)
-                    {   // on a pill so it can be read over the picture (plates: on the tiles under the rack)
-                        hint = new Rect((plate ? stage.x + 645f * sx : stage.center.x) - 170f, stage.yMax - 46f, 340f, 38f);
-                        GUI.Box(hint, GUIContent.none, UiKit.Slice(UiKit.Paper, 19f, 19, UiKit.CardEdge, 2f));
-                    }
+                    // on a pill so it can be read over the picture (plates: on the tiles under the rack;
+                    // sweeping: at the top, clear of the dustpan)
+                    var hint = new Rect((plate ? stage.x + 645f * sx : stage.center.x) - 170f,
+                                        choreKind == ChoreKind.Sweep ? stage.y + 10f : stage.yMax - 46f, 340f, 38f);
+                    GUI.Box(hint, GUIContent.none, UiKit.Slice(UiKit.Paper, 19f, 19, UiKit.CardEdge, 2f));
                     GUI.Label(hint, Lang.T("I-drag ang daliri sa dumi!", "Drag your finger over the dirt!"),
-                              UiKit.Label(plate ? 18 : 20, plate || choreKind == ChoreKind.Table ? UiKit.Brown : UiKit.Muted, TextAnchor.MiddleCenter, true));
+                              UiKit.Label(18, UiKit.Brown, TextAnchor.MiddleCenter, true));
                 }
             }
             // rings in the water round your fingers
@@ -490,71 +499,5 @@ namespace Carinderia
         }
 
         static void Turn(Vector2 at, float deg) => GUI.matrix = GUI.matrix * Matrix4x4.Translate(at) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, deg)) * Matrix4x4.Translate(-(Vector3)at);
-
-        /// <summary>Sidewalk mess: dust, a dry leaf, a candy wrapper, a bottle cap.</summary>
-        void DrawLitter(Vector2 c, int i, float a)
-        {
-            if (a <= 0f) return;
-            switch (i % 4)
-            {
-                case 0:   // a little pile of dust and sand
-                    for (int k = 0; k < 10; k++)
-                        Blob(c + new Vector2(Mathf.Cos(k * 2.1f + i) * (4f + k * 2.2f), Mathf.Sin(k * 2.1f + i) * (3f + k * 1.4f)), 6f + (k % 3) * 3f, new Color(0.5f, 0.4f, 0.3f, 0.85f));
-                    break;
-                case 1:   // a dry leaf with its vein
-                {
-                    var m = GUI.matrix; Turn(c, i * 47f);
-                    GUI.Box(new Rect(c.x - 22f, c.y - 10f, 44f, 20f), GUIContent.none, UiKit.Slice(i % 2 == 0 ? new Color(0.62f, 0.5f, 0.2f) : new Color(0.45f, 0.55f, 0.22f), 10f, 10, new Color(0.35f, 0.28f, 0.12f), 1f));
-                    GUI.Box(new Rect(c.x - 20f, c.y - 1f, 40f, 2f), GUIContent.none, UiKit.Slice(new Color(0.35f, 0.28f, 0.12f), 1f, 1));
-                    GUI.matrix = m;
-                    break;
-                }
-                case 2:   // a twisted candy wrapper
-                {
-                    var m = GUI.matrix; Turn(c, i * 31f);
-                    var col = i % 2 == 0 ? new Color(0.95f, 0.4f, 0.35f) : new Color(0.98f, 0.8f, 0.25f);
-                    GUI.Box(new Rect(c.x - 12f, c.y - 9f, 24f, 18f), GUIContent.none, UiKit.Slice(col, 5f, 5, Color.white, 1f));
-                    GUI.Box(new Rect(c.x - 22f, c.y - 6f, 10f, 12f), GUIContent.none, UiKit.Slice(col * 0.9f, 3f, 3));
-                    GUI.Box(new Rect(c.x + 12f, c.y - 6f, 10f, 12f), GUIContent.none, UiKit.Slice(col * 0.9f, 3f, 3));
-                    GUI.matrix = m;
-                    break;
-                }
-                default:  // a bottle cap
-                    GUI.Box(new Rect(c.x - 11f, c.y - 11f, 22f, 22f), GUIContent.none, UiKit.Slice(new Color(0.85f, 0.15f, 0.15f), 11f, 11, new Color(0.95f, 0.9f, 0.85f), 3f));
-                    break;
-            }
-        }
-
-        /// <summary>The walis tingting: a fan of thin sticks tied to a handle; the tips are where your finger is.</summary>
-        void DrawWalis(Vector2 p, float t)
-        {
-            var m = GUI.matrix;
-            float sway = choreDragging ? Mathf.Sin(t * 14f) * 10f : 0f;
-            Turn(p, 25f + sway);
-            var tie = new Vector2(p.x, p.y - 95f);
-            for (int k = -9; k <= 9; k++)   // the sticks
-            {
-                var m2 = GUI.matrix; Turn(tie, k * 2.6f);
-                GUI.Box(new Rect(tie.x - 1.5f, tie.y, 3f, 95f), GUIContent.none, UiKit.Slice(k % 2 == 0 ? new Color(0.62f, 0.5f, 0.3f) : new Color(0.7f, 0.58f, 0.36f), 1f, 1));
-                GUI.matrix = m2;
-            }
-            GUI.Box(new Rect(tie.x - 14f, tie.y - 6f, 28f, 14f), GUIContent.none, UiKit.Slice(new Color(0.85f, 0.2f, 0.2f), 5f, 5));   // the plastic tie
-            GUI.Box(new Rect(tie.x - 7f, tie.y - 90f, 14f, 88f), GUIContent.none, UiKit.Slice(new Color(0.55f, 0.4f, 0.22f), 6f, 6));   // the handle
-            GUI.matrix = m;
-            if (choreDragging)   // dust kicked up
-                for (int k = 0; k < 5; k++)
-                {
-                    float life = Mathf.Repeat(t * 2.5f + k / 5f, 1f);
-                    Blob(p + new Vector2(-20f + k * 10f, -life * 30f), 6f + life * 8f, new Color(0.6f, 0.5f, 0.4f, 0.5f * (1f - life)));
-                }
-        }
-
-        static void Blob(Vector2 c, float size, Color col)
-        {
-            var old = GUI.color;
-            GUI.color = col;
-            GUI.Box(new Rect(c.x - size / 2f, c.y - size / 2f, size, size), GUIContent.none, UiKit.Slice(Color.white, 8f, 8));
-            GUI.color = old;
-        }
     }
 }
