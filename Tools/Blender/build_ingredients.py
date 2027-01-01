@@ -263,7 +263,33 @@ def ing_sili(p):
         p.cyl(0.008, 0.035, (-0.12, y - 0.02 * (i - 1), 0.03), C["leaf_dark"], seg=8, rot=(0, math.pi / 2, 0.18 * (i - 1)))
 
 
+def ing_talong(p):
+    for y, a in [(-0.04, 0.12), (0.045, -0.1)]:
+        p.cyl(0.038, 0.2, (0.0, y, 0.045), C["eggplant"], seg=14, rot=(0, math.pi / 2, a), r_top=0.026)
+        p.sphere(0.039, (-0.1 * math.cos(a), y - 0.1 * math.sin(a), 0.045), C["eggplant"], seg=12, rings=8)
+        p.cyl(0.014, 0.04, (0.115 * math.cos(a), y + 0.115 * math.sin(a), 0.045), C["leaf_dark"], seg=8, rot=(0, math.pi / 2, a))
+
+
+def ing_itlog(p):
+    for x, y in [(-0.07, 0.0), (0.04, 0.05), (0.05, -0.055)]:
+        p.sphere(0.055, (x, y, 0.065), C["cream_white"], scale=(0.9, 0.9, 1.2), seg=16, rings=10)
+
+
+def ing_baka(p):
+    for x, y, z in [(-0.06, 0.02, 0.045), (0.055, 0.035, 0.045), (0.01, -0.06, 0.045), (0.0, 0.005, 0.115)]:
+        p.box((0.085, 0.08, 0.07), (x, y, z), C["chili"], rnd=0.016, rot=(0, 0, x * 5))
+        p.box((0.087, 0.082, 0.012), (x, y, z + 0.035), C["cream_white"], rnd=0.004, rot=(0, 0, x * 5))
+
+
+def ing_pancit(p):
+    p.box((0.24, 0.17, 0.06), (0.0, 0.0, 0.03), C["butter"], rnd=0.025)               # dried noodle cake
+    for i in range(9):
+        p.cyl(0.006, 0.23, (0.0, -0.068 + i * 0.017, 0.064), C["mustard"], seg=6, rot=(0, math.pi / 2, 0.05 * ((i % 3) - 1)))
+    p.box((0.07, 0.175, 0.068), (0.0, 0.0, 0.032), C["chili"], rnd=0.006)             # wrapper band
+
+
 INGREDIENTS = {
+    "talong": ing_talong, "itlog": ing_itlog, "baka": ing_baka, "pancit": ing_pancit,
     "manok": ing_manok, "luya": ing_luya, "gulay_tinola": ing_gulay_tinola, "gata": ing_gata, "sili": ing_sili,
     "baboy": ing_baboy, "toyo": ing_toyo, "suka": ing_suka, "bawang": ing_bawang, "sibuyas": ing_sibuyas,
     "kamatis": ing_kamatis, "mantika": ing_mantika, "sampalok": ing_sampalok, "gulay_sinigang": ing_gulay_sinigang,

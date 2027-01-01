@@ -285,7 +285,7 @@ namespace Carinderia
 "· KUSINA: dagdag na kalan, tapos ang dagdag na kusina (may kasamang ref).\n" +
 "· GAMIT SA KUSINA: dagdag na pinggan, STEAMER (mainit ang ulam), REF (hindi agad napapanis ang ulam, buo ang tira kinabukasan), malaking LPG.\n" +
 "· CUSTOMERS: electric fan (mas matagal maghintay), tarpaulin (mas maraming customer). May dagdag na mesa at 2nd serving spot.\n" +
-"· RECIPES: bagong ulam (menudo, pinakbet, tinola, bicol express, lechon kawali, kare-kare) at merienda (banana cue, turon).\n" +
+"· RECIPES: bagong ulam (menudo, pinakbet, tinola, bicol express, tortang talong, caldereta, lechon kawali, kare-kare) at merienda (banana cue, turon).\n" +
 "· DISENYO: maglagay ng dekorasyon - bawat 2 = +1 Cozy (mas malaking tip).\n\n" +
 "Hindi sapat ang pera para lumaki - kailangan din ng PERMIT at karanasan:\n" +
 "· Tab na PERMITS: Barangay -> Business -> DTI, Sanitary (kailangan ng 3 malinis na araw), Fire (kailangan ng fire extinguisher). Ilang araw bago maaprubahan.\n" +
@@ -295,7 +295,7 @@ namespace Carinderia
 "· KITCHEN: more stoves, then the kitchen extension (comes with a fridge).\n" +
 "· KITCHEN TOOLS: more plates, a STEAMER (keeps food hot), a FRIDGE (food spoils slower; leftovers and ingredients keep overnight), a big LPG tank.\n" +
 "· CUSTOMERS: electric fan (they wait longer), tarp sign (more customers). Plus an extra table and a 2nd serving spot.\n" +
-"· RECIPES: new ulam (menudo, pinakbet, tinola, bicol express, lechon kawali, kare-kare) and merienda (banana cue, turon).\n" +
+"· RECIPES: new ulam (menudo, pinakbet, tinola, bicol express, tortang talong, caldereta, lechon kawali, kare-kare) and merienda (banana cue, turon).\n" +
 "· DECORATE: place decorations - every 2 = +1 Cozy (bigger tips).\n\n" +
 "Money alone won't grow the stall - you also need PERMITS and experience:\n" +
 "· PERMITS tab: Barangay -> Business -> DTI, Sanitary (needs 3 clean days), Fire (needs a fire extinguisher). Each takes a few days to be approved.\n" +

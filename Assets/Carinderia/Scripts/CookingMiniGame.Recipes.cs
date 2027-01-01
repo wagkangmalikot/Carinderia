@@ -100,6 +100,33 @@ namespace Carinderia
                 S(Action.Add,    "Ilagay ang sili", "Add the chilies", "sili"),
                 S(Action.Boil,   "Mahinang apoy hanggang lumapot", "Low flame until it thickens", "gata", Low, LowHi),
             },
+            ["tortangtalong"] = new[]
+            {
+                S(Action.Add,    "Ilagay ang talong at ihawin", "Put the eggplant on to grill", "talong"),
+                S(Action.Brown,  "Ihawin hanggang lumambot", "Grill until soft", "talong", 0.55f, 0.85f),
+                S(Action.Add,    "Ilagay ang binating itlog at sibuyas", "Add the beaten egg and onion", "itlog|sibuyas"),
+                S(Action.Heat,   "Painitin ang mantika", "Heat the oil", "mantika"),
+                S(Action.Brown,  "Iprito hanggang golden", "Fry until golden", "itlog"),
+            },
+            ["caldereta"] = new[]
+            {
+                S(Action.Add,    "Ilagay ang bawang at sibuyas", "Add the garlic and onion", "bawang|sibuyas"),
+                S(Action.Add,    "Ilagay ang baka", "Add the beef", "baka"),
+                S(Action.Brown,  "Pasingawin ang baka", "Brown the beef", "baka", 0.55f, 0.85f),
+                S(Action.Pour,   "Ibuhos ang tomato sauce", "Pour in the tomato sauce", "tomato_sauce"),
+                S(Action.Boil,   "Palambutin ang baka sa mahinang apoy", "Simmer the beef on a low flame", "baka", Low, LowHi),
+                S(Action.Add,    "Idagdag ang patatas at karot", "Add the potato and carrot", "patatas_karot"),
+                S(Action.Boil,   "Palaputin ang sarsa", "Let the sauce thicken", "patatas_karot", Low, LowHi),
+            },
+            ["pancit"] = new[]
+            {
+                S(Action.Heat,   "Painitin ang mantika", "Heat the oil", "mantika"),
+                S(Action.Add,    "Ilagay ang bawang at sibuyas", "Add the garlic and onion", "bawang|sibuyas"),
+                S(Action.Brown,  "Igisa hanggang bumango", "Saute until fragrant", "bawang", 0.5f, 0.78f),
+                S(Action.Pour,   "Ibuhos ang toyo", "Pour in the soy sauce", "toyo"),
+                S(Action.Add,    "Ilagay ang pancit", "Add the noodles", "pancit"),
+                S(Action.Fry,    "I-toss ang pancit", "Toss the noodles", "pancit"),
+            },
             ["lechonkawali"] = new[]
             {
                 S(Action.Pour,   "Lagyan ng tubig ang kaldero", "Fill the pot with water", "tubig"),

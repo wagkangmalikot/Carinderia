@@ -94,6 +94,28 @@ def dish_bicolexpress(p, rng):
     scatter_round(p, rng, 3, 0.07, C["chili"], z + 0.028, 0.08, "stick")
 
 
+def dish_tortangtalong(p, rng):
+    z = plate(p)
+    for i, (x, y) in enumerate([(-0.055, 0.035), (0.05, -0.045)]):
+        p.sphere(0.075, (x, y, z + 0.018), C["mustard"], scale=(1.35, 0.8, 0.25), seg=16, rings=8)
+        p.cyl(0.013, 0.05, (x + 0.11, y, z + 0.024), C["eggplant"], seg=8, rot=(0, math.pi / 2, 0))
+
+
+def dish_caldereta(p, rng):
+    z = bowl(p, C["menudo"])
+    scatter_round(p, rng, 7, 0.048, C["cocoa"], z + 0.012, 0.1)                      # beef
+    scatter_round(p, rng, 4, 0.038, C["potato"], z + 0.012, 0.1)
+    scatter_round(p, rng, 4, 0.032, C["carrot"], z + 0.014, 0.1)
+
+
+def dish_pancit(p, rng):
+    z = plate(p)
+    scatter_round(p, rng, 40, 0.11, C["butter"], z + 0.02, 0.09, "stick")
+    scatter_round(p, rng, 25, 0.1, C["mustard"], z + 0.03, 0.07, "stick")
+    scatter_round(p, rng, 6, 0.025, C["carrot"], z + 0.042, 0.08)
+    scatter_round(p, rng, 5, 0.04, C["leaf"], z + 0.044, 0.08, "leaf")
+
+
 def dish_karekare(p, rng):
     z = bowl(p, C["mustard"], rim=C["rust"])                                        # palayok-style clay bowl
     for i, (x, y) in enumerate([(-0.05, -0.03), (0.05, -0.02), (0.0, 0.05)]):
@@ -140,6 +162,7 @@ def dish_turon(p, rng):
 DISHES = {
     "adobo": dish_adobo, "sinigang": dish_sinigang, "menudo": dish_menudo, "pinakbet": dish_pinakbet,
     "tinola": dish_tinola, "bicolexpress": dish_bicolexpress,
+    "tortangtalong": dish_tortangtalong, "caldereta": dish_caldereta, "pancit": dish_pancit,
     "karekare": dish_karekare, "lechonkawali": dish_lechonkawali, "bananacue": dish_bananacue, "turon": dish_turon,
 }
 

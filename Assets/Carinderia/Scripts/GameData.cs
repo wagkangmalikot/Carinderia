@@ -106,6 +106,11 @@ namespace Carinderia
             new IngredientDef("gulay_tinola",   "Sayote at malunggay", "Chayote and moringa",  30, true),
             new IngredientDef("gata",           "Gata",                "Coconut milk",         35, false),
             new IngredientDef("sili",           "Siling haba",         "Green chilies",        15, true),
+            // Tortang talong, caldereta, pancit canton
+            new IngredientDef("talong",         "Talong",              "Eggplant",             25, true),
+            new IngredientDef("itlog",          "Itlog",               "Eggs",                 30, true),
+            new IngredientDef("baka",           "Baka (1 kaldero)",    "Beef (1 pot)",        190, true),
+            new IngredientDef("pancit",         "Pancit canton",       "Canton noodles",       30, false),
             new IngredientDef(SoftdrinksId,     "Softdrinks (12 bote)", "Softdrinks (12 bottles)", 150, false) { servingsPerPack = 12 },
             new IngredientDef(GulamanId,        "Sago't gulaman (10 baso)", "Sago't gulaman (10 cups)", 70, false) { servingsPerPack = 10 },
             new IngredientDef("supot",          "Supot at baunan (20)", "Take-out packs (20)",  80, false) { servingsPerPack = 20 },
@@ -162,6 +167,22 @@ namespace Carinderia
                 steps = new[] { "Igisa ang bawang at baboy", "Ibuhos ang gata", "Ilagay ang sili at palaputin" },
                 stepsEn = new[] { "Saute the garlic and pork", "Pour in the coconut milk", "Add the chilies and thicken" }
             },
+            new RecipeDef
+            {
+                id = "tortangtalong", name = "Tortang talong", shortName = "Torta", pricePerServing = 35, unlockCost = 300, servingsPerBatch = 6, cookSeconds = 5f,
+                color = new Color(0.86f, 0.66f, 0.2f),
+                ingredients = new Dictionary<string, int> { { "talong", 1 }, { "itlog", 1 }, { "sibuyas", 1 }, { "mantika", 1 } },
+                steps = new[] { "Ihawin ang talong", "Isawsaw sa binating itlog", "Iprito hanggang golden" },
+                stepsEn = new[] { "Grill the eggplant", "Dip in beaten egg", "Fry until golden" }
+            },
+            new RecipeDef
+            {
+                id = "caldereta", name = "Caldereta", pricePerServing = 70, unlockCost = 1000, servingsPerBatch = 6, cookSeconds = 8f,
+                color = new Color(0.66f, 0.2f, 0.08f),
+                ingredients = new Dictionary<string, int> { { "baka", 1 }, { "tomato_sauce", 1 }, { "patatas_karot", 1 }, { "sibuyas", 1 }, { "bawang", 1 } },
+                steps = new[] { "Igisa ang bawang at baka", "Ibuhos ang tomato sauce", "Idagdag ang patatas at karot" },
+                stepsEn = new[] { "Saute the garlic and beef", "Pour in the tomato sauce", "Add the potato and carrot" }
+            },
             // Premium dishes (restaurant only): pricier plates that the sit-down crowd loves
             new RecipeDef
             {
@@ -187,6 +208,14 @@ namespace Carinderia
                 ingredients = new Dictionary<string, int> { { "saba", 1 }, { "asukal", 1 }, { "mantika", 1 } },
                 steps = new[] { "Iprito ang saba", "Ibudbod ang asukal", "Ituhog sa stick" },
                 stepsEn = new[] { "Fry the saba", "Sprinkle the sugar", "Skewer on sticks" }
+            },
+            new RecipeDef
+            {
+                id = "pancit", name = "Pancit canton", shortName = "Pancit", pricePerServing = 20, unlockCost = 500, servingsPerBatch = 8, cookSeconds = 5f,
+                color = new Color(0.88f, 0.68f, 0.24f), merienda = true,
+                ingredients = new Dictionary<string, int> { { "pancit", 1 }, { "toyo", 1 }, { "bawang", 1 }, { "sibuyas", 1 }, { "mantika", 1 } },
+                steps = new[] { "Igisa ang bawang at sibuyas", "Ilagay ang toyo at pancit", "I-toss ang pancit" },
+                stepsEn = new[] { "Saute the garlic and onion", "Add soy sauce and noodles", "Toss the noodles" }
             },
             new RecipeDef
             {

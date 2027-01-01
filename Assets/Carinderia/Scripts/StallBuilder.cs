@@ -243,7 +243,7 @@ namespace Carinderia
                 GameObject full;
                 if (recipe.merienda) full = BuildSnackTray(trayRoot.transform, recipe);   // turon / banana cue, made in code
                 else if (recipe.premium) full = BuildPremiumTray(trayRoot.transform, recipe, trayK);   // lechon kawali / kare-kare
-                else if (recipe.id == "tinola" || recipe.id == "bicolexpress") full = BuildStewTray(trayRoot.transform, recipe, trayK);
+                else if (recipe.id == "tinola" || recipe.id == "bicolexpress" || recipe.id == "caldereta" || recipe.id == "tortangtalong") full = BuildStewTray(trayRoot.transform, recipe, trayK);
                 else
                 {
                     string foodModel = i < DishTrayModels.Length ? DishTrayModels[i] : "Tray_Adobo";
@@ -1637,11 +1637,22 @@ namespace Carinderia
                 o.GetComponent<Renderer>().material.color = c;
             }
             bool tinola = r.id == "tinola";
+            if (r.id == "tortangtalong")
+            {   // flat golden omelettes with the eggplant stem at one end
+                for (int k = 0; k < 6; k++)
+                {
+                    var at = new Vector3(-0.22f + (k % 3) * 0.22f, 0.075f, k < 3 ? -0.1f : 0.1f);
+                    P(PrimitiveType.Sphere, "Torta", at, new Vector3(0.19f, 0.045f, 0.12f), r.color, 20f);
+                    P(PrimitiveType.Capsule, "Stem", at + new Vector3(0.09f, 0.015f, -0.035f), new Vector3(0.025f, 0.03f, 0.025f), new Color(0.3f, 0.2f, 0.32f), 20f, 90f);
+                }
+                return g;
+            }
             P(PrimitiveType.Cube, "Sauce (ink)", new Vector3(0f, 0.065f, 0f), new Vector3(0.7f, 0.03f, 0.44f), r.color, 0f);
             for (int k = 0; k < 7; k++)
             {
                 var at = new Vector3(-0.27f + (k % 4) * 0.18f, 0.095f, k < 4 ? -0.09f : 0.09f);
                 if (tinola) P(PrimitiveType.Sphere, "Manok", at, new Vector3(0.13f, 0.08f, 0.1f), new Color(0.93f, 0.76f, 0.5f), 35f * k);
+                else if (r.id == "caldereta") P(PrimitiveType.Cube, "Baka", at, new Vector3(0.1f, 0.07f, 0.09f), new Color(0.36f, 0.16f, 0.09f), 35f * k);
                 else P(PrimitiveType.Cube, "Baboy", at, new Vector3(0.09f, 0.06f, 0.08f), new Color(0.78f, 0.5f, 0.36f), 35f * k);
             }
             for (int k = 0; k < 6; k++)
@@ -1652,6 +1663,7 @@ namespace Carinderia
                     P(PrimitiveType.Cube, "Sayote", at, new Vector3(0.07f, 0.03f, 0.05f), new Color(0.72f, 0.86f, 0.55f), 50f * k);
                     P(PrimitiveType.Sphere, "Malunggay", at + new Vector3(0.05f, 0.015f, -0.12f), new Vector3(0.06f, 0.012f, 0.04f), new Color(0.18f, 0.45f, 0.18f), 70f * k);
                 }
+                else if (r.id == "caldereta") P(PrimitiveType.Cube, "Patatas", at, Vector3.one * 0.055f, k % 2 == 0 ? new Color(0.95f, 0.82f, 0.4f) : new Color(0.93f, 0.45f, 0.1f), 50f * k);
                 else P(PrimitiveType.Capsule, "Sili", at, new Vector3(0.028f, 0.07f, 0.028f), new Color(k == 2 ? 0.8f : 0.28f, k == 2 ? 0.16f : 0.6f, 0.16f), 45f * k, 90f);
             }
             return g;
@@ -1663,6 +1675,22 @@ namespace Carinderia
             g.transform.SetParent(parent, false);
             var gold = new Color(0.86f, 0.58f, 0.22f);
             var caramel = new Color(0.62f, 0.32f, 0.12f);
+            if (r.id == "pancit")
+            {   // a heap of noodles with carrot bits
+                for (int k = 0; k < 46; k++)
+                {
+                    var o = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                    o.name = "Pancit";
+                    Destroy(o.GetComponent<Collider>());
+                    o.transform.SetParent(g.transform, false);
+                    o.transform.localPosition = new Vector3(-0.28f + (k * 37 % 57) / 100f, 0.07f + (k % 4) * 0.012f, -0.15f + (k * 23 % 31) / 100f);
+                    o.transform.localRotation = Quaternion.Euler(0f, k * 47f, 90f);
+                    bool carrot = k % 9 == 0;
+                    o.transform.localScale = carrot ? new Vector3(0.025f, 0.03f, 0.025f) : new Vector3(0.018f, 0.085f, 0.018f);
+                    o.GetComponent<Renderer>().material.color = carrot ? new Color(0.93f, 0.45f, 0.1f) : r.color;
+                }
+                return g;
+            }
             Mesh turonM = PotContents.CookMesh("Ing_Turon"), sabaM = PotContents.CookMesh("Ing_Saba"), stickM = ModelLibrary.Mesh("PropMeshes", "Mesh_Skewer");
             if (turonM != null && sabaM != null && stickM != null)
             {

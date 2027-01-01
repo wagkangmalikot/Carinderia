@@ -283,6 +283,22 @@ namespace Carinderia
                 case "gata":    // coconut milk: a creamy sauce
                     Tint(C(0.97f, 0.94f, 0.86f), 0.06f);
                     break;
+                case "talong":   // eggplant slices
+                    for (int i = 0; i < 7; i++)
+                    {
+                        var p = Real(id, "Ing_EggplantFlesh", C(0.93f, 0.9f, 0.75f), C(0.7f, 0.55f, 0.3f), false, PrimitiveType.Cylinder, new Vector3(0.1f, 0.018f, 0.1f), 0.4f);
+                        Part(p, "Ing_EggplantSkin", C(0.3f, 0.12f, 0.36f), 0.7f, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.108f, 0.015f, 0.108f));
+                    }
+                    break;
+                case "itlog":    // beaten egg
+                    for (int i = 0; i < 10; i++) Real(id, "Ing_Egg", Vary(C(0.99f, 0.83f, 0.25f), 0.04f), C(0.8f, 0.52f, 0.15f), false, PrimitiveType.Sphere, new Vector3(0.12f, 0.02f, 0.1f), 0.4f);
+                    break;
+                case "baka":     // beef cubes
+                    for (int i = 0; i < 10; i++) Real(id, "Ing_PorkMeat" + (i % 2 == 0 ? "" : "2"), Vary(C(0.66f, 0.18f, 0.18f), 0.03f), C(0.34f, 0.16f, 0.09f), false, PrimitiveType.Cube, Vector3.one * 0.085f, 0.45f);
+                    break;
+                case "pancit":   // noodle strands
+                    for (int i = 0; i < 40; i++) Real(id, "Ing_Noodle", Vary(C(0.96f, 0.8f, 0.34f), 0.03f), C(0.82f, 0.56f, 0.18f), false, PrimitiveType.Cube, new Vector3(0.12f, 0.012f, 0.012f), 0.55f);
+                    break;
                 case "gulay_karekare":   // pechay, sitaw, eggplant
                     for (int i = 0; i < 8; i++)
                     {

@@ -13,7 +13,7 @@ namespace Carinderia
     {
         // ------------------------------------------------------------------ title screen intro
         float menuShownAt = -10f;
-        static readonly string[] MenuFloatDishes = { "adobo", "sinigang", "menudo", "pinakbet", "tinola", "bicolexpress", "bananacue", "turon", "lechonkawali", "karekare" };
+        static readonly string[] MenuFloatDishes = { "adobo", "sinigang", "menudo", "pinakbet", "tinola", "bicolexpress", "tortangtalong", "caldereta", "pancit", "bananacue", "turon", "lechonkawali", "karekare" };
 
         static float EaseOutBack(float k) { const float c = 1.7f; k -= 1f; return 1f + (c + 1f) * k * k * k + c * k * k; }
         static float EaseOut(float k) => 1f - (1f - k) * (1f - k);
