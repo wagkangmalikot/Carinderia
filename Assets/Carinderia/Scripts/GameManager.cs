@@ -941,6 +941,7 @@ namespace Carinderia
             if (usual > 0) { tip += usual; message += Lang.T("  \"Natandaan mo ang dati ko!\"", "  \"You remembered my usual!\""); }
             tip += StoryVisitPaid(c, ref message);   // a suki's group: thank-you tip when the last one pays
             tip += SukiRequestBonus(c, ref message);  // their usual request, done right (GameManager.Suki.cs)
+            tip = RatedTip(tip);                      // your star level (GameManager.Rating.cs)
             RushCustomerDone(c, true);
             Data.money += moneyIn + tip;
             MaybeReview(c, moneyIn);   // GameManager.Life3.cs
@@ -1045,7 +1046,12 @@ namespace Carinderia
             Toast(Lang.T("Umalis ang customer - naghintay nang matagal", "A customer left - they waited too long"));
         }
 
-        public void ChangeReputation(float delta) => Data.reputation = Mathf.Clamp(Data.reputation + delta, 0f, 5f);
+        public void ChangeReputation(float delta)
+        {
+            float before = Data.reputation;
+            Data.reputation = Mathf.Clamp(before + delta, 0f, 5f);
+            RatingChanged(before);   // GameManager.Rating.cs
+        }
 
         // =====================================================================
         // Pantry
@@ -1677,9 +1683,8 @@ namespace Carinderia
             float ph = 36f * K, py = M + (TopH - ph) / 2f - 2f;
             if (UiKit.RoundButton(PauseRect, UiKit.Blue, "pause")) SetQuitPrompt(true);
 
-            string rep = Data.reputation.ToString("0.0");
-            float repW = UiKit.PillWidth(rep, true);
-            UiKit.PillBox(new Rect(M + TopH + 12f, py, repW, ph), "star", rep);
+            float repW = RatingPillWidth;
+            DrawRatingPill(new Rect(M + TopH + 12f, py, repW, ph));
             // "?" = the Gabay (full guide), any time
             var help = new Rect(M + TopH + 12f + repW + 12f, M, TopH, TopH);
             if (GUI.Button(help, "?", UiKit.Button(UiKit.Orange, 30)) && ActiveModal == Modal.None) OpenHandbook();
@@ -1949,7 +1954,7 @@ namespace Carinderia
                 ("check", Lang.T("Napagsilbihan", "Served"), served.ToString(),              UiKit.Blue),
                 ("close", Lang.T("Umalis", "Left"),          lost.ToString(),                lost > 0 ? UiKit.Red : UiKit.Muted),
                 ("coin",  Lang.T("Tamang sukli", "Correct change"), paymentsCorrect + "/" + paymentsTotal, UiKit.Teal),
-                ("star",  "Reputation",                      Data.reputation.ToString("0.0") + " / 5", UiKit.Orange),
+                ("star",  "Reputation",                      Data.reputation.ToString("0.0") + " · " + TierName(Rating), TierColor(Rating)),
             };
             const int cols = 3;
             float gap = 14f, cw = (lw - gap * (cols - 1)) / cols, ch = 96f;

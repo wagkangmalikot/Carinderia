@@ -96,6 +96,7 @@ namespace Carinderia
             if (data.hasSignage) interval *= 0.85f;
             if (data.diningExt) interval *= 0.9f;   // bigger store: a few more people come in
             if (data.restaurant) interval *= 0.9f;  // a restaurant draws a bigger crowd
+            interval *= gm.RatingGap;                           // star level: quiet stalls wait longer
             interval /= gm.EventCrowd * gm.LifeCrowd;          // payday / fiesta: more people
             if (gm.IsMerienda) interval *= 1.25f;   // merienda is a smaller rush
             nextSpawn = Time.time + interval * Random.Range(0.8f, 1.2f);
@@ -221,7 +222,7 @@ namespace Carinderia
             }
             if (forcedOrder == null) c.SetDineIn(dineIn);
             if (regular != null) c.MakeRegular(regular.id, regular.name, gm.RegularVisits(regular.id) > 0);
-            if (forcedOrder == null && !isGuest) { string line = gm.ArrivalLine(c); if (line != null) c.Say(line, 5f); }   // suki stories, small talk
+            if (forcedOrder == null && !isGuest) { string line = gm.ArrivalLine(c) ?? gm.RatingLine(); if (line != null) c.Say(line, 5f); }   // suki stories, small talk
             active.Add(c);
             return c;
         }

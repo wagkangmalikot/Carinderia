@@ -85,7 +85,7 @@ namespace Carinderia
             if (c.TableService) PayTableBill(c);   // restaurant: they pay at the table
             if (c.SatAtCleanPlace)
             {
-                int tip = DinerTipBase + DinerTipPerCozy * Data.Cozy + (Data.hasFan ? DinerTipFan : 0);
+                int tip = RatedTip(DinerTipBase + DinerTipPerCozy * Data.Cozy + (Data.hasFan ? DinerTipFan : 0));
                 Data.money += tip;
                 dayTips += tip;
                 FloatText(c.transform.position + Vector3.up * 1.6f, "+" + GameDatabase.Peso(tip) + Lang.T(" tip sa linis", " clean-table tip"), UiKit.Gold, "star");
