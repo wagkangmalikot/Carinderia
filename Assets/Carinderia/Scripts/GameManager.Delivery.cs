@@ -27,6 +27,7 @@ namespace Carinderia
         readonly Dictionary<string, int> orderCart = new Dictionary<string, int>();
         readonly List<Delivery> inTransit = new List<Delivery>();
         Vector2 orderScroll, quickScroll;
+        int orderTab;   // Order screen: 0 = one-tap menu, 1 = single ingredients
         // Where the guide points on the Order screen (virtual GUI coords, refreshed every frame the screen is drawn).
         Rect tutOrderRice, tutOrderQuick, tutOrderPlace;
 
@@ -192,6 +193,8 @@ namespace Carinderia
             if (ActiveModal != Modal.None) return;
             orderCart.Clear();
             cartPlan.Clear();
+            orderTab = 0;
+            quickScroll = orderScroll = Vector2.zero;
             ActiveModal = Modal.Order;
             Sfx.Play("tap");
         }
@@ -272,14 +275,61 @@ namespace Carinderia
                 return;
             }
 
-            // Left: ingredient rows
+            // Left: two tabs, each with the whole space (one-tap menu / single ingredients). Right: total, place order.
             float top = r.y + 116f;
-            float rightW = 430f;
+            float rightW = 340f;
             // Left margin 26, then the rows, a lane for the scrollbar, a gap, and the right column (+26 margin).
             const float scrollLane = 24f, colGap = 28f;
             float listW = r.width - rightW - 26f - 26f - scrollLane - colGap;
-            Rect view = new Rect(r.x + 26f, top, listW + scrollLane, r.yMax - top - 26f);
-            float rowH = 84f, headH = 44f;
+            const float tabH = 66f, tabGap = 12f;
+            if (TutorialActive && OrderGuideStage < 2) orderTab = OrderGuideStage == 0 ? 1 : 0;   // the guide shows the right tab
+            float tabW = (listW - tabGap) / 2f;
+            if (GUI.Button(new Rect(r.x + 26f, top, tabW, tabH), Lang.T("Menu (1-tap)", "Menu (1-tap)"), UiKit.ButtonH(tabH, orderTab == 0 ? UiKit.Orange : UiKit.Gray, 22)))
+            { orderTab = 0; Sfx.Play("tap"); }
+            if (GUI.Button(new Rect(r.x + 26f + tabW + tabGap, top, tabW, tabH), Lang.T("Isa-isang sangkap", "Ingredients"), UiKit.ButtonH(tabH, orderTab == 1 ? UiKit.Orange : UiKit.Gray, 22)))
+            { orderTab = 1; Sfx.Play("tap"); }
+            float listTop = top + tabH + 10f;
+            Rect view = new Rect(r.x + 26f, listTop, listW + scrollLane, r.yMax - listTop - 26f);
+            if (orderTab == 1) DrawIngredientList(view, listW);
+            else tutOrderRice = Rect.zero;
+
+            if (orderTab == 0) DrawQuickMenu(view, listW);
+            else tutOrderQuick = Rect.zero;
+
+            // Right: total, place order
+            float rx = r.xMax - rightW - 26f;
+            float by = r.yMax - 26f - 84f;
+            float boxH = OrderFeeNow > 0 ? 128f : 96f;
+            Rect tot = new Rect(rx, by - 14f - boxH, rightW, boxH);
+
+            UiKit.RowCard(tot);
+            var line = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleLeft);
+            var lineR = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleRight);
+            float ly = tot.y + 8f;
+            GUI.Label(new Rect(tot.x + 16, ly, 200, 30), Lang.T("Sangkap", "Items"), line);
+            GUI.Label(new Rect(tot.xMax - 216, ly, 200, 30), GameDatabase.Peso(CartTotal), lineR); ly += 32;
+            if (OrderFeeNow > 0)
+            {
+                GUI.Label(new Rect(tot.x + 16, ly, 200, 30), "Delivery", line);
+                GUI.Label(new Rect(tot.xMax - 216, ly, 200, 30), GameDatabase.Peso(OrderFeeNow), lineR); ly += 32;
+            }
+            GUI.Label(new Rect(tot.x + 16, ly, 200, 36), "Total", UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleLeft, true));
+            GUI.Label(new Rect(tot.xMax - 236, ly, 220, 36), GameDatabase.Peso(CartTotal + OrderFeeNow) + "  /  " + GameDatabase.Peso(Data.money),
+                      UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleRight));
+
+            tutOrderPlace = new Rect(rx, by, rightW, 84);
+            float tawadW = CanTawad ? 124f : 0f;
+            if (CanTawad && GUI.Button(new Rect(rx, by, tawadW - 10f, 84), Lang.T("Tumawad", "Haggle"), UiKit.Button(UiKit.Purple, 22))) TryTawad();
+            else if (cartDiscount > 0f) GUI.Label(new Rect(tot.x + 16, tot.y - 30f, rightW, 26f), Lang.T("Suki discount: -10% ngayong araw", "Suki discount: -10% today"), UiKit.Label(17, UiKit.Purple, TextAnchor.MiddleLeft, true));
+            GUI.enabled = CartCount > 0;
+            if (GUI.Button(new Rect(rx + tawadW, by, rightW - tawadW, 84), Lang.T("I-order (", "Place order (") + CartCount + ")", UiKit.Button(UiKit.Green, CanTawad ? 22 : 30)))
+                PlaceOrder();
+            GUI.enabled = true;
+        }
+
+        void DrawIngredientList(Rect view, float listW)
+        {
+            const float rowH = 84f, headH = 44f;
             var items = MarketIngredients();
             // Grouped: rice & drinks first (the easy ones to forget), then lunch, merienda, and what both use.
             var groups = items.GroupBy(i => OrderGroup(i.id)).OrderBy(g => g.Key)
@@ -367,71 +417,54 @@ namespace Carinderia
             }
             GUI.EndScrollView();
             if (!items.Exists(i => i.id == GameDatabase.RiceIngredientId)) tutOrderRice = Rect.zero;
+        }
 
-            // Right: quick add, total, place order
-            float rx = r.xMax - rightW - 26f, ry = top;
-            GUI.Label(new Rect(rx, ry, rightW, 28), Lang.T("Mabilis na dagdag", "Quick add"), UiKit.Label(20, UiKit.Muted, TextAnchor.UpperLeft, true));
-            ry += 34;
-            float by = r.yMax - 26f - 84f;
-            float boxH = OrderFeeNow > 0 ? 128f : 96f;
-            Rect tot = new Rect(rx, by - 14f - boxH, rightW, boxH);
-
-            // Quick add: picture tiles (dish, name, ingredient price), two per row, above the totals. One tap adds
-            // what's missing for one more pot of that dish. A long menu scrolls there (drag, like the list).
+        /// <summary>One-tap menu: a picture card per dish, sized so the whole menu fits without scrolling when it can.
+        /// One tap adds what's missing for one more pot of that dish; the badge shows how many pots you can cook.</summary>
+        void DrawQuickMenu(Rect view, float listW)
+        {
             var recipes = UnlockedRecipes;
-            const float qLane = 22f, tileGap = 8f, tileH = 100f;
-            Rect qView = new Rect(rx, ry, rightW, Mathf.Max(tileH, tot.y - 12f - ry));
-            int qCols = rightW >= 400f ? 3 : 2, qRows = (recipes.Count + qCols - 1) / qCols;
-            float qContent = qRows * (tileH + tileGap) - tileGap;
-            bool qScroll = qContent > qView.height;
-            float qW = qScroll ? rightW - qLane : rightW;
-            float tileW = (qW - tileGap * (qCols - 1)) / qCols;
-            if (qScroll)
+            const float gap = 8f, minW = 104f, minH = 90f, maxH = 150f, lane = 24f;
+            int count = Mathf.Max(1, recipes.Count);
+            int maxCols = Mathf.Max(2, Mathf.FloorToInt((listW + gap) / (minW + gap)));
+            int cols = Mathf.Min(3, maxCols), rows = (count + cols - 1) / cols;
+            while (cols < maxCols && rows * (minH + gap) - gap > view.height) { cols++; rows = (count + cols - 1) / cols; }
+            float tileH = Mathf.Clamp((view.height - gap * (rows - 1)) / rows, minH, maxH);
+            float content = rows * (tileH + gap) - gap;
+            bool scroll = content > view.height + 0.5f;
+            float w = listW;   // the scrollbar, if any, sits in the lane beside the list
+            float tileW = (w - gap * (cols - 1)) / cols;
+            if (scroll)
             {
-                UiKit.DragScroll(qView, ref quickScroll, qContent, "quickadd");
-                quickScroll = GUI.BeginScrollView(qView, quickScroll, new Rect(0, 0, qW, qContent));
+                UiKit.DragScroll(view, ref quickScroll, content, "quickadd");
+                quickScroll = GUI.BeginScrollView(view, quickScroll, new Rect(0, 0, view.width - lane, content));
             }
             else quickScroll = Vector2.zero;
-            float qx = qScroll ? 0f : rx, qy = qScroll ? 0f : ry;
-            tutOrderQuick = recipes.Count == 0 ? Rect.zero
-                          : qScroll ? new Rect(qView.x, qView.y - quickScroll.y, tileW, tileH) : new Rect(rx, ry, tileW, tileH);
-            var nameStyle = UiKit.Label(16, UiKit.Brown, TextAnchor.MiddleCenter, true);
-            var priceStyle = UiKit.Label(16, UiKit.DarkGreen, TextAnchor.MiddleCenter, true);
-            for (int qi = 0; qi < recipes.Count; qi++)
+            float x0 = scroll ? 0f : view.x, y0 = scroll ? 0f : view.y;
+            tutOrderQuick = recipes.Count == 0 ? Rect.zero : new Rect(view.x, view.y - quickScroll.y, tileW, tileH);
+
+            var nameStyle = UiKit.Label(17, UiKit.Brown, TextAnchor.MiddleCenter, true);
+            var priceStyle = UiKit.Label(17, UiKit.DarkGreen, TextAnchor.MiddleCenter, true);
+            var badgeStyle = UiKit.Label(16, Color.white, TextAnchor.MiddleCenter, true);
+            for (int i = 0; i < recipes.Count; i++)
             {
-                var rec = recipes[qi];
-                var tile = new Rect(qx + (qi % qCols) * (tileW + tileGap), qy + (qi / qCols) * (tileH + tileGap), tileW, tileH);
+                var rec = recipes[i];
+                var tile = new Rect(x0 + (i % cols) * (tileW + gap), y0 + (i / cols) * (tileH + gap), tileW, tileH);
                 if (GUI.Button(tile, GUIContent.none, UiKit.ButtonH(tileH, UiKit.Card, 18))) AddMissingToCart(rec);
                 var pic = UiKit.DishPic(rec.id);
-                if (pic != null) GUI.DrawTexture(new Rect(tile.center.x - 27f, tile.y + 3f, 54f, 54f), pic, ScaleMode.ScaleToFit);
-                GUI.Label(new Rect(tile.x + 2f, tile.y + 55f, tile.width - 4f, 20f), rec.ShortName, nameStyle);
-                GUI.Label(new Rect(tile.x + 2f, tile.y + 74f, tile.width - 4f, 18f), GameDatabase.Peso(BatchCost(rec)), priceStyle);
+                float size = tileH - 50f;
+                if (pic != null) GUI.DrawTexture(new Rect(tile.center.x - size / 2f, tile.y + 3f, size, size), pic, ScaleMode.ScaleToFit);
+                GUI.Label(new Rect(tile.x + 3f, tile.yMax - 49f, tile.width - 6f, 21f), rec.ShortName, FitLabel(nameStyle, rec.ShortName, tile.width - 6f, 12));
+                GUI.Label(new Rect(tile.x + 3f, tile.yMax - 29f, tile.width - 6f, 20f), GameDatabase.Peso(BatchCost(rec)), priceStyle);
+                int pots = rec.ingredients.Min(kv => (GetPantry(kv.Key) + PendingOf(kv.Key) + CartOf(kv.Key)) / kv.Value);
+                if (pots > 0)
+                {
+                    var b = new Rect(tile.xMax - 40f, tile.y + 2f, 38f, 26f);
+                    GUI.Box(b, GUIContent.none, UiKit.Slice(UiKit.DarkGreen, 13f, 13));
+                    GUI.Label(b, "x" + pots, badgeStyle);
+                }
             }
-            if (qScroll) GUI.EndScrollView();
-
-            UiKit.RowCard(tot);
-            var line = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleLeft);
-            var lineR = UiKit.Label(21, UiKit.Brown, TextAnchor.MiddleRight);
-            float ly = tot.y + 8f;
-            GUI.Label(new Rect(tot.x + 16, ly, 200, 30), Lang.T("Sangkap", "Items"), line);
-            GUI.Label(new Rect(tot.xMax - 216, ly, 200, 30), GameDatabase.Peso(CartTotal), lineR); ly += 32;
-            if (OrderFeeNow > 0)
-            {
-                GUI.Label(new Rect(tot.x + 16, ly, 200, 30), "Delivery", line);
-                GUI.Label(new Rect(tot.xMax - 216, ly, 200, 30), GameDatabase.Peso(OrderFeeNow), lineR); ly += 32;
-            }
-            GUI.Label(new Rect(tot.x + 16, ly, 200, 36), "Total", UiKit.Label(26, UiKit.Brown, TextAnchor.MiddleLeft, true));
-            GUI.Label(new Rect(tot.xMax - 236, ly, 220, 36), GameDatabase.Peso(CartTotal + OrderFeeNow) + "  /  " + GameDatabase.Peso(Data.money),
-                      UiKit.Label(20, UiKit.Muted, TextAnchor.MiddleRight));
-
-            tutOrderPlace = new Rect(rx, by, rightW, 84);
-            float tawadW = CanTawad ? 150f : 0f;
-            if (CanTawad && GUI.Button(new Rect(rx, by, tawadW - 10f, 84), Lang.T("Tumawad", "Haggle"), UiKit.Button(UiKit.Purple, 22))) TryTawad();
-            else if (cartDiscount > 0f) GUI.Label(new Rect(tot.x + 16, tot.y - 30f, rightW, 26f), Lang.T("Suki discount: -10% ngayong araw", "Suki discount: -10% today"), UiKit.Label(17, UiKit.Purple, TextAnchor.MiddleLeft, true));
-            GUI.enabled = CartCount > 0;
-            if (GUI.Button(new Rect(rx + tawadW, by, rightW - tawadW, 84), Lang.T("I-order (", "Place order (") + CartCount + ")", UiKit.Button(UiKit.Green, 30)))
-                PlaceOrder();
-            GUI.enabled = true;
+            if (scroll) GUI.EndScrollView();
         }
     }
 

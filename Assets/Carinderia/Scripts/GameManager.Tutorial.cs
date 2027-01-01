@@ -624,7 +624,7 @@ namespace Carinderia
             }
             else if (stage <= 1 && tutOrderQuick.width > 0f)
             {
-                text = Lang.T("Tap ang isang \"+\" na ulam sa kanan. Kukunin nito lahat ng sangkap.", "Tap a \"+\" dish on the right. It adds everything that dish needs.");
+                text = Lang.T("Tap ang isang ulam sa menu. Kukunin nito lahat ng sangkap.", "Tap a dish on the menu. It adds everything that dish needs.");
                 target = tutOrderQuick;
             }
             else
