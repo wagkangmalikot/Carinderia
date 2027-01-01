@@ -814,7 +814,7 @@ namespace Carinderia
             if (c.State == CustomerState.ToPay)
             {
                 if (CurrentPhase != Phase.Service || ActiveModal != Modal.None) return;
-                if (Covered(StaffRole.Cashier)) { Toast(Lang.T("Ang kahera na ang bahala sa bayad.", "Your cashier takes care of payments.")); return; }
+                if (CashierOnDuty) { Toast(Lang.T("Ang kahera na ang bahala sa bayad.", "Your cashier takes care of payments.")); return; }
                 if (Spawner.PayFront == c && c.AtCashier) { Payment.Open(c); return; }
                 Toast(Lang.T("Nakapila pa sa kahera. Unahin ang nasa harap.", "Still in line for the cashier. Take the one in front first."));
                 return;
@@ -2142,6 +2142,9 @@ namespace Carinderia
                 case StaffRole.Server: return HireBlocker(role) == null && !Data.staffServer && TryBuyUpgrade(GameDatabase.ServerHire, () => Data.staffServer = true);
                 case StaffRole.Cashier: return HireBlocker(role) == null && !Data.staffCashier && TryBuyUpgrade(GameDatabase.CashierHire, () => Data.staffCashier = true);
                 case StaffRole.HeadCook: return HireBlocker(role) == null && !Data.staffHeadCook && TryBuyUpgrade(GameDatabase.HeadCookHire, () => Data.staffHeadCook = true);
+                case StaffRole.Cleaner2: return HireBlocker(role) == null && !Data.staffCleaner2 && TryBuyUpgrade(GameDatabase.CleanerHire, () => Data.staffCleaner2 = true);
+                case StaffRole.Waiter2: return Data.restaurant && HireBlocker(role) == null && !Data.staffWaiter2 && TryBuyUpgrade(GameDatabase.WaiterHire, () => Data.staffWaiter2 = true);
+                case StaffRole.HeadCook2: return HireBlocker(role) == null && !Data.staffHeadCook2 && TryBuyUpgrade(GameDatabase.HeadCookHire, () => Data.staffHeadCook2 = true);
                 case StaffRole.Manager: return HireBlocker(role) == null && !Data.staffManager && TryBuyUpgrade(GameDatabase.ManagerHire, () => Data.staffManager = true);
                 default: return !Data.staffCook && TryBuyUpgrade(GameDatabase.CookHire, () => Data.staffCook = true);
             }

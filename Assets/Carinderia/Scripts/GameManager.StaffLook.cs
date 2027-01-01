@@ -36,7 +36,8 @@ namespace Carinderia
         }
 
         static readonly StaffRole[] AllRoles = { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook, StaffRole.Waiter,
-                                                 StaffRole.Server, StaffRole.Cashier, StaffRole.HeadCook, StaffRole.Manager };
+                                                 StaffRole.Server, StaffRole.Cashier, StaffRole.HeadCook, StaffRole.Manager,
+                                                 StaffRole.Cleaner2, StaffRole.Waiter2, StaffRole.HeadCook2 };
         bool Hired(StaffRole r)
         {
             switch (r)
@@ -48,11 +49,15 @@ namespace Carinderia
                 case StaffRole.Cashier: return Data.staffCashier;
                 case StaffRole.HeadCook: return Data.staffHeadCook;
                 case StaffRole.Manager: return Data.staffManager;
+                case StaffRole.Cleaner2: return Data.staffCleaner2;
+                case StaffRole.Waiter2: return Data.staffWaiter2;
+                case StaffRole.HeadCook2: return Data.staffHeadCook2;
                 default: return Data.staffCook;
             }
         }
         static string RoleName(StaffRole r)
         {
+            if (StaffRoles.Base(r) != r) return RoleName(StaffRoles.Base(r)) + " 2";
             switch (r)
             {
                 case StaffRole.Cleaner: return Lang.T("Tagalinis", "Cleaner");

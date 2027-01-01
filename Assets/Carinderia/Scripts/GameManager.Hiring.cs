@@ -63,7 +63,7 @@ namespace Carinderia
         // ------------------------------------------------------------------ jobs: hire cost and base pay
         public static int HireCost(StaffRole r)
         {
-            switch (r)
+            switch (StaffRoles.Base(r))
             {
                 case StaffRole.Cleaner: return GameDatabase.CleanerHire;
                 case StaffRole.Stocker: return GameDatabase.StockerHire;
@@ -78,7 +78,7 @@ namespace Carinderia
 
         public static int BaseWage(StaffRole r)
         {
-            switch (r)
+            switch (StaffRoles.Base(r))
             {
                 case StaffRole.Cleaner: return GameDatabase.CleanerWage;
                 case StaffRole.Stocker: return GameDatabase.StockerWage;
@@ -102,6 +102,9 @@ namespace Carinderia
                 case StaffRole.Cashier: Data.staffCashier = v; break;
                 case StaffRole.HeadCook: Data.staffHeadCook = v; break;
                 case StaffRole.Manager: Data.staffManager = v; break;
+                case StaffRole.Cleaner2: Data.staffCleaner2 = v; break;
+                case StaffRole.Waiter2: Data.staffWaiter2 = v; break;
+                case StaffRole.HeadCook2: Data.staffHeadCook2 = v; break;
                 default: Data.staffCook = v; break;
             }
         }
@@ -209,7 +212,7 @@ namespace Carinderia
         public bool HireApplicant(StaffRole r, Applicant a)
         {
             if (Hired(r) || IsAbsent(r) || HireBlocker(r) != null) return false;
-            if (r == StaffRole.Waiter && !Data.restaurant) return false;
+            if (StaffRoles.Base(r) == StaffRole.Waiter && !Data.restaurant) return false;
             Data.staffProfiles.RemoveAll(p => p.role == r.ToString());
             bool ok = TryBuyUpgrade(HireCost(r), () =>
             {
@@ -242,6 +245,7 @@ namespace Carinderia
         // ------------------------------------------------------------------ Staff screen row
         static string JobText(StaffRole r)
         {
+            if (StaffRoles.Base(r) != r) return Lang.T("Pangalawa - ", "Second - ") + JobText(StaffRoles.Base(r));
             switch (r)
             {
                 case StaffRole.Cleaner: return Lang.T("Tagalinis: pinggan, mesa, kalat", "Cleaner: plates, tables, spills");

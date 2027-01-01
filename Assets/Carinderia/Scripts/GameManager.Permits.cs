@@ -95,7 +95,8 @@ namespace Carinderia
         static Req R(bool ok, string fil, string en) => new Req { ok = ok, fil = fil, en = en };
         int StaffCount => (Data.staffCleaner ? 1 : 0) + (Data.staffStocker ? 1 : 0) + (Data.staffCook ? 1 : 0) + (Data.staffWaiter ? 1 : 0)
                         + (Data.staffServer ? 1 : 0) + (Data.staffCashier ? 1 : 0) + (Data.staffHeadCook ? 1 : 0)
-                        + (Data.staffManager ? 1 : 0);
+                        + (Data.staffManager ? 1 : 0)
+                        + (Data.staffCleaner2 ? 1 : 0) + (Data.staffWaiter2 ? 1 : 0) + (Data.staffHeadCook2 ? 1 : 0);
 
         List<Req> ExtensionReqs(bool dining) => new List<Req>
         {

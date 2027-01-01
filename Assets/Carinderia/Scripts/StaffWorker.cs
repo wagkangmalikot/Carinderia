@@ -3,7 +3,16 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum StaffRole { Cleaner, Stocker, Cook, Waiter, Server, Cashier, HeadCook, Manager }
+    public enum StaffRole { Cleaner, Stocker, Cook, Waiter, Server, Cashier, HeadCook, Manager, Cleaner2, Waiter2, HeadCook2 }
+
+    public static class StaffRoles
+    {
+        /// <summary>The job a role does (the second cleaner does the cleaner's job).</summary>
+        public static StaffRole Base(StaffRole r) => r == StaffRole.Cleaner2 ? StaffRole.Cleaner : r == StaffRole.Waiter2 ? StaffRole.Waiter
+                                                   : r == StaffRole.HeadCook2 ? StaffRole.HeadCook : r;
+        public static StaffRole? Second(StaffRole r) => r == StaffRole.Cleaner ? StaffRole.Cleaner2 : r == StaffRole.Waiter ? StaffRole.Waiter2
+                                                      : r == StaffRole.HeadCook ? StaffRole.HeadCook2 : (StaffRole?)null;
+    }
 
     /// <summary>
     /// A hired helper who does exactly one kind of job, during prep and the lunch rush:
@@ -123,6 +132,7 @@ namespace Carinderia
 
         // ---- Jobs -------------------------------------------------------------------------------
         bool FindJob(GameManager gm) => Role == StaffRole.Manager ? FindManagerJob(gm) : FindJobAs(Role, gm);
+        StaffRole Job => StaffRoles.Base(Role);
 
         /// <summary>Manager: wake anyone slacking first, then do the work of whoever is absent today.</summary>
         bool FindManagerJob(GameManager gm)
@@ -149,7 +159,7 @@ namespace Carinderia
 
         bool FindJobAs(StaffRole role, GameManager gm)
         {
-            switch (role)
+            switch (StaffRoles.Base(role))
             {
                 case StaffRole.Cleaner: return FindCleaningJob(gm);
                 case StaffRole.Stocker: return FindBox(gm) || FindPackingJob(gm);
@@ -169,40 +179,41 @@ namespace Carinderia
 
             foreach (var seat in gm.Builder.Seats)
             {
-                if (!seat.dirty) continue;
+                if (!seat.dirty || Taken(seat)) continue;
                 Vector3 spot = seat.plate != null ? seat.plate.transform.position : Vector3.Lerp(seat.position, seat.tableCenter, 0.5f);
                 float d = (spot - here).sqrMagnitude;
                 if (d >= best) continue;
                 best = d; found = true;
                 var s = seat;
-                Set(StandNear(spot, 0.6f), () => gm.CleanSeat(s), () => s.dirty);
+                Set(StandNear(spot, 0.6f), () => gm.CleanSeat(s), () => s.dirty, on: s);
             }
             foreach (var table in gm.Builder.Tables)
             {
-                if (!table.stained || table.DirtyPlates > 0) continue;
+                if (!table.stained || table.DirtyPlates > 0 || Taken(table)) continue;
                 float d = (table.center - here).sqrMagnitude;
                 if (d >= best) continue;
                 best = d; found = true;
                 var t = table;
-                Set(StandNear(t.center, 0.75f), () => gm.WipeTable(t), () => t.stained && t.DirtyPlates == 0);
+                Set(StandNear(t.center, 0.75f), () => gm.WipeTable(t), () => t.stained && t.DirtyPlates == 0, on: t);
             }
             // Dishes in the lababo: wash them (after the tables, since a table nearby usually wins on distance)
-            if (gm.SinkPlates > 0 && gm.Builder.HasPrepStations)
+            if (gm.SinkPlates > 0 && gm.Builder.HasPrepStations && !Taken("sink"))
             {
                 float d = (gm.Builder.SinkSpot - here).sqrMagnitude + 4f;
                 if (d < best)
                 {
                     best = d; found = true;
-                    Set(gm.Builder.SinkSpot, () => gm.WashPlates(true), () => gm.SinkPlates > 0, "Wash", 2.5f, gm.Builder.SinkPos);
+                    Set(gm.Builder.SinkSpot, () => gm.WashPlates(true), () => gm.SinkPlates > 0, "Wash", 2.5f, gm.Builder.SinkPos, on: "sink");
                 }
             }
             foreach (var item in gm.Builder.LitterItems)
             {
+                if (Taken(item)) continue;
                 float d = (item.transform.position - here).sqrMagnitude;
                 if (d >= best) continue;
                 best = d; found = true;
                 var it = item;
-                Set(StandNear(it.transform.position, 0.45f), () => gm.SweepLitter(it), () => it != null);
+                Set(StandNear(it.transform.position, 0.45f), () => gm.SweepLitter(it), () => it != null, on: item);
             }
             return found;
         }
@@ -215,6 +226,7 @@ namespace Carinderia
             bool found = false;
             foreach (var c in gm.Spawner.Active)
             {
+                if (c == null || Taken(c)) continue;
                 if (c != null && c.WaitingBill && c.TableSeat != null)
                 {   // bring the bill
                     float db = (c.TableSeat.position - transform.position).sqrMagnitude;
@@ -222,7 +234,7 @@ namespace Carinderia
                     {
                         best = db; found = true;
                         var bc = c;
-                        Set(StandNear(c.TableSeat.position, 0.6f), () => gm.BringBill(bc, true), () => bc != null && bc.WaitingBill);
+                        Set(StandNear(c.TableSeat.position, 0.6f), () => gm.BringBill(bc, true), () => bc != null && bc.WaitingBill, on: bc);
                     }
                     continue;
                 }
@@ -235,9 +247,9 @@ namespace Carinderia
                 best = d; found = true;
                 var cust = c;
                 if (take) Set(StandNear(c.TableSeat.position, 0.6f), () => cust.TakeOrder(),
-                              () => cust != null && cust.State == CustomerState.AtTable && !cust.OrderTaken);
+                              () => cust != null && cust.State == CustomerState.AtTable && !cust.OrderTaken, on: cust);
                 else Set(StandNear(c.TableSeat.position, 0.6f), () => gm.TryServeTable(cust, true),
-                         () => cust != null && cust.State == CustomerState.AtTable && gm.CanServeTable(cust));
+                         () => cust != null && cust.State == CustomerState.AtTable && gm.CanServeTable(cust), on: cust);
             }
             return found;
         }
@@ -279,24 +291,24 @@ namespace Carinderia
             foreach (var b in gm.Burners)
             {
                 if (b == null || !b.gameObject.activeInHierarchy) continue;
-                if (b.State != BurnerState.Done && b.State != BurnerState.Burnt) continue;
+                if (b.State != BurnerState.Done && b.State != BurnerState.Burnt || Taken(b)) continue;
                 var bb = b;
                 Set(StandNear(b.transform.position, 0.75f), () => gm.StaffCollect(bb), () => bb.State == BurnerState.Done || bb.State == BurnerState.Burnt,
-                    "Work", 0.8f, b.transform.position);
+                    "Work", 0.8f, b.transform.position, on: bb);
                 return true;
             }
             var r = gm.HeadCookPick();
-            if (r == null) return false;
+            if (r == null || Taken(r)) return false;
             // the cook's own stoves first (realistic: burners 3+); your two only if the cook has none
             bool hasOwn = false;
             foreach (var b in gm.Burners) if (b != null && b.gameObject.activeInHierarchy && gm.IsStaffStove(b)) hasOwn = true;
             foreach (var b in gm.Burners)
             {
-                if (b == null || !b.gameObject.activeInHierarchy || b.State != BurnerState.Empty) continue;
+                if (b == null || !b.gameObject.activeInHierarchy || b.State != BurnerState.Empty || Taken(b)) continue;
                 if (hasOwn && !gm.IsStaffStove(b)) continue;
                 var bb = b;
                 Set(StandNear(b.transform.position, 0.75f), () => gm.StaffCook(bb, r), () => bb.State == BurnerState.Empty && gm.HeadCookPick() == r,
-                    "Chop", 2f, b.transform.position);
+                    "Chop", 2f, b.transform.position, on: bb, on2: r);
                 return true;
             }
             return false;
@@ -343,8 +355,23 @@ namespace Carinderia
             return true;
         }
 
-        void Set(Vector3 standAt, Action doIt, Func<bool> needed, string clip = "Work", float seconds = WorkTime, Vector3? face = null)
+        object claim, claim2;   // what this job is on, so a second worker picks something else
+
+        bool Taken(object o)
         {
+            var gm = GameManager.Instance;
+            foreach (StaffRole r in Enum.GetValues(typeof(StaffRole)))
+            {
+                var w = gm.Builder.GetStaff(r);
+                if (w != null && w != this && w.Busy && !w.Lazy && (Equals(w.claim, o) || Equals(w.claim2, o))) return true;
+            }
+            return false;
+        }
+
+        void Set(Vector3 standAt, Action doIt, Func<bool> needed, string clip = "Work", float seconds = WorkTime, Vector3? face = null,
+                 object on = null, object on2 = null)
+        {
+            claim = on; claim2 = on2;
             target = standAt;
             job = doIt;
             stillNeeded = needed;
@@ -365,7 +392,7 @@ namespace Carinderia
             return p;
         }
 
-        Vector3 IdleFacing() => Role == StaffRole.Cook || Role == StaffRole.HeadCook ? Vector3.forward : Vector3.back;
+        Vector3 IdleFacing() => Job == StaffRole.Cook || Job == StaffRole.HeadCook ? Vector3.forward : Vector3.back;
 
         // Corners to walk through first (around the stall wall to the dining extension), for routeTo.
         readonly System.Collections.Generic.List<Vector3> route = new System.Collections.Generic.List<Vector3>();
@@ -420,12 +447,12 @@ namespace Carinderia
             if (gm.CompactLabels) return;   // zoomed out: you can see them working
             string text = workClip == "Wash" ? Lang.T("Naghuhugas...", "Washing...")
                         : workClip == "Chop" ? Lang.T("Naghihiwa...", "Chopping...")
-                        : Role == StaffRole.Manager ? Lang.T("Nagma-manage...", "Managing...")
-                        : Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
-                        : Role == StaffRole.Stocker ? (workClip == "Place" ? Lang.T("Nagpa-pack...", "Packing...") : Lang.T("Nagtatabi...", "Unpacking..."))
-                        : Role == StaffRole.Waiter || Role == StaffRole.Server ? Lang.T("Nagsisilbi...", "Serving...")
-                        : Role == StaffRole.Cashier ? Lang.T("Nagsusukli...", "Giving change...")
-                        : Role == StaffRole.HeadCook ? Lang.T("Nagluluto...", "Cooking...")
+                        : Job == StaffRole.Manager ? Lang.T("Nagma-manage...", "Managing...")
+                        : Job == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
+                        : Job == StaffRole.Stocker ? (workClip == "Place" ? Lang.T("Nagpa-pack...", "Packing...") : Lang.T("Nagtatabi...", "Unpacking..."))
+                        : Job == StaffRole.Waiter || Job == StaffRole.Server ? Lang.T("Nagsisilbi...", "Serving...")
+                        : Job == StaffRole.Cashier ? Lang.T("Nagsusukli...", "Giving change...")
+                        : Job == StaffRole.HeadCook ? Lang.T("Nagluluto...", "Cooking...")
                         : Lang.T("Nagsasaing...", "Cooking rice...");
             gm.WorldLabel(transform.position + Vector3.up * 1.75f, text, 130f);
         }

@@ -373,6 +373,7 @@ namespace Carinderia
         public bool staffWaiter;                                      // restaurant: takes orders and serves tables
         public bool staffServer, staffCashier, staffHeadCook;         // counter server, cashier, head cook (GameManager.Staff2.cs)
         public bool staffManager;                                     // wakes sleeping staff, covers for absent ones
+        public bool staffCleaner2, staffWaiter2, staffHeadCook2;      // a second of each
         public bool restaurant;                                       // stage 3: table service
         public bool bigBuilding;                                      // restaurant: the dining hall wing on the left (4 tables)
         public bool secondFloor;                                      // restaurant: function room upstairs over the hall (4 tables, parties)

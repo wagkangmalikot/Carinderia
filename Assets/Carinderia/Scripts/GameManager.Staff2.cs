@@ -22,6 +22,9 @@ namespace Carinderia
         public string HireBlocker(StaffRole role)
         {
             if (!RealisticProgress) return null;
+            var first = StaffRoles.Base(role);
+            if (first != role)   // the second one comes after the first
+                return Hired(first) || IsAbsent(first) ? null : Lang.T(RoleName(first) + " muna", RoleName(first) + " first");
             switch (role)
             {
                 case StaffRole.Manager:
@@ -155,19 +158,40 @@ namespace Carinderia
         static readonly string[] RestoOpenTasks = { "sweep", "wipe", "tables", "trays", "gas", "float", "sign" };
         bool OpenTaskDone(string id) => openTasksDone.Contains(id) || OpenTaskStaff(id) != null;
 
-        /// <summary>On the payroll today, or absent with a manager filling in.</summary>
-        bool Covered(StaffRole r) => Hired(r) || (Data.staffManager && IsAbsent(r));
+        /// <summary>A hired cashier who is here and awake takes the money. Asleep or absent: you can.</summary>
+        public bool CashierOnDuty
+        {
+            get
+            {
+                if (!Data.staffCashier) return false;
+                var w = Builder.GetStaff(StaffRole.Cashier);
+                return w == null || !w.Lazy;
+            }
+        }
+
+        /// <summary>Who does this job today: either hire, or the manager for an absent one (null: nobody).</summary>
+        StaffRole? CoveredBy(StaffRole r)
+        {
+            var two = StaffRoles.Second(r);
+            if (Hired(r)) return r;
+            if (two != null && Hired(two.Value)) return two.Value;
+            if (Data.staffManager && (IsAbsent(r) || (two != null && IsAbsent(two.Value)))) return StaffRole.Manager;
+            return null;
+        }
+        bool Covered(StaffRole r) => CoveredBy(r) != null;
+
+        string CoveredName(StaffRole r) { var who = CoveredBy(r); return who == null ? null : RoleName(who.Value); }
 
         /// <summary>Who on the staff does this every morning (null: it's yours).</summary>
         string OpenTaskStaff(string id)
         {
             switch (id)
             {
-                case "sweep": case "wipe": return Covered(StaffRole.Cleaner) ? RoleName(Hired(StaffRole.Cleaner) ? StaffRole.Cleaner : StaffRole.Manager) : null;
-                case "trays": return Covered(StaffRole.Server) ? RoleName(Hired(StaffRole.Server) ? StaffRole.Server : StaffRole.Manager) : null;
-                case "tables": return Covered(StaffRole.Waiter) ? RoleName(Hired(StaffRole.Waiter) ? StaffRole.Waiter : StaffRole.Manager) : null;
-                case "gas": return Covered(StaffRole.HeadCook) ? RoleName(Hired(StaffRole.HeadCook) ? StaffRole.HeadCook : StaffRole.Manager) : Covered(StaffRole.Cook) ? RoleName(Hired(StaffRole.Cook) ? StaffRole.Cook : StaffRole.Manager) : null;
-                case "float": return Covered(StaffRole.Cashier) ? RoleName(Hired(StaffRole.Cashier) ? StaffRole.Cashier : StaffRole.Manager) : null;
+                case "sweep": case "wipe": return CoveredName(StaffRole.Cleaner);
+                case "trays": return CoveredName(StaffRole.Server);
+                case "tables": return CoveredName(StaffRole.Waiter);
+                case "gas": return CoveredName(StaffRole.HeadCook) ?? CoveredName(StaffRole.Cook);
+                case "float": return CoveredName(StaffRole.Cashier);
                 default: return null;
             }
         }

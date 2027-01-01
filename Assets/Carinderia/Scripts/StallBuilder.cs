@@ -1228,7 +1228,8 @@ namespace Carinderia
                 var b = gm.Burners[i];
                 if (b == null) continue;
                 bool owned = i == 1 || d.burners >= 3;   // Kalan 2, then 3
-                bool cooksHere = !GameManager.RealisticProgress || d.staffHeadCook || (d.staffManager && gm.IsAbsent(StaffRole.HeadCook)) || b.State != BurnerState.Empty;
+                bool cooksHere = !GameManager.RealisticProgress || d.staffHeadCook || d.staffHeadCook2
+                                 || (d.staffManager && (gm.IsAbsent(StaffRole.HeadCook) || gm.IsAbsent(StaffRole.HeadCook2))) || b.State != BurnerState.Empty;
                 b.gameObject.SetActive(owned && cooksHere);
             }
         }
@@ -1247,6 +1248,9 @@ namespace Carinderia
             SetStaff(StaffRole.Cashier, d.staffCashier);
             SetStaff(StaffRole.HeadCook, d.staffHeadCook);
             SetStaff(StaffRole.Manager, d.staffManager);
+            SetStaff(StaffRole.Cleaner2, d.staffCleaner2);
+            SetStaff(StaffRole.Waiter2, d.staffWaiter2);
+            SetStaff(StaffRole.HeadCook2, d.staffHeadCook2);
         }
 
         void SetStaff(StaffRole role, bool hired)
@@ -1261,7 +1265,7 @@ namespace Carinderia
             visual.SetParent(go.transform, false);
             if (!(UsingModels && ModelLibrary.Spawn(StaffLook.ModelFor(role), visual, Vector3.zero, 0f, Vector3.one) != null))
             {
-                var body = Box("Staff body", Vector3.zero, Vector3.one, role == StaffRole.Cleaner ? new Color(0.2f, 0.62f, 0.62f)
+                var body = Box("Staff body", Vector3.zero, Vector3.one, StaffRoles.Base(role) == StaffRole.Cleaner ? new Color(0.2f, 0.62f, 0.62f)
                                : role == StaffRole.Stocker ? new Color(0.3f, 0.62f, 0.28f) : Color.white, visual);
                 body.transform.localPosition = new Vector3(0f, 0.85f, 0f);
                 body.transform.localScale = new Vector3(0.4f, 1.7f, 0.3f);
@@ -1291,6 +1295,9 @@ namespace Carinderia
 
         Vector3 StaffHome(StaffRole role)
         {
+            var first = StaffRoles.Base(role);
+            if (first != role)   // the second one waits right beside the first
+                return StaffHome(first) + new Vector3(first == StaffRole.Waiter ? 0.65f : -0.65f, 0f, 0f);
             switch (role)
             {
                 case StaffRole.Cleaner:   // beside the dining tables, out of the walking lane

@@ -148,7 +148,8 @@ namespace Carinderia
         public static string ModelFor(StaffRole r) => "Staff_" + ModelRole(r);
         /// <summary>The newer staff wear one of the four uniforms (in their own colours): the counter server the
         /// waiter's vest and tray, the cashier the stocker's look with a clipboard (the ledger), the head cook the toque.</summary>
-        public static StaffRole ModelRole(StaffRole r) => r == StaffRole.Server ? StaffRole.Waiter : r == StaffRole.Cashier ? StaffRole.Stocker
+        public static StaffRole ModelRole(StaffRole r) => StaffRoles.Base(r) != r ? ModelRole(StaffRoles.Base(r))
+                                                        : r == StaffRole.Server ? StaffRole.Waiter : r == StaffRole.Cashier ? StaffRole.Stocker
                                                         : r == StaffRole.HeadCook ? StaffRole.Cook
                                                         : r == StaffRole.Manager ? StaffRole.Waiter : r;
         static int SkinSw(StaffRole r) { r = ModelRole(r); return r == StaffRole.Cleaner || r == StaffRole.Waiter ? 33 : r == StaffRole.Stocker ? 34 : 32; }
@@ -160,6 +161,13 @@ namespace Carinderia
         /// <summary>How each role looked before any customising (the original staff).</summary>
         public static StaffLookData Default(StaffRole role)
         {
+            var first = StaffRoles.Base(role);
+            if (first != role)
+            {   // same uniform, another shirt colour and face so you can tell them apart
+                var second = Default(first);
+                second.role = role.ToString(); second.shirt = (second.shirt + 4) % 8; second.skin = (second.skin % 4) + 1; second.eyes = "round";
+                return second;
+            }
             switch (role)
             {
                 case StaffRole.Cleaner: return new StaffLookData { role = role.ToString(), shirt = 0, cap = 6, apron = 12, skin = 2, hair = 2, iris = 1, eyes = "happy" };

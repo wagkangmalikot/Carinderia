@@ -692,8 +692,11 @@ namespace Carinderia
             if (State == CustomerState.ToPay)
             {
                 if (!payFront || !AtCashier || gm.Rig == null || (gm.Rig.View != CameraView.Counter && gm.Rig.View != CameraView.Overview)) return;
-                gm.WorldChip(new Vector3(transform.position.x, HeadTopY() + 0.25f, transform.position.z), "coin",
-                             Lang.T("Bayad ", "Pay ") + GameDatabase.Peso(Total) + Lang.T(" - tap", " - tap"), UiKit.Yellow, true);
+                Vector3 over = new Vector3(transform.position.x, HeadTopY() + 0.25f, transform.position.z);
+                string pay = Lang.T("Bayad ", "Pay ") + GameDatabase.Peso(Total);
+                // The bubble is the button: it floats above the head, so a plain label there missed the customer's tap box.
+                if (gm.CashierOnDuty) gm.WorldChip(over, "coin", pay, UiKit.Yellow, true);
+                else if (gm.WorldButton(over, "coin", pay + " - tap", UiKit.Orange)) gm.TapCustomer(this);
                 return;
             }
             // Orders are only readable up close: zoomed into the counter, and only once the
