@@ -79,6 +79,21 @@ def dish_pinakbet(p, rng):
     scatter_round(p, rng, 3, 0.035, C["pork_cooked"], z + 0.01, 0.09)
 
 
+def dish_tinola(p, rng):
+    z = bowl(p, C["sinigang"])
+    scatter_round(p, rng, 5, 0.05, C["pork_light"], z + 0.01, 0.1)                   # chicken
+    scatter_round(p, rng, 5, 0.04, C["leaf_light"], z + 0.014, 0.1)                  # sayote
+    scatter_round(p, rng, 10, 0.035, C["leaf_dark"], z + 0.024, 0.1, "leaf")         # malunggay
+    scatter_round(p, rng, 4, 0.06, C["butter"], z + 0.018, 0.08, "stick")            # luya
+
+
+def dish_bicolexpress(p, rng):
+    z = bowl(p, C["cream_white"])
+    scatter_round(p, rng, 8, 0.042, C["pork_cooked"], z + 0.01, 0.1)
+    scatter_round(p, rng, 7, 0.1, C["green"], z + 0.022, 0.09, "stick")              # siling haba
+    scatter_round(p, rng, 3, 0.07, C["chili"], z + 0.028, 0.08, "stick")
+
+
 def dish_karekare(p, rng):
     z = bowl(p, C["mustard"], rim=C["rust"])                                        # palayok-style clay bowl
     for i, (x, y) in enumerate([(-0.05, -0.03), (0.05, -0.02), (0.0, 0.05)]):
@@ -124,6 +139,7 @@ def dish_turon(p, rng):
 
 DISHES = {
     "adobo": dish_adobo, "sinigang": dish_sinigang, "menudo": dish_menudo, "pinakbet": dish_pinakbet,
+    "tinola": dish_tinola, "bicolexpress": dish_bicolexpress,
     "karekare": dish_karekare, "lechonkawali": dish_lechonkawali, "bananacue": dish_bananacue, "turon": dish_turon,
 }
 

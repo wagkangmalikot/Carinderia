@@ -230,7 +230,41 @@ def ing_supot(p):
     p.box((0.03, 0.052, 0.05), (0.16, -0.08, 0.22), C["blue"], rnd=0.01)
 
 
+def ing_manok(p):
+    for x, y, a in [(-0.07, 0.03, 0.5), (0.07, -0.03, -0.7)]:                        # two drumsticks
+        p.sphere(0.075, (x, y, 0.06), C["butter"], scale=(1.25, 0.9, 0.8), seg=16, rings=10)
+        dx, dy = math.cos(a), math.sin(a)
+        p.cyl(0.018, 0.11, (x + dx * 0.11, y + dy * 0.11, 0.06), C["cream_white"], seg=10, rot=(0, math.pi / 2, a))
+        p.sphere(0.028, (x + dx * 0.17, y + dy * 0.17, 0.06), C["cream_white"], seg=10, rings=8)
+
+
+def ing_luya(p):
+    for x, y, r in [(0.0, 0.0, 0.07), (0.085, 0.02, 0.048), (-0.08, -0.015, 0.052), (0.02, 0.07, 0.036), (0.13, 0.055, 0.03)]:
+        p.sphere(r, (x, y, r * 0.8), C["potato"], scale=(1.2, 0.9, 0.8), seg=14, rings=8)
+
+
+def ing_gulay_tinola(p):
+    p.sphere(0.075, (-0.06, 0.0, 0.08), C["leaf_light"], scale=(0.85, 0.85, 1.1), seg=16, rings=10)   # sayote
+    for i in range(12):                                                              # malunggay
+        a = i / 12 * math.tau
+        p.sphere(0.028, (0.08 + math.cos(a) * 0.055, math.sin(a) * 0.055, 0.025 + (i % 3) * 0.012), C["leaf_dark"], scale=(1.3, 0.9, 0.35), seg=10, rings=6)
+
+
+def ing_gata(p):
+    p.cyl(0.08, 0.17, (0.0, 0.0, 0.085), C["white"], seg=20)                          # can of coconut milk
+    p.cyl(0.082, 0.08, (0.0, 0.0, 0.085), C["leaf"], seg=20)
+    p.cyl(0.07, 0.008, (0.0, 0.0, 0.173), C["cream_white"], seg=20)
+
+
+def ing_sili(p):
+    for i, col in enumerate(["green", "green", "chili"]):
+        y = -0.055 + i * 0.055
+        p.cyl(0.026, 0.22, (0.0, y, 0.03), C[col], seg=10, rot=(0, math.pi / 2, 0.18 * (i - 1)), r_top=0.006)
+        p.cyl(0.008, 0.035, (-0.12, y - 0.02 * (i - 1), 0.03), C["leaf_dark"], seg=8, rot=(0, math.pi / 2, 0.18 * (i - 1)))
+
+
 INGREDIENTS = {
+    "manok": ing_manok, "luya": ing_luya, "gulay_tinola": ing_gulay_tinola, "gata": ing_gata, "sili": ing_sili,
     "baboy": ing_baboy, "toyo": ing_toyo, "suka": ing_suka, "bawang": ing_bawang, "sibuyas": ing_sibuyas,
     "kamatis": ing_kamatis, "mantika": ing_mantika, "sampalok": ing_sampalok, "gulay_sinigang": ing_gulay_sinigang,
     "tomato_sauce": ing_tomato_sauce, "patatas_karot": ing_patatas_karot, "gulay_pinakbet": ing_gulay_pinakbet,

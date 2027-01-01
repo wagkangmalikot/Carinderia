@@ -28,7 +28,7 @@ namespace Carinderia
         int PlatesOnTables => Builder == null ? 0 : Builder.Seats.Count(s => s.occupant != null || s.dirty);
         public int CleanPlates => Mathf.Max(0, PlatesOwned - PlatesOnTables - sinkPlates);
         public int SinkPlates => sinkPlates;
-        bool ShowWashButton => RealisticProgress && CurrentPhase == Phase.Service && sinkPlates > 0 && !Washing && !Data.staffCleaner;   // a cleaner washes for you
+        bool ShowWashButton => RealisticProgress && CurrentPhase == Phase.Service && sinkPlates > 0 && !Washing && !Covered(StaffRole.Cleaner);   // a cleaner washes for you
 
         /// <summary>A cleared plate goes to the sink.</summary>
         void PlateToSink() { if (RealisticProgress) sinkPlates++; }
@@ -59,7 +59,7 @@ namespace Carinderia
         /// <summary>Without a sink model, a hired cleaner washes a plate every few seconds.</summary>
         void UpdateAutoWash()
         {
-            if (!RealisticProgress || !Data.staffCleaner || sinkPlates <= 0 || CurrentPhase != Phase.Service) return;
+            if (!RealisticProgress || !Covered(StaffRole.Cleaner) || sinkPlates <= 0 || CurrentPhase != Phase.Service) return;
             if (Builder != null && Builder.HasPrepStations) return;   // the cleaner walks to the lababo instead (StaffWorker)
             if (Time.time < autoWashAt) return;
             autoWashAt = Time.time + 3f;
@@ -353,6 +353,6 @@ namespace Carinderia
         // ------------------------------------------------------------------ prep: wash and chop
         /// <summary>Realistic: you wash and chop before cooking — the first step of the cooking mini-game.
         /// A hired cook does it for you (and is shown chopping at the sangkalan).</summary>
-        bool NeedsPrep(RecipeDef r) => RealisticProgress && !Data.staffCook && !TutorialActive && r != null;
+        bool NeedsPrep(RecipeDef r) => RealisticProgress && !Covered(StaffRole.Cook) && !TutorialActive && r != null;
     }
 }

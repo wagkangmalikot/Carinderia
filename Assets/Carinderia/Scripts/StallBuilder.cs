@@ -243,6 +243,7 @@ namespace Carinderia
                 GameObject full;
                 if (recipe.merienda) full = BuildSnackTray(trayRoot.transform, recipe);   // turon / banana cue, made in code
                 else if (recipe.premium) full = BuildPremiumTray(trayRoot.transform, recipe, trayK);   // lechon kawali / kare-kare
+                else if (recipe.id == "tinola" || recipe.id == "bicolexpress") full = BuildStewTray(trayRoot.transform, recipe, trayK);
                 else
                 {
                     string foodModel = i < DishTrayModels.Length ? DishTrayModels[i] : "Tray_Adobo";
@@ -1227,7 +1228,7 @@ namespace Carinderia
                 var b = gm.Burners[i];
                 if (b == null) continue;
                 bool owned = i == 1 || d.burners >= 3;   // Kalan 2, then 3
-                bool cooksHere = !GameManager.RealisticProgress || d.staffHeadCook || b.State != BurnerState.Empty;
+                bool cooksHere = !GameManager.RealisticProgress || d.staffHeadCook || (d.staffManager && gm.IsAbsent(StaffRole.HeadCook)) || b.State != BurnerState.Empty;
                 b.gameObject.SetActive(owned && cooksHere);
             }
         }
@@ -1245,6 +1246,7 @@ namespace Carinderia
             SetStaff(StaffRole.Server, d.staffServer);
             SetStaff(StaffRole.Cashier, d.staffCashier);
             SetStaff(StaffRole.HeadCook, d.staffHeadCook);
+            SetStaff(StaffRole.Manager, d.staffManager);
         }
 
         void SetStaff(StaffRole role, bool hired)
@@ -1299,6 +1301,8 @@ namespace Carinderia
                     return UsingModels ? new Vector3(1.2f, floorY, -1.75f) : new Vector3(0.6f, 0f, -1.2f);
                 case StaffRole.Cashier:   // behind the cashier table
                     return UsingModels ? new Vector3(CashierSpot.x, floorY, CashierSpot.z + 0.7f) : new Vector3(3.2f, 0f, -1.2f);
+                case StaffRole.Manager:   // out in the middle, watching everyone
+                    return UsingModels ? new Vector3(-0.2f, floorY, -0.4f) : new Vector3(0f, 0f, -0.4f);
                 case StaffRole.HeadCook:  // in front of the stoves
                     return UsingModels ? new Vector3(-1.0f, floorY, 1.45f) : new Vector3(-2.0f, 0f, 0.8f);
                 case StaffRole.Stocker:   // in the bodega, far enough in that the storage camera sees all of him
@@ -1611,6 +1615,44 @@ namespace Carinderia
                     P(PrimitiveType.Capsule, new Vector3(-0.1f + k * 0.07f, 0.09f, 0.17f), new Vector3(0.025f, 0.09f, 0.025f), new Color(0.45f, 0.72f, 0.3f), new Vector3(0f, 10f * k, 90f)).name = "Sitaw";
                 for (int k = 0; k < 2; k++)
                     P(PrimitiveType.Cylinder, new Vector3(-0.31f + k * 0.1f, 0.088f, 0.16f), new Vector3(0.08f, 0.012f, 0.08f), new Color(0.45f, 0.24f, 0.45f)).name = "Talong";
+            }
+            return g;
+        }
+
+        /// <summary>Tinola (broth, chicken, sayote, malunggay) or Bicol express (coconut sauce, pork, chilies) on a tray.</summary>
+        GameObject BuildStewTray(Transform parent, RecipeDef r, float trayK)
+        {
+            var g = new GameObject(r.name + " food");
+            g.transform.SetParent(parent, false);
+            ModelLibrary.Spawn("Tray", g.transform, Vector3.zero, 180f, Vector3.one * trayK);
+            void P(PrimitiveType t, string name, Vector3 pos, Vector3 scale, Color c, float yaw, float roll = 0f)
+            {
+                var o = GameObject.CreatePrimitive(t);
+                o.name = name;
+                Destroy(o.GetComponent<Collider>());
+                o.transform.SetParent(g.transform, false);
+                o.transform.localPosition = pos;
+                o.transform.localRotation = Quaternion.Euler(0f, yaw, roll);
+                o.transform.localScale = scale;
+                o.GetComponent<Renderer>().material.color = c;
+            }
+            bool tinola = r.id == "tinola";
+            P(PrimitiveType.Cube, "Sauce (ink)", new Vector3(0f, 0.065f, 0f), new Vector3(0.7f, 0.03f, 0.44f), r.color, 0f);
+            for (int k = 0; k < 7; k++)
+            {
+                var at = new Vector3(-0.27f + (k % 4) * 0.18f, 0.095f, k < 4 ? -0.09f : 0.09f);
+                if (tinola) P(PrimitiveType.Sphere, "Manok", at, new Vector3(0.13f, 0.08f, 0.1f), new Color(0.93f, 0.76f, 0.5f), 35f * k);
+                else P(PrimitiveType.Cube, "Baboy", at, new Vector3(0.09f, 0.06f, 0.08f), new Color(0.78f, 0.5f, 0.36f), 35f * k);
+            }
+            for (int k = 0; k < 6; k++)
+            {
+                var at = new Vector3(-0.28f + k * 0.11f, 0.115f, k % 2 == 0 ? 0.13f : -0.01f);
+                if (tinola)
+                {
+                    P(PrimitiveType.Cube, "Sayote", at, new Vector3(0.07f, 0.03f, 0.05f), new Color(0.72f, 0.86f, 0.55f), 50f * k);
+                    P(PrimitiveType.Sphere, "Malunggay", at + new Vector3(0.05f, 0.015f, -0.12f), new Vector3(0.06f, 0.012f, 0.04f), new Color(0.18f, 0.45f, 0.18f), 70f * k);
+                }
+                else P(PrimitiveType.Capsule, "Sili", at, new Vector3(0.028f, 0.07f, 0.028f), new Color(k == 2 ? 0.8f : 0.28f, k == 2 ? 0.16f : 0.6f, 0.16f), 45f * k, 90f);
             }
             return g;
         }

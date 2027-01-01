@@ -817,6 +817,7 @@ namespace Carinderia
                 case "suka": return new Color(0.92f, 0.9f, 0.8f);
                 case "tomato_sauce": return new Color(0.8f, 0.2f, 0.12f);
                 case "mani": return new Color(0.75f, 0.5f, 0.25f);
+                case "gata": return new Color(0.97f, 0.95f, 0.9f);
                 case "mantika": return new Color(0.95f, 0.8f, 0.3f);
                 default: return new Color(0.6f, 0.45f, 0.3f);
             }

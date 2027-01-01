@@ -24,6 +24,8 @@ namespace Carinderia
             if (!RealisticProgress) return null;
             switch (role)
             {
+                case StaffRole.Manager:
+                    return StaffCount < 2 ? Lang.T("2 staff muna", "Hire 2 staff first") : null;
                 case StaffRole.Server:
                     if (!Data.permits.Contains("barangay")) return Lang.T("Barangay permit", "Barangay permit");
                     if (Data.totalServed < 80) return Lang.T("80 na customer", "Serve 80 first");
@@ -73,7 +75,7 @@ namespace Carinderia
             Sfx.Play("serve", 0.6f);
             if (c.OrderComplete)
             {
-                if (PayImmediately && !Data.staffCashier) Payment.Open(c);
+                if (PayImmediately && !Covered(StaffRole.Cashier)) Payment.Open(c);
                 else Spawner.SendToPay(c);
             }
             return true;
@@ -153,16 +155,19 @@ namespace Carinderia
         static readonly string[] RestoOpenTasks = { "sweep", "wipe", "tables", "trays", "gas", "float", "sign" };
         bool OpenTaskDone(string id) => openTasksDone.Contains(id) || OpenTaskStaff(id) != null;
 
+        /// <summary>On the payroll today, or absent with a manager filling in.</summary>
+        bool Covered(StaffRole r) => Hired(r) || (Data.staffManager && IsAbsent(r));
+
         /// <summary>Who on the staff does this every morning (null: it's yours).</summary>
         string OpenTaskStaff(string id)
         {
             switch (id)
             {
-                case "sweep": case "wipe": return Data.staffCleaner ? RoleName(StaffRole.Cleaner) : null;
-                case "trays": return Data.staffServer ? RoleName(StaffRole.Server) : null;
-                case "tables": return Data.staffWaiter ? RoleName(StaffRole.Waiter) : null;
-                case "gas": return Data.staffHeadCook ? RoleName(StaffRole.HeadCook) : Data.staffCook ? RoleName(StaffRole.Cook) : null;
-                case "float": return Data.staffCashier ? RoleName(StaffRole.Cashier) : null;
+                case "sweep": case "wipe": return Covered(StaffRole.Cleaner) ? RoleName(Hired(StaffRole.Cleaner) ? StaffRole.Cleaner : StaffRole.Manager) : null;
+                case "trays": return Covered(StaffRole.Server) ? RoleName(Hired(StaffRole.Server) ? StaffRole.Server : StaffRole.Manager) : null;
+                case "tables": return Covered(StaffRole.Waiter) ? RoleName(Hired(StaffRole.Waiter) ? StaffRole.Waiter : StaffRole.Manager) : null;
+                case "gas": return Covered(StaffRole.HeadCook) ? RoleName(Hired(StaffRole.HeadCook) ? StaffRole.HeadCook : StaffRole.Manager) : Covered(StaffRole.Cook) ? RoleName(Hired(StaffRole.Cook) ? StaffRole.Cook : StaffRole.Manager) : null;
+                case "float": return Covered(StaffRole.Cashier) ? RoleName(Hired(StaffRole.Cashier) ? StaffRole.Cashier : StaffRole.Manager) : null;
                 default: return null;
             }
         }

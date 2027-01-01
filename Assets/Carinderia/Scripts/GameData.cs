@@ -67,6 +67,7 @@ namespace Carinderia
         public const int ServerHire = 900, ServerWage = 70;     // serves at the counter
         public const int CashierHire = 1100, CashierWage = 80;  // takes payment and gives change
         public const int HeadCookHire = 2000, HeadCookWage = 120;   // cooks the ulam
+        public const int ManagerHire = 2500, ManagerWage = 150; // wakes slackers, covers for absent staff
         public const int SukiLoanAmount = 250;
         /// <summary>"5-6": borrow 5, pay back 6 — 20% interest, collected daily over LenderDays closings.</summary>
         public const float LenderInterest = 0.20f;
@@ -99,6 +100,12 @@ namespace Carinderia
             new IngredientDef("buntot",         "Buntot ng baka (1 kaldero)", "Oxtail (1 pot)", 220, true),
             new IngredientDef("mani",           "Peanut butter",       "Peanut butter",        45, false),
             new IngredientDef("gulay_karekare", "Gulay pang-kare-kare", "Kare-kare vegetables", 50, true),
+            // Tinola and Bicol express
+            new IngredientDef("manok",          "Manok (1 kaldero)",   "Chicken (1 pot)",     130, true),
+            new IngredientDef("luya",           "Luya",                "Ginger",               10, false),
+            new IngredientDef("gulay_tinola",   "Sayote at malunggay", "Chayote and moringa",  30, true),
+            new IngredientDef("gata",           "Gata",                "Coconut milk",         35, false),
+            new IngredientDef("sili",           "Siling haba",         "Green chilies",        15, true),
             new IngredientDef(SoftdrinksId,     "Softdrinks (12 bote)", "Softdrinks (12 bottles)", 150, false) { servingsPerPack = 12 },
             new IngredientDef(GulamanId,        "Sago't gulaman (10 baso)", "Sago't gulaman (10 cups)", 70, false) { servingsPerPack = 10 },
             new IngredientDef("supot",          "Supot at baunan (20)", "Take-out packs (20)",  80, false) { servingsPerPack = 20 },
@@ -138,6 +145,22 @@ namespace Carinderia
                 ingredients = new Dictionary<string, int> { { "gulay_pinakbet", 1 }, { "bagoong", 1 }, { "kamatis", 1 }, { "bawang", 1 }, { "mantika", 1 } },
                 steps = new[] { "Igisa ang bagoong", "Ilagay ang kalabasa", "I-toss ang gulay (huwag haluin)" },
                 stepsEn = new[] { "Saute the shrimp paste", "Add the squash", "Toss the vegetables (don't stir)" }
+            },
+            new RecipeDef
+            {
+                id = "tinola", name = "Tinola", pricePerServing = 55, unlockCost = 500, servingsPerBatch = 6, cookSeconds = 7f,
+                color = new Color(0.83f, 0.8f, 0.48f),
+                ingredients = new Dictionary<string, int> { { "manok", 1 }, { "luya", 1 }, { "gulay_tinola", 1 }, { "sibuyas", 1 }, { "bawang", 1 } },
+                steps = new[] { "Igisa ang luya", "Ilagay ang manok at tubig", "Isunod ang sayote at malunggay" },
+                stepsEn = new[] { "Saute the ginger", "Add the chicken and water", "Add the chayote and moringa" }
+            },
+            new RecipeDef
+            {
+                id = "bicolexpress", name = "Bicol express", shortName = "Bicol", pricePerServing = 60, unlockCost = 800, servingsPerBatch = 6, cookSeconds = 7f,
+                color = new Color(0.92f, 0.78f, 0.55f),
+                ingredients = new Dictionary<string, int> { { "baboy", 1 }, { "gata", 1 }, { "sili", 1 }, { "bagoong", 1 }, { "bawang", 1 } },
+                steps = new[] { "Igisa ang bawang at baboy", "Ibuhos ang gata", "Ilagay ang sili at palaputin" },
+                stepsEn = new[] { "Saute the garlic and pork", "Pour in the coconut milk", "Add the chilies and thicken" }
             },
             // Premium dishes (restaurant only): pricier plates that the sit-down crowd loves
             new RecipeDef
@@ -320,6 +343,7 @@ namespace Carinderia
         public bool staffCleaner, staffStocker, staffCook;            // hired helpers (each does one job)
         public bool staffWaiter;                                      // restaurant: takes orders and serves tables
         public bool staffServer, staffCashier, staffHeadCook;         // counter server, cashier, head cook (GameManager.Staff2.cs)
+        public bool staffManager;                                     // wakes sleeping staff, covers for absent ones
         public bool restaurant;                                       // stage 3: table service
         public bool bigBuilding;                                      // restaurant: the dining hall wing on the left (4 tables)
         public bool secondFloor;                                      // restaurant: function room upstairs over the hall (4 tables, parties)

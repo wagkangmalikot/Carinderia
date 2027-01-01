@@ -218,9 +218,9 @@ namespace Carinderia
         {
             switch (id)
             {
-                case "baboy": case "liempo": case "buntot": return 1;
+                case "baboy": case "liempo": case "buntot": case "manok": return 1;
                 case "kamatis": case "sibuyas": case "bawang": case "gulay_sinigang": case "patatas_karot":
-                case "gulay_pinakbet": case "gulay_karekare": case "saba": return 2;
+                case "gulay_pinakbet": case "gulay_karekare": case "saba": case "luya": case "gulay_tinola": case "sili": return 2;
                 default: return 3;
             }
         }

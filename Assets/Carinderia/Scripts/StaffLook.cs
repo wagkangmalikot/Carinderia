@@ -149,7 +149,8 @@ namespace Carinderia
         /// <summary>The newer staff wear one of the four uniforms (in their own colours): the counter server the
         /// waiter's vest and tray, the cashier the stocker's look with a clipboard (the ledger), the head cook the toque.</summary>
         public static StaffRole ModelRole(StaffRole r) => r == StaffRole.Server ? StaffRole.Waiter : r == StaffRole.Cashier ? StaffRole.Stocker
-                                                        : r == StaffRole.HeadCook ? StaffRole.Cook : r;
+                                                        : r == StaffRole.HeadCook ? StaffRole.Cook
+                                                        : r == StaffRole.Manager ? StaffRole.Waiter : r;
         static int SkinSw(StaffRole r) { r = ModelRole(r); return r == StaffRole.Cleaner || r == StaffRole.Waiter ? 33 : r == StaffRole.Stocker ? 34 : 32; }
         static int HairSw(StaffRole r) { r = ModelRole(r); return r == StaffRole.Cleaner || r == StaffRole.Waiter ? 67 : r == StaffRole.Stocker ? 35 : 64; }
         static int IrisSw(StaffRole r) { r = ModelRole(r); return r == StaffRole.Cleaner || r == StaffRole.Waiter ? 69 : r == StaffRole.Stocker ? 68 : 70; }
@@ -166,6 +167,7 @@ namespace Carinderia
                 case StaffRole.Waiter:  return new StaffLookData { role = role.ToString(), shirt = 2, cap = 3, apron = 11, skin = 3, hair = 1, iris = 0, eyes = "sparkle" };
                 case StaffRole.Server:  return new StaffLookData { role = role.ToString(), shirt = 6, cap = 5, apron = 8, skin = 1, hair = 0, iris = 0, eyes = "round" };
                 case StaffRole.Cashier: return new StaffLookData { role = role.ToString(), shirt = 7, cap = 10, apron = 12, skin = 2, hair = 1, iris = 4, eyes = "lashes" };
+                case StaffRole.Manager: return new StaffLookData { role = role.ToString(), shirt = 12, cap = 10, apron = 8, skin = 2, hair = 0, iris = 0, eyes = "happy" };
                 case StaffRole.HeadCook: return new StaffLookData { role = role.ToString(), shirt = 12, cap = 12, apron = 11, skin = 3, hair = 0, iris = 0, eyes = "bead" };
                 default:                return new StaffLookData { role = role.ToString(), shirt = 3, cap = 2, apron = 12, skin = 1, hair = 3, iris = 2, eyes = "sparkle" };
             }

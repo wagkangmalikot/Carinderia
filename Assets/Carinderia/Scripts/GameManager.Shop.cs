@@ -232,7 +232,7 @@ namespace Carinderia
             string day = Lang.T("/araw", "/day");
             // The list scrolls (7 staff + the looks button); the newer ones need the store to grow first.
             var area = new Rect(r.x + 28f, r.y + 112f, lw, r.yMax - 20f - (r.y + 112f));
-            float contentH = 7 * StaffRowH + 80f;
+            float contentH = 8 * StaffRowH + 80f;
             UiKit.DragScroll(area, ref staffScroll, contentH, "staff");
             staffScroll = GUI.BeginScrollView(area, staffScroll, new Rect(0, 0, lw, contentH));
             y = StaffRow(x, y, lw, StaffRole.Cleaner, false, null);
@@ -242,6 +242,7 @@ namespace Carinderia
             y = StaffRow(x, y, lw, StaffRole.Server, HireBlocker(StaffRole.Server) != null, HireBlocker(StaffRole.Server));
             y = StaffRow(x, y, lw, StaffRole.Cashier, HireBlocker(StaffRole.Cashier) != null, HireBlocker(StaffRole.Cashier));
             y = StaffRow(x, y, lw, StaffRole.HeadCook, HireBlocker(StaffRole.HeadCook) != null, HireBlocker(StaffRole.HeadCook));
+            y = StaffRow(x, y, lw, StaffRole.Manager, HireBlocker(StaffRole.Manager) != null, HireBlocker(StaffRole.Manager));
 
             bool anyStaff = StaffCount > 0;
             bool canDress = anyStaff && CurrentPhase == Phase.Prep && CanDecorate;

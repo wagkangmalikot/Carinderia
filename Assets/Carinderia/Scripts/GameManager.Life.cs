@@ -275,7 +275,7 @@ namespace Carinderia
         {
             if (r == null) return 9999f;
             if (r.merienda) return ServiceSeconds * 1.2f;
-            bool soupOrVeg = r.id == "sinigang" || r.id == "pinakbet";
+            bool soupOrVeg = r.id == "sinigang" || r.id == "pinakbet" || r.id == "tinola" || r.id == "bicolexpress";
             return ServiceSeconds * (soupOrVeg ? 0.65f : 0.85f);
         }
 
@@ -450,11 +450,14 @@ namespace Carinderia
                     Morning(Lang.T("Birthday ni " + p.name + " ngayon! Ibili mo kaya ng pancit?", "It's " + p.name + "'s birthday! Maybe buy them pancit?"));
                 }
                 // sick day
-                else if (Random.value < 0.05f)
+                else if (r != StaffRole.Manager && Random.value < 0.05f)
                 {
                     absentToday.Add(r);
                     SetHired(r, false);
-                    Morning(Lang.T("Absent si " + p.name + " ngayon - may sakit daw. Ikaw muna ang gagawa ng trabaho niya.",
+                    Morning(Data.staffManager
+                        ? Lang.T("Absent si " + p.name + " ngayon - may sakit daw. Ang manager muna ang sasalo.",
+                                 p.name + " is off sick today. Your manager will cover.")
+                        : Lang.T("Absent si " + p.name + " ngayon - may sakit daw. Ikaw muna ang gagawa ng trabaho niya.",
                                  p.name + " is off sick today. You'll have to do their job."));
                 }
             }

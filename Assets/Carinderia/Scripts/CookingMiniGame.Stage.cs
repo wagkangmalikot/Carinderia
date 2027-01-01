@@ -25,7 +25,7 @@ namespace Carinderia
 
         // Liquids and pastes can't be chopped or shown dropping as a piece.
         static readonly HashSet<string> Liquids = new HashSet<string>
-            { "toyo", "suka", "mantika", "tomato_sauce", "sampalok", "bagoong", "lechon_sauce", "asukal", "mani", "lumpia_wrapper" };
+            { "toyo", "suka", "mantika", "tomato_sauce", "sampalok", "bagoong", "lechon_sauce", "asukal", "mani", "lumpia_wrapper", "gata" };
 
         static Action ActionFor(string text)
         {

@@ -71,6 +71,7 @@ namespace Carinderia
                 case StaffRole.Server: return GameDatabase.ServerHire;
                 case StaffRole.Cashier: return GameDatabase.CashierHire;
                 case StaffRole.HeadCook: return GameDatabase.HeadCookHire;
+                case StaffRole.Manager: return GameDatabase.ManagerHire;
                 default: return GameDatabase.CookHire;
             }
         }
@@ -85,6 +86,7 @@ namespace Carinderia
                 case StaffRole.Server: return GameDatabase.ServerWage;
                 case StaffRole.Cashier: return GameDatabase.CashierWage;
                 case StaffRole.HeadCook: return GameDatabase.HeadCookWage;
+                case StaffRole.Manager: return GameDatabase.ManagerWage;
                 default: return GameDatabase.CookWage;
             }
         }
@@ -99,6 +101,7 @@ namespace Carinderia
                 case StaffRole.Server: Data.staffServer = v; break;
                 case StaffRole.Cashier: Data.staffCashier = v; break;
                 case StaffRole.HeadCook: Data.staffHeadCook = v; break;
+                case StaffRole.Manager: Data.staffManager = v; break;
                 default: Data.staffCook = v; break;
             }
         }
@@ -247,6 +250,7 @@ namespace Carinderia
                 case StaffRole.Server: return Lang.T("Taga-hain: naghahain sa counter", "Server: serves at the counter");
                 case StaffRole.Cashier: return Lang.T("Kahera: bayad at sukli", "Cashier: payment and change");
                 case StaffRole.HeadCook: return Lang.T("Kusinero: nagluluto ng ulam", "Head cook: cooks the ulam");
+                case StaffRole.Manager: return Lang.T("Manager: ginigising ang tamad, sumasalo sa absent", "Manager: wakes staff, covers absences");
                 default: return Lang.T("Tagasaing: laging may kanin", "Rice cook: keeps rice going");
             }
         }

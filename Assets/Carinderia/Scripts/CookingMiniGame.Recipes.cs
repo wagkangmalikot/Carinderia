@@ -79,6 +79,27 @@ namespace Carinderia
                 S(Action.Add,    "Ilagay ang gulay (kalabasa una)", "Add the vegetables (squash first)", "gulay_pinakbet"),
                 S(Action.Fry,    "I-toss ang kawali - HUWAG haluin, madudurog ang gulay", "Toss the pan - DON'T stir or the vegetables get mushy", "gulay_pinakbet", noStir: true),
             },
+            ["tinola"] = new[]
+            {
+                S(Action.Add,    "Ilagay ang luya, bawang at sibuyas", "Add the ginger, garlic and onion", "luya|bawang|sibuyas"),
+                S(Action.Brown,  "Igisa hanggang bumango", "Saute until fragrant", "luya", 0.5f, 0.78f),
+                S(Action.Add,    "Ilagay ang manok", "Add the chicken", "manok"),
+                S(Action.Brown,  "Sangkutsahin ang manok", "Brown the chicken a little", "manok", 0.55f, 0.85f),
+                S(Action.Pour,   "Lagyan ng tubig", "Add water", "tubig"),
+                S(Action.Boil,   "Pakuluan hanggang lumambot ang manok", "Boil until the chicken is tender", "manok"),
+                S(Action.Add,    "Isunod ang sayote at malunggay", "Add the chayote and moringa", "gulay_tinola"),
+                S(Action.Boil,   "Mahinang apoy - huwag i-overcook ang gulay", "Low flame - don't overcook the greens", "gulay_tinola", Low, LowHi),
+            },
+            ["bicolexpress"] = new[]
+            {
+                S(Action.Add,    "Ilagay ang bawang at baboy", "Add the garlic and pork", "bawang|baboy"),
+                S(Action.Brown,  "Pasingawin ang baboy", "Brown the pork", "baboy", 0.55f, 0.85f),
+                S(Action.Add,    "Ilagay ang bagoong", "Add the shrimp paste", "bagoong"),
+                S(Action.Pour,   "Ibuhos ang gata", "Pour in the coconut milk", "gata"),
+                S(Action.Stir,   "Haluin para hindi mamuo ang gata", "Stir so the coconut milk doesn't curdle", "gata"),
+                S(Action.Add,    "Ilagay ang sili", "Add the chilies", "sili"),
+                S(Action.Boil,   "Mahinang apoy hanggang lumapot", "Low flame until it thickens", "gata", Low, LowHi),
+            },
             ["lechonkawali"] = new[]
             {
                 S(Action.Pour,   "Lagyan ng tubig ang kaldero", "Fill the pot with water", "tubig"),

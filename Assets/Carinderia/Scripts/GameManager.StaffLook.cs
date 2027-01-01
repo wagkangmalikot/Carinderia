@@ -36,7 +36,7 @@ namespace Carinderia
         }
 
         static readonly StaffRole[] AllRoles = { StaffRole.Cleaner, StaffRole.Stocker, StaffRole.Cook, StaffRole.Waiter,
-                                                 StaffRole.Server, StaffRole.Cashier, StaffRole.HeadCook };
+                                                 StaffRole.Server, StaffRole.Cashier, StaffRole.HeadCook, StaffRole.Manager };
         bool Hired(StaffRole r)
         {
             switch (r)
@@ -47,6 +47,7 @@ namespace Carinderia
                 case StaffRole.Server: return Data.staffServer;
                 case StaffRole.Cashier: return Data.staffCashier;
                 case StaffRole.HeadCook: return Data.staffHeadCook;
+                case StaffRole.Manager: return Data.staffManager;
                 default: return Data.staffCook;
             }
         }
@@ -60,6 +61,7 @@ namespace Carinderia
                 case StaffRole.Server: return Lang.T("Taga-hain", "Server");
                 case StaffRole.Cashier: return Lang.T("Kahera", "Cashier");
                 case StaffRole.HeadCook: return Lang.T("Kusinero", "Head cook");
+                case StaffRole.Manager: return "Manager";
                 default: return Lang.T("Tagasaing", "Rice cook");
             }
         }

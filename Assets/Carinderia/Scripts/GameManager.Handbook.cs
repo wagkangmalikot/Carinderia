@@ -232,7 +232,7 @@ namespace Carinderia
 "· BAYARIN: tuwing ika-7 araw, upa + kuryente + tubig (at barangay fee tuwing ika-30). Kapag hindi nabayaran, puputulin ang kuryente hanggang mabayaran.\n" +
 "· PANIS: ang ulam na matagal nang nakalabas ay napapanis (lalo na ang sabaw at gulay). Tap ang \"Amuyin?\" sa tray; kapag panis, \"Itapon\". Ang customer na nakakain ng panis ay sasakit ang tiyan - bababa ang reputasyon. Huwag ihalo ang luma sa bago! Para hindi mapanis: i-tap ang \"Initin\" sa tray (kaunting gas), o magkaroon ng REF.\n" +
 "· INSPEKSYON: minsan may darating na inspektor ng barangay. May ilang segundo ka para maglinis. Pasado = +reputasyon; bagsak = multa.\n" +
-"· STAFF: humihingi sila ng dagdag sahod (sa Staff screen), nagkakasakit (absent - ikaw muna ang gagawa), at may birthday (ibili ng pancit!). Kapag dalawang beses mong tinanggihan ang dagdag sahod, magre-resign sila.\n" +
+"· STAFF: humihingi sila ng dagdag sahod (sa Staff screen), nagkakasakit (absent - ikaw muna ang gagawa, o sasaluhin ng Manager na gigising din sa tamad), at may birthday (ibili ng pancit!). Kapag dalawang beses mong tinanggihan ang dagdag sahod, magre-resign sila.\n" +
 "· SUKI: may sariling kuwento ang bawat suki - umuusad habang bumabalik sila. Nakikipagkwentuhan din ang ibang customer.\n" +
 "· TAWAD: may customer na hihingi ng kaunting bawas o libreng kanin. Payag = mas masaya; hindi = medyo malulungkot.\n" +
 "· GCASH: may magbabayad sa QR. Tap \"Tingnan muna sa app\" bago sila paalisin - minsan peke ang screenshot!\n" +
@@ -249,7 +249,7 @@ namespace Carinderia
 "· PAMILYA: may baon sina Miko at Ella tuwing may pasok; tumutulong sila maghugas tuwing Sabado at Linggo.\n" +
 "· SENIOR/PWD: 20% discount - tap ang \"Senior/PWD: -20%\" sa kahera. Kapag nakalimutan, magrereklamo sila.\n" +
 "· RESTAURANT: kapag tapos kumain ang nasa mesa, hihingi sila ng \"Bill out\". Tap ang button, tingnan ang resibo (may 10% service charge) at iabot - ang weyter ang gagawa nito kapag may weyter ka. Nasa kaliwang itaas ang mga order ticket ng bawat mesa. May mga reserbasyon (asikasuhin ang buong grupo para sa dagdag na tip), at minsan may food critic na palihim na kumakain. Sa cellphone > Restaurant, piliin kung hahatiin ang service charge sa staff. Mabibili ang aircon sa Upgrades.\n" +
-"· HAPUNAN: sa Upgrades, \"Bukas hanggang gabi\" - may hapunan pagkatapos ng merienda hanggang 8 PM.\n" +
+"· HAPUNAN: sa Upgrades, \"Bukas hanggang gabi\" - may hapunan pagkatapos ng merienda hanggang 8 PM. Puwedeng i-tap ang Tapusin habang hapunan.\n" +
 "· BACKUP: sa cellphone, kopyahin ang backup code at itabi; i-load ito sa ibang device.",
                 bodyEn =
 "Every day is like a real business:\n\n" +
@@ -258,7 +258,7 @@ namespace Carinderia
 "· BILLS: every 7th day, rent + power + water (and the barangay fee every 30th). Unpaid = the power is cut until you pay.\n" +
 "· SPOILAGE: ulam left out too long goes sour (soups and vegetables first). Tap \"Sniff it?\" on the tray; if it's sour, \"Throw out\". A customer who eats spoiled food gets sick - your reputation drops. Don't mix old food with new! To stop it spoiling: tap \"Reheat\" on the tray (a little gas), or get a FRIDGE.\n" +
 "· INSPECTION: a barangay inspector drops by now and then. You get a few seconds to clean. Pass = +reputation; fail = a fine.\n" +
-"· STAFF: they ask for raises (in the Staff screen), get sick (absent - you do their job), and have birthdays (buy them pancit!). Say no to a raise twice and they quit.\n" +
+"· STAFF: they ask for raises (in the Staff screen), get sick (absent - you do their job, or your Manager covers and also wakes slackers), and have birthdays (buy them pancit!). Say no to a raise twice and they quit.\n" +
 "· SUKI: each regular has their own story that moves along as they keep coming. Other customers make small talk too.\n" +
 "· HAGGLING: some customers ask for a little off or free rice. Yes = happier; no = a little disappointed.\n" +
 "· GCASH: some pay by QR. Tap \"Check my app first\" before letting them go - sometimes the screenshot is fake!\n" +
@@ -275,7 +275,7 @@ namespace Carinderia
 "· FAMILY: Miko and Ella need school allowance on school days; they help wash dishes on weekends.\n" +
 "· SENIOR/PWD: 20% off - tap \"Senior/PWD: -20%\" at the cashier. Forget it and they'll complain.\n" +
 "· RESTAURANT: when table diners finish they ask for the \"Bill out\". Tap the button, check the receipt (with a 10% service charge) and hand it over - a waiter does this for you. Each table's order ticket hangs at the top-left. Parties make reservations (look after the whole group for a bonus tip), and sometimes a food critic eats in secret. In Phone > Restaurant, choose whether to share the service charge with the staff. Aircon is in Upgrades.\n" +
-"· DINNER: in Upgrades, \"Open until night\" - a dinner rush after merienda until 8 PM.\n" +
+"· DINNER: in Upgrades, \"Open until night\" - a dinner rush after merienda until 8 PM. Tap End day any time during dinner to finish.\n" +
 "· BACKUP: on the phone, copy your backup code and keep it; load it on another device." },
 
             new HandbookChapter { pic = "ui:icon_upgrade",
@@ -285,7 +285,7 @@ namespace Carinderia
 "· KUSINA: dagdag na kalan, tapos ang dagdag na kusina (may kasamang ref).\n" +
 "· GAMIT SA KUSINA: dagdag na pinggan, STEAMER (mainit ang ulam), REF (hindi agad napapanis ang ulam, buo ang tira kinabukasan), malaking LPG.\n" +
 "· CUSTOMERS: electric fan (mas matagal maghintay), tarpaulin (mas maraming customer). May dagdag na mesa at 2nd serving spot.\n" +
-"· RECIPES: bagong ulam (menudo, pinakbet, lechon kawali, kare-kare) at merienda (banana cue, turon).\n" +
+"· RECIPES: bagong ulam (menudo, pinakbet, tinola, bicol express, lechon kawali, kare-kare) at merienda (banana cue, turon).\n" +
 "· DISENYO: maglagay ng dekorasyon - bawat 2 = +1 Cozy (mas malaking tip).\n\n" +
 "Hindi sapat ang pera para lumaki - kailangan din ng PERMIT at karanasan:\n" +
 "· Tab na PERMITS: Barangay -> Business -> DTI, Sanitary (kailangan ng 3 malinis na araw), Fire (kailangan ng fire extinguisher). Ilang araw bago maaprubahan.\n" +
@@ -295,7 +295,7 @@ namespace Carinderia
 "· KITCHEN: more stoves, then the kitchen extension (comes with a fridge).\n" +
 "· KITCHEN TOOLS: more plates, a STEAMER (keeps food hot), a FRIDGE (food spoils slower; leftovers and ingredients keep overnight), a big LPG tank.\n" +
 "· CUSTOMERS: electric fan (they wait longer), tarp sign (more customers). Plus an extra table and a 2nd serving spot.\n" +
-"· RECIPES: new ulam (menudo, pinakbet, lechon kawali, kare-kare) and merienda (banana cue, turon).\n" +
+"· RECIPES: new ulam (menudo, pinakbet, tinola, bicol express, lechon kawali, kare-kare) and merienda (banana cue, turon).\n" +
 "· DECORATE: place decorations - every 2 = +1 Cozy (bigger tips).\n\n" +
 "Money alone won't grow the stall - you also need PERMITS and experience:\n" +
 "· PERMITS tab: Barangay -> Business -> DTI, Sanitary (needs 3 clean days), Fire (needs a fire extinguisher). Each takes a few days to be approved.\n" +

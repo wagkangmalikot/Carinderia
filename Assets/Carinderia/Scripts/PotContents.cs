@@ -267,6 +267,22 @@ namespace Carinderia
                     for (int i = 0; i < 5; i++) Real(id, "Ing_Okra", Vary(C(0.4f, 0.66f, 0.28f), 0.04f), C(0.3f, 0.5f, 0.2f), true, PrimitiveType.Capsule, new Vector3(0.028f, 0.05f, 0.028f), 0.45f);
                     for (int i = 0; i < 5; i++) Real(id, "Ing_Ampalaya", Vary(C(0.42f, 0.7f, 0.3f), 0.04f), C(0.3f, 0.5f, 0.22f), true, PrimitiveType.Cube, new Vector3(0.07f, 0.02f, 0.04f), 0.5f);
                     break;
+                case "manok":   // chicken pieces
+                    for (int i = 0; i < 9; i++) Real(id, "Ing_PorkMeat" + (i % 2 == 0 ? "" : "2"), Vary(C(0.96f, 0.76f, 0.64f), 0.04f), C(0.82f, 0.56f, 0.27f), false, PrimitiveType.Sphere, new Vector3(0.11f, 0.07f, 0.085f), 0.45f);
+                    break;
+                case "luya":    // ginger strips
+                    for (int i = 0; i < 14; i++) Real(id, "Ing_Ginger", Vary(C(0.93f, 0.83f, 0.5f), 0.03f), C(0.8f, 0.6f, 0.26f), false, PrimitiveType.Cube, new Vector3(0.07f, 0.012f, 0.016f), 0.5f);
+                    break;
+                case "gulay_tinola":   // sayote wedges and malunggay leaves
+                    for (int i = 0; i < 8; i++) Real(id, "Ing_Sayote", Vary(C(0.76f, 0.88f, 0.56f), 0.03f), C(0.66f, 0.76f, 0.45f), true, PrimitiveType.Cube, new Vector3(0.08f, 0.04f, 0.05f), 0.4f);
+                    for (int i = 0; i < 18; i++) Real(id, "Ing_Malunggay", Vary(C(0.2f, 0.5f, 0.2f), 0.05f), C(0.15f, 0.38f, 0.16f), true, PrimitiveType.Sphere, new Vector3(0.045f, 0.008f, 0.03f), 0.5f);
+                    break;
+                case "sili":    // long green chilies, a red one or two
+                    for (int i = 0; i < 8; i++) Real(id, "Ing_Sili", i % 4 == 0 ? C(0.82f, 0.18f, 0.12f) : Vary(C(0.34f, 0.64f, 0.2f), 0.04f), C(0.28f, 0.44f, 0.15f), true, PrimitiveType.Capsule, new Vector3(0.026f, 0.07f, 0.026f), 0.45f);
+                    break;
+                case "gata":    // coconut milk: a creamy sauce
+                    Tint(C(0.97f, 0.94f, 0.86f), 0.06f);
+                    break;
                 case "gulay_karekare":   // pechay, sitaw, eggplant
                     for (int i = 0; i < 8; i++)
                     {

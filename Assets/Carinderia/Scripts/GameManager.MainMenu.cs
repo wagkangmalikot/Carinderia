@@ -361,7 +361,7 @@ namespace Carinderia
             d.counterSlots = 4; d.hasFan = true; d.hasSignage = true;
             d.renovated = true; d.restaurant = true; d.building = ""; d.buildDaysLeft = 0;
             d.staffCleaner = d.staffStocker = d.staffCook = d.staffWaiter = true;
-            d.staffServer = d.staffCashier = d.staffHeadCook = true;
+            d.staffServer = d.staffCashier = d.staffHeadCook = d.staffManager = true;
             d.decorPlants = d.decorTv = d.decorLights = true;
             d.hasExtinguisher = true;
             d.dishRack = true; d.hasSteamer = d.hasFridge = d.bigTank = true;

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Carinderia
 {
-    public enum StaffRole { Cleaner, Stocker, Cook, Waiter, Server, Cashier, HeadCook }
+    public enum StaffRole { Cleaner, Stocker, Cook, Waiter, Server, Cashier, HeadCook, Manager }
 
     /// <summary>
     /// A hired helper who does exactly one kind of job, during prep and the lunch rush:
@@ -56,7 +56,7 @@ namespace Carinderia
         {
             if (!GameManager.RealisticProgress || gm.CurrentPhase != Phase.Service || gm.TutorialActive) { if (gm.CurrentPhase != Phase.Service) Lazy = false; return; }
             if (nextLazyAt < 0f) nextLazyAt = Time.time + UnityEngine.Random.Range(40f, 100f) * gm.StaffLazyGap(Role);
-            if (!Lazy && (state == State.Idle || state == State.Returning) && Time.time >= nextLazyAt)
+            if (Role != StaffRole.Manager && !Lazy && (state == State.Idle || state == State.Returning) && Time.time >= nextLazyAt)
             {
                 Lazy = true;
                 gm.NoteStaffLazy(Role);   // counted on the Staff screen (fire them if it keeps happening)
@@ -122,9 +122,34 @@ namespace Carinderia
         }
 
         // ---- Jobs -------------------------------------------------------------------------------
-        bool FindJob(GameManager gm)
+        bool FindJob(GameManager gm) => Role == StaffRole.Manager ? FindManagerJob(gm) : FindJobAs(Role, gm);
+
+        /// <summary>Manager: wake anyone slacking first, then do the work of whoever is absent today.</summary>
+        bool FindManagerJob(GameManager gm)
         {
-            switch (Role)
+            StaffWorker sleeper = null;
+            float best = float.MaxValue;
+            foreach (StaffRole r in Enum.GetValues(typeof(StaffRole)))
+            {
+                var w = r == Role ? null : gm.Builder.GetStaff(r);
+                if (w == null || !w.Lazy) continue;
+                float d = (w.transform.position - transform.position).sqrMagnitude;
+                if (d < best) { best = d; sleeper = w; }
+            }
+            if (sleeper != null)
+            {
+                var s = sleeper;
+                Set(StandNear(s.transform.position, 0.6f), () => s.Wake(), () => s != null && s.Lazy, "Work", 0.6f, s.transform.position);
+                return true;
+            }
+            foreach (StaffRole r in Enum.GetValues(typeof(StaffRole)))
+                if (r != Role && gm.IsAbsent(r) && FindJobAs(r, gm)) return true;
+            return false;
+        }
+
+        bool FindJobAs(StaffRole role, GameManager gm)
+        {
+            switch (role)
             {
                 case StaffRole.Cleaner: return FindCleaningJob(gm);
                 case StaffRole.Stocker: return FindBox(gm) || FindPackingJob(gm);
@@ -395,6 +420,7 @@ namespace Carinderia
             if (gm.CompactLabels) return;   // zoomed out: you can see them working
             string text = workClip == "Wash" ? Lang.T("Naghuhugas...", "Washing...")
                         : workClip == "Chop" ? Lang.T("Naghihiwa...", "Chopping...")
+                        : Role == StaffRole.Manager ? Lang.T("Nagma-manage...", "Managing...")
                         : Role == StaffRole.Cleaner ? Lang.T("Naglilinis...", "Cleaning...")
                         : Role == StaffRole.Stocker ? (workClip == "Place" ? Lang.T("Nagpa-pack...", "Packing...") : Lang.T("Nagtatabi...", "Unpacking..."))
                         : Role == StaffRole.Waiter || Role == StaffRole.Server ? Lang.T("Nagsisilbi...", "Serving...")

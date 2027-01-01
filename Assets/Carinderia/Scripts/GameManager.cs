@@ -612,7 +612,7 @@ namespace Carinderia
             if (gui.y < M + TopH + 8f || gui.y > VirtualHeight - BottomReserved) return true;
             if (closeEarlyPrompt) return true;
             if (ActiveModal == Modal.None && TakeoutChipRect(VWNow).Contains(gui)) return true;
-            if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || (CanCloseEarly && LeftSlot(2).Contains(gui)) || (ShowWashButton && LeftSlot(3).Contains(gui))) return true;
+            if (RightColumn.Contains(gui) || LeftSlot(0).Contains(gui) || LeftSlot(1).Contains(gui) || ((CanCloseEarly || CanForceEndDay) && LeftSlot(2).Contains(gui)) || (ShowWashButton && LeftSlot(3).Contains(gui))) return true;
             if (TapOnTutorialCard(gui) || TapOnWorldButton(gui) || TapOnJobs(gui) || TapOnSukiPanel(gui)) return true;
             return settingsOpen && SettingsPanelRect.Contains(gui);
         }
@@ -652,8 +652,8 @@ namespace Carinderia
                 UiKit.IconButton(LeftSlot(1), Lang.T("Umorder", "Order"), UiKit.Orange, "truck",
                                  InTransitCount > 0 ? InTransitCount.ToString() : null, UiKit.Red, fontSize: 20))
                 OpenOrderScreen();
-            if (CanCloseEarly &&
-                UiKit.IconButton(LeftSlot(2), Lang.T("Magsara", "Close"), UiKit.Red, "store", fontSize: 20))
+            if ((CanCloseEarly || CanForceEndDay) &&
+                UiKit.IconButton(LeftSlot(2), CanForceEndDay ? Lang.T("Tapusin", "End day") : Lang.T("Magsara", "Close"), UiKit.Red, "store", fontSize: 20))
                 OpenCloseEarly();
             if (ShowWashButton &&
                 UiKit.IconButton(LeftSlot(3), Lang.T("Hugasan", "Wash"), UiKit.Teal, "broom", sinkPlates.ToString(),
@@ -671,9 +671,12 @@ namespace Carinderia
                                      && Spawner.ActiveCount == 0 && !AnyTrayFood && !AnyBurnerBusy;
         public bool CloseEarlyPromptOpen => closeEarlyPrompt;
 
+        /// <summary>At dinner the day can always be ended, even with customers, food or mess left over.</summary>
+        public bool CanForceEndDay => CurrentPhase == Phase.Service && NightToday && ServiceElapsed >= NightStart && !TutorialBlocking;
+
         public void OpenCloseEarly()
         {
-            if (!CanCloseEarly || closeEarlyPrompt) return;
+            if (!(CanCloseEarly || CanForceEndDay) || closeEarlyPrompt) return;
             closeEarlyPrompt = true;
             closeEarlyPrevScale = Time.timeScale;
             Time.timeScale = 0f;
@@ -683,16 +686,30 @@ namespace Carinderia
         public void AnswerCloseEarly(bool close)
         {
             if (!closeEarlyPrompt) return;
-            if (close && Spawner.ActiveCount > 0) close = false;   // someone walked up while the box was open
+            bool force = CanForceEndDay;
+            if (close && !force && Spawner.ActiveCount > 0) close = false;   // someone walked up while the box was open
             closeEarlyPrompt = false;
             if (!quitPrompt) Time.timeScale = closeEarlyPrevScale <= 0f ? 1f : closeEarlyPrevScale;
             if (!close) return;
+            if (force) { ForceEndDay(); return; }
             ServiceTimeLeft = 0f;            // the normal end of lunch: no new customers, serve who's here, then close
             Spawner.Spawning = false;
             Sfx.Play("bell", 0.6f);
             Toast(Spawner.ActiveCount > 0
                 ? Lang.T("Magsasara na! Pagsilbihan muna ang mga nandito.", "Closing up! Serve the customers who are still here.")
                 : Lang.T("Sarado na ang tindahan.", "The stall is closed."));
+        }
+
+        /// <summary>Send everyone home and go straight to the day summary. Leaving a mess breaks the clean-day streak.</summary>
+        public void ForceEndDay()
+        {
+            if (!CanForceEndDay) return;
+            bool messy = CleanupPending;
+            ServiceTimeLeft = 0f;
+            Spawner.Spawning = false;
+            // the 5-6 hulog is still collected in ForceEnterClosing (CollectLenderHulog)
+            ForceEnterClosing();
+            if (messy) Data.cleanDays = 0;
         }
 
         void DrawCloseEarlyPrompt(float w)
@@ -703,8 +720,11 @@ namespace Carinderia
             if (UiKit.PanelWithHeader(r, Lang.T("Magsara na?", "Close early?"), Lang.T("Tapusin ang araw ngayon", "End the day now"), UiKit.Red, "clock"))
             { AnswerCloseEarly(false); return; }
             GUI.Label(new Rect(r.x + 32f, r.y + 104f, r.width - 64f, 90f),
-                      Lang.T("Ubos na ang pagkain at walang customer. Magsara na at tapusin ang araw?",
-                             "All the food is sold and no one is waiting. Close the stall and end the day?"),
+                      CanForceEndDay
+                          ? Lang.T("Tapusin na ang araw ngayon? Uuwi ang mga customer na hindi pa napagsilbihan.",
+                                   "End the day now? Customers not yet served will go home.")
+                          : Lang.T("Ubos na ang pagkain at walang customer. Magsara na at tapusin ang araw?",
+                                   "All the food is sold and no one is waiting. Close the stall and end the day?"),
                       UiKit.Label(22, UiKit.Brown, TextAnchor.MiddleCenter, false));
             if (GUI.Button(new Rect(r.x + 28f, r.yMax - 100f, 280f, 72f), Lang.T("Huwag muna", "Keep open"), UiKit.Button(UiKit.Green, 26)))
                 AnswerCloseEarly(false);
@@ -794,7 +814,7 @@ namespace Carinderia
             if (c.State == CustomerState.ToPay)
             {
                 if (CurrentPhase != Phase.Service || ActiveModal != Modal.None) return;
-                if (Data.staffCashier) { Toast(Lang.T("Ang kahera na ang bahala sa bayad.", "Your cashier takes care of payments.")); return; }
+                if (Covered(StaffRole.Cashier)) { Toast(Lang.T("Ang kahera na ang bahala sa bayad.", "Your cashier takes care of payments.")); return; }
                 if (Spawner.PayFront == c && c.AtCashier) { Payment.Open(c); return; }
                 Toast(Lang.T("Nakapila pa sa kahera. Unahin ang nasa harap.", "Still in line for the cashier. Take the one in front first."));
                 return;
@@ -835,7 +855,7 @@ namespace Carinderia
         void StartCooking(RecipeDef r)
         {
             bool prep = NeedsPrep(r);   // realistic: washing and chopping is the first step (GameManager.Realism.cs)
-            if (!prep && RealisticProgress && Data.staffCook) PrepRequests++;   // the hired cook chops at the sangkalan
+            if (!prep && RealisticProgress && Covered(StaffRole.Cook)) PrepRequests++;   // the hired cook chops at the sangkalan
             StartCookingNow(r, prep);
         }
 
@@ -2117,6 +2137,7 @@ namespace Carinderia
                 case StaffRole.Server: return HireBlocker(role) == null && !Data.staffServer && TryBuyUpgrade(GameDatabase.ServerHire, () => Data.staffServer = true);
                 case StaffRole.Cashier: return HireBlocker(role) == null && !Data.staffCashier && TryBuyUpgrade(GameDatabase.CashierHire, () => Data.staffCashier = true);
                 case StaffRole.HeadCook: return HireBlocker(role) == null && !Data.staffHeadCook && TryBuyUpgrade(GameDatabase.HeadCookHire, () => Data.staffHeadCook = true);
+                case StaffRole.Manager: return HireBlocker(role) == null && !Data.staffManager && TryBuyUpgrade(GameDatabase.ManagerHire, () => Data.staffManager = true);
                 default: return !Data.staffCook && TryBuyUpgrade(GameDatabase.CookHire, () => Data.staffCook = true);
             }
         }
