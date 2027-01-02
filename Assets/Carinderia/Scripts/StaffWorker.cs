@@ -52,6 +52,8 @@ namespace Carinderia
         static readonly string[] LazyFil = { "Nagse-cellphone...", "Zzz... natutulog", "Nakikipagkwentuhan...", "Nagmemeryenda..." };
         static readonly string[] LazyEn = { "On their phone...", "Zzz... dozing off", "Chatting...", "Having a snack..." };
 
+        public void Test_SetLazy() => Lazy = true;
+
         public void Wake()
         {
             if (!Lazy) return;

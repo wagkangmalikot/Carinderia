@@ -41,6 +41,8 @@ namespace Carinderia
         public void Test_FillFeedback(int stars, string text) { feedbackStars = stars; feedbackText = text; }
         public bool Test_TutorialOnRiceReminder => TutorialActive && tutorial[TutorialIndex].en.StartsWith("No rice");
         public void Test_EndLunch() => ServiceTimeLeft = 0.01f;
+        public void Test_SkipToDinner() => ServiceTimeLeft = NightSeconds - 1f;
+        public void Test_OrderTab(int tab) => orderTab = tab;
         public bool Test_BuyDecor(string id) { StartNewDecor(DecorLibrary.Get(id)); return BuySelectedNew(); }
         public UnityEngine.GameObject Test_DecorObject(int i) => decorObjects[i];
         public void Test_SkipToMerienda() => ServiceTimeLeft = MeriendaToday ? MeriendaSeconds - 1f : 0.01f;

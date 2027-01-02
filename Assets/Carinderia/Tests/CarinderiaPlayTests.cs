@@ -16,7 +16,7 @@ namespace Carinderia.Tests
     /// Each test builds the stall in its own empty scene and uses a separate save file,
     /// so your real save is never touched.
     /// </summary>
-    public class CarinderiaPlayTests
+    public partial class CarinderiaPlayTests
     {
         Scene scene;
         GameManager gm;
@@ -116,7 +116,7 @@ namespace Carinderia.Tests
             Assert.AreEqual(1, gm.Data.day);
             Assert.AreEqual(1000, gm.Data.money);
             Assert.IsTrue(gm.Builder.UsingModels, "Blender models should load from Resources");
-            Assert.AreEqual(8, gm.Trays.Count, "4 ulam + 2 premium + 2 merienda trays built");
+            Assert.AreEqual(GameDatabase.Recipes.Count, gm.Trays.Count, "a tray for every dish");
             Assert.AreEqual(2, gm.Trays.Values.Count(t => t.gameObject.activeInHierarchy), "2 unlocked at the start");
             Assert.AreEqual(3, gm.Burners.Count, "3 burners (the 3rd is an upgrade)");
             Assert.IsTrue(gm.Burners[0].gameObject.activeInHierarchy);
