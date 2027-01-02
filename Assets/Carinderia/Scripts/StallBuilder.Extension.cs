@@ -12,13 +12,14 @@ namespace Carinderia
     public partial class StallBuilder
     {
         // Annex footprint in world space: right of the stall wall (outer face x = 4), same back wall line.
-        public const float AnnexMinX = 4.0f, AnnexMaxX = 8.0f, AnnexFrontZ = -1.85f, AnnexBackZ = 4.0f;
+        public const float AnnexMinX = 4.0f, AnnexMaxX = 7.88f, AnnexFrontZ = -3.9f, AnnexBackZ = 4.0f;
         public float AnnexDoorX => 5.95f;          // diners walk in here (between the two annex tables)
         const float StaffPassX = 3.65f;             // staff walk up to the doorway, inside the stall's right wall
         const float StaffPassZ = -4.15f;            // the sidewalk in front of the stall (the restaurant wing's route)
         // The doorway from the dining area into the extension (build_assets.py cuts it: PASS_Y0/Y1/TOP)
         const float PassZ0 = -1.9f, PassZ1 = -0.9f, PassTop = 2.12f;
         const float PassWallX = 3.925f;
+        const float KitchenAisleZ = 1.1f;           // in front of the gap that leads to the bodega door
         /// <summary>Wall pieces that fill the doorway until there's an extension behind it.</summary>
         readonly List<GameObject> passFill = new List<GameObject>();
 
@@ -186,7 +187,7 @@ namespace Carinderia
             KitchenHalfWidth = annexCooks ? 6.25f : 4.6f;
             DiningFocus = d.diningExt ? new Vector3(3.3f, 0.6f, -0.35f) : new Vector3(0f, 0.6f, -0.35f);
             DiningHalfWidth = d.diningExt ? 6.25f : 3.1f;
-            OverviewPos = any ? new Vector3(0.9f, 10f, -11.78f) : new Vector3(0f, 10f, -11.78f);
+            OverviewPos = any ? new Vector3(0.85f, 10f, -11.78f) : new Vector3(0f, 10f, -11.78f);
             OverviewSize = any ? 5.7f : 5.15f;
         }
 
@@ -196,17 +197,19 @@ namespace Carinderia
         {
             var wing = WingRoute(from, to);   // the restaurant's dining hall / function room (StallBuilder.Wing.cs)
             if (wing != null) return wing;
-            // into / out of the bodega: through the kitchen door (models layout: the bodega is left of the stall wall)
-            bool fromBodega = UsingModels && from.x < KitchenDoorX - 0.05f, toBodega = UsingModels && to.x < KitchenDoorX - 0.05f;
+            // into / out of the bodega: through the door in the back wall (models layout: the bodega is behind the kitchen)
+            float back = StorageMinZ + 0.05f;
+            bool fromBodega = UsingModels && from.z > back && from.x < AnnexMinX, toBodega = UsingModels && to.z > back && to.x < AnnexMinX;
             if (fromBodega != toBodega)
             {
                 float fy = from.y;
-                var kitchenSide = new Vector3(KitchenDoorX + 0.55f, fy, KitchenDoorZ);
-                var bodegaSide = new Vector3(KitchenDoorX - 0.55f, fy, KitchenDoorZ);
-                var rest = StaffRoute(fromBodega ? kitchenSide : from, toBodega ? kitchenSide : to);   // the annex legs, if any
+                var aisle = new Vector3(KitchenDoorX, fy, KitchenAisleZ);   // between the stove table and the LPG tank
+                var kitchenSide = new Vector3(KitchenDoorX, fy, StorageMinZ - 0.55f);
+                var bodegaSide = new Vector3(KitchenDoorX, fy, StorageMinZ + 0.55f);
+                var rest = StaffRoute(fromBodega ? aisle : from, toBodega ? aisle : to);   // the annex / hall legs, if any
                 var legs2 = new List<Vector3>();
-                if (fromBodega) { legs2.Add(bodegaSide); legs2.Add(kitchenSide); legs2.AddRange(rest); }
-                else { legs2.AddRange(rest); legs2.Add(kitchenSide); legs2.Add(bodegaSide); }
+                if (fromBodega) { legs2.Add(bodegaSide); legs2.Add(kitchenSide); legs2.Add(aisle); legs2.AddRange(rest); }
+                else { legs2.AddRange(rest); legs2.Add(aisle); legs2.Add(kitchenSide); legs2.Add(bodegaSide); }
                 return legs2;
             }
             var legs = new List<Vector3>();

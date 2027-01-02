@@ -99,11 +99,7 @@ namespace Carinderia
             KitchenTiles(t, -3.85f, 3.85f, RestoKitchenLineZ, 3.82f);
             DressStallWalls(t);
             RestoWall(t, new Vector3(0f, 0f, 3.78f), new Vector3(7.6f, 0f, 0.04f));
-            {   // left wall, with a gap for the door into the bodega
-                float g0 = KitchenDoorZ - KitchenDoorW / 2f, g1 = KitchenDoorZ + KitchenDoorW / 2f;
-                RestoWall(t, new Vector3(-3.78f, 0f, (-3.78f + g0) / 2f), new Vector3(0.04f, 0f, g0 + 3.78f));
-                RestoWall(t, new Vector3(-3.78f, 0f, (g1 + 3.78f) / 2f), new Vector3(0.04f, 0f, 3.78f - g1));
-            }
+            RestoWall(t, new Vector3(-3.78f, 0f, 0f), new Vector3(0.04f, 0f, 7.56f));   // left wall
             RestoWall(t, new Vector3(3.78f, 0f, (-3.78f + PassZ0) / 2f), new Vector3(0.04f, 0f, PassZ0 + 3.78f));
             RestoWall(t, new Vector3(3.78f, 0f, (PassZ1 + 3.78f) / 2f), new Vector3(0.04f, 0f, 3.78f - PassZ1));
             RestoWall(PassFillGroup(t).transform, new Vector3(3.78f, 0f, (PassZ0 + PassZ1) / 2f), new Vector3(0.04f, 0f, PassZ1 - PassZ0));

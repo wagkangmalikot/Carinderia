@@ -88,11 +88,10 @@ namespace Carinderia
         void DressStallWalls(Transform t)
         {
             float k = RestoKitchenLineZ;
-            // kitchen: white subway tiles (back wall whole; side walls behind the threshold, the left one around the bodega door)
+            // kitchen: white subway tiles (back wall whole; side walls behind the threshold)
             SubwayTiles(t, true, WallIn, -3.84f, 3.84f, WallLow, WallHigh, -1f);
             SubwayTiles(t, false, WallIn, k, 3.84f, WallLow, WallHigh, -1f);
-            SubwayTiles(t, false, -WallIn, 2.0f, 3.84f, WallLow, WallHigh, 1f);
-            SubwayTiles(t, false, -WallIn, k, 2.0f, 2.3f, WallHigh, 1f);               // above the bodega door
+            SubwayTiles(t, false, -WallIn, k, 3.84f, WallLow, WallHigh, 1f);
             // dining: wallpaper
             WallpaperStrip(t, false, -WallIn, -3.84f, k, 1f);
             WallpaperStrip(t, false, WallIn, -3.84f, k, -1f);

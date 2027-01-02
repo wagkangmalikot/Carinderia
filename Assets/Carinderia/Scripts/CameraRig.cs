@@ -29,7 +29,7 @@ namespace Carinderia
             bool overHall = p.x >= HallMinX - 0.4f && p.x <= HallMaxX + 0.1f && p.z >= HallMinZ - 0.4f && p.z <= HallMaxZ + 0.3f;
             if (overHall && p.y > UpstairsY) return CameraView.Upstairs;
             if (overHall) return CameraView.Hall;
-            if (p.x <= StorageMaxX + 0.1f && p.x >= StorageMinX - 0.3f && p.z >= StorageMinZ - 0.4f && p.z <= StorageMaxZ + 0.3f)
+            if (p.x <= StorageMaxX + 0.1f && p.x >= StorageMinX - 0.3f && p.z >= StorageMinZ - 0.02f && p.z <= StorageMaxZ + 0.3f)
                 return CameraView.Storage;
             return p.z >= KitchenEdgeZ ? CameraView.Kitchen : p.z <= CounterEdgeZ ? CameraView.Counter : CameraView.Dining;
         }

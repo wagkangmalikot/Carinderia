@@ -5,7 +5,7 @@ namespace Carinderia
 {
     /// <summary>
     /// Restaurant growth, after the restaurant (Blender-model layout only):
-    ///  - Bigger building: a dining hall wing on the left, past the bodega (x -10.6 .. -6.72). 4 tables / 12 seats,
+    ///  - Bigger building: a dining hall wing against the left wall (x -7.96 .. -4.08). 4 tables / 12 seats,
     ///    dressed like the restaurant (wood floor, green wallpaper, wainscot, moulding, pendant lamps). Diners come
     ///    in through a side door in its left wall (a paved path from the sidewalk); its front is a low planter wall
     ///    so the overview still sees in.
@@ -18,12 +18,12 @@ namespace Carinderia
     /// </summary>
     public partial class StallBuilder
     {
-        public const float WingMinX = -10.6f, WingMaxX = -6.72f, WingFrontZ = -3.9f, WingBackZ = 2.6f;
+        public const float WingMinX = -7.96f, WingMaxX = -4.08f, WingFrontZ = -3.9f, WingBackZ = 4.0f;
         public const float UpLift = 3.3f;                 // the function room's floor is this much above the hall's
-        const float WingDoorOutX = -11.05f;               // just outside the hall's side door (diners' doorX)
-        const float WingInX = -10.35f;                    // just inside it
+        const float WingDoorOutX = -8.41f;               // just outside the hall's side door (diners' doorX)
+        const float WingInX = -7.71f;                    // just inside it
         const float WingDoorZ0 = -2.3f, WingDoorZ1 = -1.2f;
-        const float StairZ = 2.15f, StairLowX = -10.3f, StairHighX = -7.3f;
+        const float StairZ = 3.55f, StairLowX = -7.66f, StairHighX = -4.66f;
 
         public bool HasWingSite { get; private set; }
         public bool WingShown { get; private set; }
@@ -100,7 +100,7 @@ namespace Carinderia
             foreach (float z in new[] { -3.0f, 0.4f }) Sconce(g, new Vector3(inL, 2.15f, z), 1f);
             Sconce(g, new Vector3(inR, 2.15f, -2.0f), -1f);
             Frame(g, new Vector3(inR - 0.02f, 1.65f, 0.6f), true, new Color(0.85f, 0.55f, 0.3f));
-            Frame(g, new Vector3(-9.0f, 1.75f, inB - 0.02f), false, new Color(0.35f, 0.6f, 0.75f));
+            Frame(g, new Vector3(-6.36f, 1.75f, inB - 0.02f), false, new Color(0.35f, 0.6f, 0.75f));
             Plant(g, new Vector3(WingMaxX - 0.4f, 0f, WingBackZ - 0.45f));
             // outside: a paved path from the sidewalk to the side door, a doormat and a standing sign
             ABox("Hall path (ink)", new Vector3(WingDoorOutX - 0.05f, 0.012f, (-4.3f + WingDoorZ1) / 2f), new Vector3(0.9f, 0.02f, WingDoorZ1 + 4.3f), new Color(0.82f, 0.6f, 0.48f), g);
@@ -111,9 +111,9 @@ namespace Carinderia
             if (tm != null) { tm.text = "DINING HALL >"; tm.color = RestoGold; signTexts.Add(tm.gameObject); }
 
             // 4 tables, 3 chairs each (the walking lane runs between the two rows, like the main dining room)
-            foreach (var (tx, tz) in new[] { (-9.6f, -2.9f), (-7.8f, -2.9f), (-9.6f, -0.6f), (-7.8f, -0.6f) })
+            foreach (var (tx, tz) in new[] { (-6.96f, -2.9f), (-5.16f, -2.9f), (-6.96f, -0.6f), (-5.16f, -0.6f) })
                 AddWingTable(g, new Vector3(tx, floor, tz), null, wingSeats);
-            foreach (var tb in new[] { -9.6f, -7.8f })
+            foreach (var tb in new[] { -6.96f, -5.16f })
                 foreach (var tz in new[] { -2.9f, -0.6f })
                     PendantLamp(g, new Vector3(tb, floor + 1.99f, tz));
 
@@ -200,7 +200,7 @@ namespace Carinderia
             ABox("2F balustrade glass (ink)", new Vector3(cx, uf + 0.5f, WingFrontZ + 0.05f), new Vector3(w - 0.2f, 0.9f, 0.02f), new Color(0.78f, 0.9f, 0.95f), u);
             ABox("2F balustrade rail", new Vector3(cx, uf + 0.97f, WingFrontZ + 0.05f), new Vector3(w - 0.2f, 0.05f, 0.07f), RestoGold, u);
             // banner, chandelier, buffet
-            var banner = ABox("2F banner", new Vector3(-9.2f, uf + 1.95f, inB - 0.03f), new Vector3(1.9f, 0.45f, 0.02f), RestoCream, u);
+            var banner = ABox("2F banner", new Vector3(-6.56f, uf + 1.95f, inB - 0.03f), new Vector3(1.9f, 0.45f, 0.02f), RestoCream, u);
             var btm = SignText(banner.transform, 0.02f);
             if (btm != null) { btm.text = "FUNCTION ROOM"; btm.color = FunctionPaper; }
             var crown = Cylinder("Chandelier", u, new Vector3(cx, uf + 2.35f, -1.75f), new Vector3(0.5f, 0.04f, 0.5f), RestoGold);
@@ -226,9 +226,9 @@ namespace Carinderia
             }
             // 4 tables up here
             var stairLegs = UpstairsLegs(true);
-            foreach (var (tx, tz) in new[] { (-9.65f, -2.9f), (-8.15f, -2.9f), (-9.65f, -0.6f), (-8.15f, -0.6f) })
+            foreach (var (tx, tz) in new[] { (-7.01f, -2.9f), (-5.51f, -2.9f), (-7.01f, -0.6f), (-5.51f, -0.6f) })
                 AddWingTable(u, new Vector3(tx, uf, tz), stairLegs, upSeats);
-            foreach (var tb in new[] { -9.65f, -8.15f })
+            foreach (var tb in new[] { -7.01f, -5.51f })
                 foreach (var tz in new[] { -2.9f, -0.6f })
                     PendantLamp(u, new Vector3(tb, uf + 1.99f, tz));
 
@@ -344,7 +344,7 @@ namespace Carinderia
             foreach (var s in upSeats) s.locked = !UpstairsShown;
             if (WingShown)
             {   // the overview takes in the hall too (the left buttons cover the far left of the screen)
-                OverviewPos = new Vector3(d.AnyExtension ? -0.8f : -1.6f, 10f, -11.78f);
+                OverviewPos = new Vector3(d.AnyExtension ? -0.4f : -1.2f, 10f, -11.78f);
                 OverviewSize = 6.2f;
             }
             viewShown = null;   // re-check what each view shows

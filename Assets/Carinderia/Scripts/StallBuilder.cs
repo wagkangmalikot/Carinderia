@@ -130,7 +130,7 @@ namespace Carinderia
                 KitchenFocus = new Vector3(0.25f, 1.3f, 2.2f); KitchenHalfWidth = 4.6f; KitchenEdgeZ = 1.2f;   // wide enough that the stoves clear the side buttons
                 CounterFocus = new Vector3(0.85f, 1.2f, -3.6f);  CounterHalfWidth = 4.3f; CounterEdgeZ = -2.0f;   // focus between trays and cashier
                 DiningFocus = new Vector3(0f, 0.6f, -0.35f);  DiningHalfWidth = 3.1f;
-                BuildStorageRoom(-6.6f, -4.0f, -1.4f, 2.6f, floorY);
+                BuildStorageRoom(-0.4f, 3.8f, 4.0f, 8.0f, floorY);   // behind the kitchen
             }
             else
             {
@@ -148,6 +148,18 @@ namespace Carinderia
                 var sur = Surroundings.Build(root, floorY);   // the barangay around the stall
                 CollectAnnexLand(sur);
                 CollectWingLand(sur);
+                CollectBodegaLand(sur);
+            }
+        }
+
+        /// <summary>Whatever the barangay puts where the bodega stands is hidden.</summary>
+        void CollectBodegaLand(Transform surroundings)
+        {
+            if (surroundings == null) return;
+            foreach (Transform c in surroundings)
+            {
+                Vector3 p = c.position;
+                if (p.x > StorageMinX - 0.4f && p.x < StorageMaxX + 0.2f && p.z > StorageMinZ && p.z < StorageMaxZ + 0.6f) c.gameObject.SetActive(false);
             }
         }
 
@@ -687,9 +699,17 @@ namespace Carinderia
 
             var wall = new Color(0.99f, 0.94f, 0.84f);
             var trim = new Color(0.47f, 0.77f, 0.66f);
+            bool behind = minZ > 2f;   // behind the kitchen: the stall's back wall is its front
             Box("Bodega floor", new Vector3(cx, floor / 2f, cz), new Vector3(w, Mathf.Max(floor, 0.02f), d), new Color(0.93f, 0.86f, 0.78f));
             Box("Bodega back wall", new Vector3(cx, 1.2f, maxZ), new Vector3(w, 2.4f, 0.12f), wall);
             Box("Bodega side wall", new Vector3(minX, 1.2f, cz), new Vector3(0.12f, 2.4f, d), wall);
+            if (behind)
+            {
+                Box("Bodega side wall R", new Vector3(maxX, 1.2f, cz), new Vector3(0.12f, 2.4f, d), wall);
+                BuildStorageDoor(floor, trim);
+            }
+            else
+            {
             // Front: a full wall with the big main door the delivery riders use. The storage camera cuts the front
             // wall away (CameraRig: near clip), so it never blocks the boxes.
             float fd = FrontDoorW, fh = FrontDoorH;
@@ -699,8 +719,7 @@ namespace Carinderia
             Box("Bodega front over door", new Vector3(cx, (fh + 0.12f + 2.4f) / 2f, minZ), new Vector3(fd, 2.4f - fh - 0.12f, 0.12f), wall);
             Box("Bodega trim", new Vector3(cx, 2.42f, minZ), new Vector3(w, 0.06f, 0.14f), trim);
             BuildFrontDoor(new Vector3(cx, floor, minZ), trim);
-            // Kitchen side: the stall's own tall wall is right there; the door goes through it (models layout).
-            if (maxX > -4.5f) BuildStorageDoor(maxX + 0.075f, floor, trim);
+            }
             // Shelf with rice sacks and bottles along the back wall (decor).
             Box("Shelf", new Vector3(cx - 0.35f, 0.9f, maxZ - 0.3f), new Vector3(w - 1.1f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
             Box("Shelf top", new Vector3(cx - 0.35f, 1.5f, maxZ - 0.3f), new Vector3(w - 1.1f, 0.05f, 0.45f), new Color(0.78f, 0.58f, 0.40f));
@@ -720,18 +739,15 @@ namespace Carinderia
             // kitchen door's swing (it opens into the room at z ~0.9 - 1.9), the back row stops at the rice sacks
             for (int row = 0; row < 4; row++)
                 for (int col = 0; col < 2; col++)
-                    boxSlots.Add(new Vector3(minX + w * (col + 0.5f) / 3f, floor, Mathf.Min(maxZ - 0.78f, 0.35f + row * 0.49f)));
-            boxSlots.Add(new Vector3(minX + w * 2.5f / 3f, floor, 0.35f));
+                    boxSlots.Add(new Vector3(minX + w * (col + 0.5f) / 3f, floor, Mathf.Min(maxZ - 0.78f, minZ + 1.75f + row * 0.49f)));
+            boxSlots.Add(new Vector3(minX + w * 2.5f / 3f, floor, minZ + 1.75f));
         }
 
-        /// <summary>Where the kitchen-to-bodega door is (z of its middle, width, height). The kitchen camera only sees
-        /// the stall's left wall from z ~0.6 back, and the sink corner takes z 2.4+, so the door sits under the jar
-        /// shelf's old spot, at the left edge of the kitchen view. The renovation / restaurant side walls
-        /// leave a gap here, and staff and your avatar walk through it (StaffRoute).</summary>
-        public const float KitchenDoorZ = 1.4f, KitchenDoorW = 0.95f, KitchenDoorH = 1.95f;   // (the jar shelf that was above it is gone from the stall model)
+        /// <summary>The kitchen-to-bodega door, in the stall's back wall beside the LPG tank (x of its middle, width,
+        /// height). Staff, your avatar and the delivery riders walk through it (StaffRoute).</summary>
+        public const float KitchenDoorX = 3.05f, KitchenDoorW = 0.95f, KitchenDoorH = 1.95f;
+        public const float BackWallZ = 3.925f;   // the middle of the stall's back wall
         public const float FrontDoorH = 2.0f;
-        public const float KitchenDoorX = -3.925f;   // the middle of the stall's left wall
-
         public const float FrontDoorW = 1.25f;
 
         /// <summary>The bodega's main door, at the front (the delivery riders carry the boxes in through it): a big
@@ -777,59 +793,45 @@ namespace Carinderia
             door.Init(root.TransformPoint(mid), w, 0f, 95f);
         }
 
-        /// <summary>A full-size door in the wall between the kitchen and the bodega: a frame through the wall, a dark
-        /// doorway, and a door leaf on each side (each swings into its own room when someone walks up).</summary>
-        void BuildStorageDoor(float wallX, float floor, Color trim)
+        /// <summary>A full-size door through the back wall: a frame, a dark doorway, and a leaf that swings into the
+        /// bodega when someone walks up. The kitchen side sits proud of the wall panels the upgrades add.</summary>
+        void BuildStorageDoor(float floor, Color trim)
         {
-            float z0 = KitchenDoorZ - KitchenDoorW / 2f, z1 = KitchenDoorZ + KitchenDoorW / 2f, h = KitchenDoorH;
+            float x0 = KitchenDoorX - KitchenDoorW / 2f, x1 = KitchenDoorX + KitchenDoorW / 2f, h = KitchenDoorH;
+            const float inZ = 3.73f, outZ = BackWallZ + 0.085f;
+            float midZ = (inZ + outZ) / 2f, depth = outZ - inZ;
             var frame = new Color(0.53f, 0.36f, 0.22f);
+            var wood = new Color(0.66f, 0.45f, 0.27f);
+            var knob = new Color(0.95f, 0.8f, 0.35f);
             GameObject Piece(string n, Vector3 at, Vector3 size, Color c, Transform parent = null)
             {
                 var g = Box(n, at, size, c, parent);
                 Destroy(g.GetComponent<Collider>());
                 return g;
             }
-            // the opening (dark, a little proud of both faces of the 0.15 m wall) and the frame round it
-            Piece("Doorway (kitchen side)", new Vector3(wallX + 0.081f, floor + h / 2f, KitchenDoorZ), new Vector3(0.01f, h, KitchenDoorW), new Color(0.16f, 0.12f, 0.1f));
-            Piece("Doorway (bodega side)", new Vector3(wallX - 0.081f, floor + h / 2f, KitchenDoorZ), new Vector3(0.01f, h, KitchenDoorW), new Color(0.16f, 0.12f, 0.1f));
-            foreach (float z in new[] { z0 - 0.045f, z1 + 0.045f })
-                Piece("Door jamb", new Vector3(wallX, floor + (h + 0.08f) / 2f, z), new Vector3(0.22f, h + 0.08f, 0.09f), frame);
-            Piece("Door head", new Vector3(wallX, floor + h + 0.06f, KitchenDoorZ), new Vector3(0.22f, 0.12f, KitchenDoorW + 0.18f), frame);
-            Piece("Door head trim", new Vector3(wallX, floor + h + 0.14f, KitchenDoorZ), new Vector3(0.24f, 0.04f, KitchenDoorW + 0.24f), trim);
+            Piece("Doorway (kitchen side)", new Vector3(KitchenDoorX, floor + h / 2f, inZ), new Vector3(KitchenDoorW, h, 0.01f), new Color(0.16f, 0.12f, 0.1f));
+            foreach (float x in new[] { x0 - 0.045f, x1 + 0.045f })
+                Piece("Door jamb", new Vector3(x, floor + (h + 0.08f) / 2f, midZ), new Vector3(0.09f, h + 0.08f, depth), frame);
+            Piece("Door head", new Vector3(KitchenDoorX, floor + h + 0.06f, midZ), new Vector3(KitchenDoorW + 0.18f, 0.12f, depth), frame);
+            Piece("Door head trim", new Vector3(KitchenDoorX, floor + h + 0.14f, midZ), new Vector3(KitchenDoorW + 0.24f, 0.04f, depth + 0.02f), trim);
 
-            // a leaf on each side, hinged at the front jamb; it lies along +Z in the wall and swings away from it
-            Transform Leaf(string n, float faceX, float side)   // side: +1 = kitchen (+X), -1 = bodega (-X)
+            Transform Leaf(string n, float faceZ)
             {
                 var hinge = new GameObject(n).transform;
                 hinge.SetParent(root, false);
-                hinge.localPosition = new Vector3(faceX, floor, z0);
-                var wood = new Color(0.66f, 0.45f, 0.27f);
-                var inset = new Color(0.52f, 0.34f, 0.2f);
+                hinge.localPosition = new Vector3(x0, floor, faceZ);
+                if (ModelLibrary.Spawn("Prop_DoorLeaf_Kitchen", hinge, Vector3.zero, 0f, Vector3.one) != null) return hinge;
                 float w = KitchenDoorW - 0.02f;
-                // local axes before turning: leaf along +X; the hinge turns it to run along +Z (yaw -90),
-                // which makes local -Z face +X (the kitchen) and local +Z face -X (the bodega)
-                float outZ = -side * 0.03f;
-                if (ModelLibrary.Spawn("Prop_DoorLeaf_Kitchen", hinge, new Vector3(0f, 0f, outZ * 0.5f), 0f, Vector3.one) != null)
-                {
-                    hinge.localRotation = Quaternion.Euler(0f, -90f, 0f);
-                    return hinge;
-                }
-                Piece("Door leaf", new Vector3(w / 2f, h / 2f - 0.01f, outZ * 0.5f), new Vector3(w, h - 0.04f, 0.035f), wood, hinge);
-                for (int i = 0; i < 2; i++)
-                    Piece("Door panel", new Vector3(w / 2f, 0.45f + i * 0.85f, outZ), new Vector3(w - 0.22f, 0.62f, 0.012f), inset, hinge);
-                Piece("Door knob", new Vector3(w - 0.09f, 0.98f, outZ * 1.6f), new Vector3(0.06f, 0.06f, 0.05f), new Color(0.95f, 0.8f, 0.35f), hinge);
-                for (int i = 0; i < 3; i++)
-                    Piece("Door hinge", new Vector3(0.015f, 0.25f + i * 0.7f, outZ), new Vector3(0.03f, 0.11f, 0.015f), new Color(0.3f, 0.3f, 0.32f), hinge);
-                hinge.localRotation = Quaternion.Euler(0f, -90f, 0f);
+                Piece("Door leaf", new Vector3(w / 2f, h / 2f - 0.01f, 0f), new Vector3(w, h - 0.04f, 0.035f), wood, hinge);
+                Piece("Door knob", new Vector3(w - 0.09f, 0.98f, -0.04f), new Vector3(0.06f, 0.06f, 0.05f), knob, hinge);
                 return hinge;
             }
-            // ONE door: it swings into the bodega. From the kitchen you see its kitchen face; that face is a separate
-            // piece that hides while the door is open (the solid wall is behind it, so the dark doorway shows).
-            var kitchenFace = Leaf("Kitchen door (kitchen face)", wallX + 0.085f, +1f);
-            var leaf = Leaf("Kitchen door", wallX - 0.085f, -1f);
+            // the kitchen face hides while the door is open (the wall is behind it, so the dark doorway shows)
+            var kitchenFace = Leaf("Kitchen door (kitchen face)", inZ - 0.015f);
+            var leaf = Leaf("Kitchen door", outZ);
             var door = leaf.gameObject.AddComponent<StorageDoor>();
-            // yaw -90 -> -185 swings the leaf to point -X (into the bodega)
-            door.Init(root.TransformPoint(new Vector3(wallX, floor, KitchenDoorZ)), KitchenDoorW, -90f, -95f);
+            // yaw 0 -> -95 swings the leaf to point +Z (into the bodega)
+            door.Init(root.TransformPoint(new Vector3(KitchenDoorX, floor, BackWallZ)), KitchenDoorW, 0f, -95f);
             door.hideWhenOpen = kitchenFace.gameObject;
         }
 
@@ -912,7 +914,8 @@ namespace Carinderia
             int slot = FreeSlot();
             if (slot >= 0) reservedSlots.Add(slot);
             Vector3 drop = slot >= 0 ? boxSlots[slot] : new Vector3(StorageMinX + 0.6f, floorY, StorageMinZ + 1.5f);
-            float doorX = (StorageMinX + StorageMaxX) / 2f;
+            bool behind = StorageMinZ > 2f;
+            float doorX = behind ? DiningDoorX : (StorageMinX + StorageMaxX) / 2f;
             float parkZ = StreetZ + 0.9f;
             float roomFloor = drop.y;
 
@@ -960,15 +963,26 @@ namespace Carinderia
             var path = new System.Collections.Generic.List<Vector3>
             {
                 new Vector3(doorX + 0.55f, 0f, parkZ + 0.15f),          // step off beside the scooter
-                new Vector3(doorX, 0f, StorageMinZ - 0.6f),             // outside the door
-                new Vector3(doorX, roomFloor, StorageMinZ + 0.45f),     // inside
-                new Vector3(drop.x, roomFloor, drop.z - 0.55f),          // in front of the drop spot
             };
+            if (behind)
+            {   // in through the dining entrance, across the store and through the kitchen's back door
+                path.Add(new Vector3(doorX, 0f, -4.4f));
+                path.Add(new Vector3(doorX, roomFloor, laneZ));
+                path.Add(new Vector3(KitchenDoorX, roomFloor, laneZ));
+                path.Add(new Vector3(KitchenDoorX, roomFloor, StorageMinZ - 0.55f));
+                path.Add(new Vector3(KitchenDoorX, roomFloor, StorageMinZ + 0.55f));
+            }
+            else
+            {
+                path.Add(new Vector3(doorX, 0f, StorageMinZ - 0.6f));             // outside the door
+                path.Add(new Vector3(doorX, roomFloor, StorageMinZ + 0.45f));     // inside
+            }
+            path.Add(new Vector3(drop.x, roomFloor, drop.z - 0.55f));             // in front of the drop spot
 
             var run = runGo.AddComponent<DeliveryRun>();
             run.onDrop = () => onDrop?.Invoke(slot);
             run.Init(bike, seated, walker, visual, carried.transform,
-                     new Vector3(StorageMinX - 9f, 0f, parkZ), new Vector3(doorX, 0f, parkZ), path);
+                     new Vector3(doorX - 7f, 0f, parkZ), new Vector3(doorX, 0f, parkZ), path);
             return run;
         }
 
